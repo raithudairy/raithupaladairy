@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import { env } from '../config/env.js';
 
 export class HttpError extends Error {
@@ -37,7 +37,7 @@ export function errorHandler(
   _next: NextFunction,
 ): void {
   if (err instanceof ZodError) {
-    const fieldErrors = err.flatten().fieldErrors;
+    const fieldErrors = z.flattenError(err).fieldErrors as Record<string, string[] | undefined>;
     const firstIssue = err.issues[0]?.message ?? 'Validation error';
     res.status(400).json({
       error: {

@@ -3,6 +3,10 @@ import { DATE_REGEX, MONTH_REGEX } from './dates.js';
 import { MILK_SESSIONS, type MilkSession } from './milk.js';
 import { normalizeIndianPhone } from './phone.js';
 
+const requiredError = (message: string) => ({
+  error: (iss: { input: unknown }) => (iss.input === undefined ? message : undefined),
+});
+
 export const USER_ROLES = [
   'admin',
   'customer',
@@ -58,14 +62,14 @@ export function getUtf8ByteLength(value: string): number {
 }
 
 export const phoneFieldSchema = z
-  .string({ required_error: 'Phone number is required' })
+  .string(requiredError('Phone number is required'))
   .trim()
   .min(1, 'Phone number is required')
   .transform((val, ctx) => {
     const normalized = normalizeIndianPhone(val);
     if (!normalized) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'Enter a valid 10-digit Indian mobile number',
       });
       return z.NEVER;
@@ -74,13 +78,13 @@ export const phoneFieldSchema = z
   });
 
 export const nameFieldSchema = z
-  .string({ required_error: 'Name is required' })
+  .string(requiredError('Name is required'))
   .trim()
   .min(2, 'Name must be at least 2 characters')
   .max(100, 'Name must be 100 characters or fewer');
 
 export const passwordFieldSchema = z
-  .string({ required_error: 'Password is required' })
+  .string(requiredError('Password is required'))
   .min(PASSWORD_MIN_LENGTH, `Password must be at least ${PASSWORD_MIN_LENGTH} characters`)
   .refine(
     (val) => getUtf8ByteLength(val) <= PASSWORD_MAX_BYTES,
@@ -98,7 +102,7 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export const loginSchema = z.object({
   phone: phoneFieldSchema,
   password: z
-    .string({ required_error: 'Password is required' })
+    .string(requiredError('Password is required'))
     .min(1, 'Password is required')
     .refine(
       (val) => getUtf8ByteLength(val) <= PASSWORD_MAX_BYTES,
@@ -147,14 +151,14 @@ export const adminCreatePersonSchema = z
   .superRefine((val, ctx) => {
     if (val.role === 'grazing' && val.dailyWagePaise === undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['dailyWagePaise'],
         message: 'Daily wage is required for grazing workers',
       });
     }
     if (val.role === 'buffalo' && val.monthlySalaryPaise === undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         path: ['monthlySalaryPaise'],
         message: 'Monthly salary is required for buffalo workers',
       });
@@ -207,7 +211,7 @@ export const milkPriceQuerySchema = z.object({
 
 export const updateMilkPriceSchema = z.object({
   pricePaisePerLitre: z
-    .number({ required_error: 'Price per litre is required' })
+    .number(requiredError('Price per litre is required'))
     .int('Price must be stored in integer paise')
     .min(100, 'Price must be at least ₹1 per litre')
     .max(50000, 'Price must be at most ₹500 per litre'),
@@ -305,7 +309,7 @@ export const AUDIT_ACTIONS = ['create', 'update', 'regenerate', 'delete'] as con
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export const quantityMlFieldSchema = z
-  .number({ required_error: 'Quantity is required' })
+  .number(requiredError('Quantity is required'))
   .int('Quantity must be stored in integer millilitres')
   .min(50, 'Quantity must be at least 50 ml')
   .max(100_000, 'Quantity must be at most 100 L');
@@ -351,7 +355,7 @@ export type GenerateBillInput = z.infer<typeof generateBillSchema>;
 export const createPaymentSchema = z.object({
   billMonth: z.string().regex(MONTH_REGEX, 'Bill month must be YYYY-MM'),
   amountPaise: z
-    .number({ required_error: 'Payment amount is required' })
+    .number(requiredError('Payment amount is required'))
     .int('Amount must be stored in integer paise')
     .min(1, 'Amount must be greater than zero')
     .max(100_000_000, 'Amount is too large'),
@@ -629,15 +633,15 @@ export const OTP_MAX_SENDS_PER_WINDOW = 3;
 export const OTP_WINDOW_MINUTES = 15;
 
 export const emailFieldSchema = z
-  .string({ required_error: 'Email address is required' })
+  .string(requiredError('Email address is required'))
   .trim()
   .min(1, 'Email address is required')
   .max(254, 'Email address is too long')
   .toLowerCase()
-  .email('Enter a valid email address');
+  .pipe(z.email('Enter a valid email address'));
 
 export const otpCodeSchema = z
-  .string({ required_error: 'OTP code is required' })
+  .string(requiredError('OTP code is required'))
   .trim()
   .regex(/^\d{6}$/, 'Enter the 6-digit OTP code');
 
@@ -758,10 +762,10 @@ export interface FarmerReadingBounds {
 
 export const farmerReadingBoundsSchema = z
   .object({
-    thermometerMin: z.number().finite().min(0).max(60),
-    thermometerMax: z.number().finite().min(0).max(60),
-    lactometerMin: z.number().finite().min(0).max(100),
-    lactometerMax: z.number().finite().min(0).max(100),
+    thermometerMin: z.number().min(0).max(60),
+    thermometerMax: z.number().min(0).max(60),
+    lactometerMin: z.number().min(0).max(100),
+    lactometerMax: z.number().min(0).max(100),
   })
   .refine((b) => b.thermometerMin < b.thermometerMax, {
     message: 'thermometerMin must be less than thermometerMax',
@@ -774,10 +778,10 @@ export const createFarmerSupplySchema = z.object({
   date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD'),
   session: z.enum(MILK_SESSIONS),
   quantityMl: quantityMlFieldSchema,
-  thermometer: z.number({ required_error: 'Thermometer reading is required' }).finite(),
-  lactometer: z.number({ required_error: 'Lactometer reading is required' }).finite(),
+  thermometer: z.number(requiredError('Thermometer reading is required')),
+  lactometer: z.number(requiredError('Lactometer reading is required')),
   pricePaisePerLitre: z
-    .number({ required_error: 'Price per litre is required' })
+    .number(requiredError('Price per litre is required'))
     .int('Price must be stored in integer paise')
     .min(100, 'Price must be at least ₹1 per litre')
     .max(50_000, 'Price must be at most ₹500 per litre'),
@@ -789,8 +793,8 @@ export const updateFarmerSupplySchema = z
     date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
     session: z.enum(MILK_SESSIONS).optional(),
     quantityMl: quantityMlFieldSchema.optional(),
-    thermometer: z.number().finite().optional(),
-    lactometer: z.number().finite().optional(),
+    thermometer: z.number().optional(),
+    lactometer: z.number().optional(),
     pricePaisePerLitre: z
       .number()
       .int('Price must be stored in integer paise')
@@ -813,7 +817,7 @@ export type UpdateFarmerSupplyInput = z.infer<typeof updateFarmerSupplySchema>;
 export const createFarmerPaymentSchema = z.object({
   month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM'),
   amountPaise: z
-    .number({ required_error: 'Payment amount is required' })
+    .number(requiredError('Payment amount is required'))
     .int('Amount must be stored in integer paise')
     .min(1, 'Amount must be greater than zero')
     .max(100_000_000, 'Amount is too large'),
@@ -850,7 +854,7 @@ export type UpdateFarmerPaymentInput = z.infer<typeof updateFarmerPaymentSchema>
 export const createWorkerPaymentSchema = z.object({
   month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM'),
   amountPaise: z
-    .number({ required_error: 'Payment amount is required' })
+    .number(requiredError('Payment amount is required'))
     .int('Amount must be stored in integer paise')
     .min(1, 'Amount must be greater than zero')
     .max(100_000_000, 'Amount is too large'),
@@ -886,7 +890,7 @@ export type UpdateWorkerPaymentInput = z.infer<typeof updateWorkerPaymentSchema>
 
 export const setBuffaloWorkerSalarySchema = z.object({
   monthlySalaryPaise: z
-    .number({ required_error: 'Monthly salary is required' })
+    .number(requiredError('Monthly salary is required'))
     .int('Salary must be stored in integer paise')
     .min(0, 'Salary cannot be negative')
     .max(100_000_000, 'Salary is too large'),
@@ -1120,19 +1124,19 @@ export const BUFFALO_STATE_FILTER_VALUES = ['active', 'sold', 'deceased', 'archi
 export type BuffaloStateFilter = (typeof BUFFALO_STATE_FILTER_VALUES)[number];
 
 export const buffaloSellerMlFieldSchema = z
-  .number({ required_error: 'Seller-reported milk quantity is required' })
+  .number(requiredError('Seller-reported milk quantity is required'))
   .int('Milk quantity must be stored in integer millilitres')
   .min(0, 'Milk quantity cannot be negative')
   .max(100_000, 'Milk quantity must be at most 100 L/day');
 
 export const createBuffaloSchema = z.object({
   name: z
-    .string({ required_error: 'Buffalo name is required' })
+    .string(requiredError('Buffalo name is required'))
     .trim()
     .min(1, 'Buffalo name is required')
     .max(100, 'Buffalo name must be 100 characters or fewer'),
   breed: z
-    .string({ required_error: 'Breed is required' })
+    .string(requiredError('Breed is required'))
     .trim()
     .min(1, 'Breed is required')
     .max(100, 'Breed must be 100 characters or fewer'),
@@ -1194,11 +1198,11 @@ export type UpdateBuffaloProductionInput = z.infer<typeof updateBuffaloProductio
 
 export const createCalfSchema = z.object({
   name: z
-    .string({ required_error: 'Calf name is required' })
+    .string(requiredError('Calf name is required'))
     .trim()
     .min(1, 'Calf name is required')
     .max(100, 'Calf name must be 100 characters or fewer'),
-  dob: z.string({ required_error: 'Date of birth is required' }).regex(DATE_REGEX, 'Date of birth must be YYYY-MM-DD'),
+  dob: z.string(requiredError('Date of birth is required')).regex(DATE_REGEX, 'Date of birth must be YYYY-MM-DD'),
   sex: z.enum(CALF_SEXES),
 });
 export type CreateCalfInput = z.infer<typeof createCalfSchema>;

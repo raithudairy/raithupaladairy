@@ -15,7 +15,7 @@ const seedSchema = z.object({
   name: nameFieldSchema,
   phone: phoneFieldSchema,
   password: passwordFieldSchema,
-  email: z.string().email().toLowerCase().trim().optional(),
+  email: z.string().trim().toLowerCase().pipe(z.email()).optional(),
 });
 
 export interface SeedAdminResult {
@@ -38,7 +38,7 @@ export async function seedAdminFromEnv(options?: {
   const parsed = seedSchema.safeParse(raw);
   if (!parsed.success) {
     throw new Error(
-      `Invalid admin seed env vars: ${JSON.stringify(parsed.error.flatten().fieldErrors)}`,
+      `Invalid admin seed env vars: ${JSON.stringify(z.flattenError(parsed.error).fieldErrors)}`,
     );
   }
 

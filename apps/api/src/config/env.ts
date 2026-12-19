@@ -85,7 +85,7 @@ const envSchema = z
         data.JWT_ACCESS_SECRET.startsWith('dev-insecure-')
       ) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['JWT_ACCESS_SECRET'],
           message: 'JWT_ACCESS_SECRET must be set to a strong secret (>= 32 chars) in production',
         });
@@ -95,7 +95,7 @@ const envSchema = z
         data.JWT_REFRESH_SECRET.startsWith('dev-insecure-')
       ) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['JWT_REFRESH_SECRET'],
           message: 'JWT_REFRESH_SECRET must be set to a strong secret (>= 32 chars) in production',
         });
@@ -105,7 +105,7 @@ const envSchema = z
         data.EMAIL_FROM_ADDRESS === 'no-reply@raithupaladairy.local'
       ) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           path: ['EMAIL_FROM_ADDRESS'],
           message: 'EMAIL_FROM_ADDRESS must be set to a verified sender address when BREVO_API_KEY is set',
         });
@@ -116,7 +116,7 @@ const envSchema = z
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
+  console.error('Invalid environment configuration:', z.flattenError(parsed.error).fieldErrors);
   process.exit(1);
 }
 
