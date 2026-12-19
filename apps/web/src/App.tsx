@@ -6,11 +6,17 @@ import {
 } from './components/RouteGuards';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
+import AdminCustomerDetailPage from './pages/AdminCustomerDetailPage';
 import AdminGlobalPage from './pages/AdminGlobalPage';
+import AdminOverviewPage from './pages/AdminOverviewPage';
 import AdminPeoplePage from './pages/AdminPeoplePage';
 import AdminPlaceholderPage from './pages/AdminPlaceholderPage';
 import AdminProfilePage from './pages/AdminProfilePage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
+import CustomerBillsPage from './pages/CustomerBillsPage';
+import CustomerHomePage from './pages/CustomerHomePage';
+import CustomerMilkPage from './pages/CustomerMilkPage';
+import CustomerProfilePage from './pages/CustomerProfilePage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -48,18 +54,13 @@ export default function App() {
 
             {/* Admin routes */}
             <Route element={<RequireRole allowed={['admin']} />}>
-              <Route path="/admin" element={<Navigate to="/admin/people" replace />} />
-              <Route
-                path="/admin/overview"
-                element={
-                  <AdminPlaceholderPage
-                    title="Overview"
-                    phase="Coming in Phase 2"
-                    description="Daily milk totals, monthly bills, payments, revenue, and alerts will appear here once Phase 2 is built."
-                  />
-                }
-              />
+              <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
+              <Route path="/admin/overview" element={<AdminOverviewPage />} />
               <Route path="/admin/people" element={<AdminPeoplePage />} />
+              <Route
+                path="/admin/people/customers/:customerId"
+                element={<AdminCustomerDetailPage />}
+              />
               <Route
                 path="/admin/buffalo"
                 element={
@@ -74,9 +75,12 @@ export default function App() {
               <Route path="/admin/profile" element={<AdminProfilePage />} />
             </Route>
 
-            {/* Non-admin role landing placeholders */}
+            {/* Customer Dashboard (Phase 2) */}
             <Route element={<RequireRole allowed={['customer']} />}>
-              <Route path="/customer" element={<RoleHomePage role="customer" />} />
+              <Route path="/customer" element={<CustomerHomePage />} />
+              <Route path="/customer/milk" element={<CustomerMilkPage />} />
+              <Route path="/customer/bills" element={<CustomerBillsPage />} />
+              <Route path="/customer/profile" element={<CustomerProfilePage />} />
             </Route>
             <Route element={<RequireRole allowed={['delivery']} />}>
               <Route path="/delivery" element={<RoleHomePage role="delivery" />} />

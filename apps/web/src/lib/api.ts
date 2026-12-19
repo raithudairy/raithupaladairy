@@ -197,3 +197,55 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
 
   return (await response.json()) as T;
 }
+
+/**
+ * Downloads an authenticated binary file (e.g. Bill PDF) using the in-memory Bearer token
+ * and triggers a browser file download with the server-provided filename.
+ */
+export async function downloadAuthorizedFile(path: string, fallbackFilename: string): Promise<void> {
+  const makeRequest = (token: string | null) =>
+    fetch(`${API_BASE_URL}${path}`, {
+      method: 'GET',
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+
+  let response = await makeRequest(inMemoryAccessToken);
+  if (response.status === 401) {
+    const refreshed = await refreshSession();
+    if (refreshed) {
+      response = await makeRequest(refreshed.accessToken);
+    } else {
+      clearSessionFlag();
+      onSessionInvalidated?.();
+    }
+  }
+
+  if (!response.ok) {
+    throw await parseError(response);
+  }
+
+  const disposition = response.headers.get('Content-Disposition') ?? '';
+  let filename = fallbackFilename;
+  const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  const asciiMatch = disposition.match(/filename="([^"]+)"/i);
+  if (utf8Match?.[1]) {
+    try {
+      filename = decodeURIComponent(utf8Match[1]);
+    } catch {
+      filename = utf8Match[1];
+    }
+  } else if (asciiMatch?.[1]) {
+    filename = asciiMatch[1];
+  }
+
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}

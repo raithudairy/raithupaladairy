@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   PASSWORD_MAX_BYTES,
   PASSWORD_MIN_LENGTH,
@@ -42,6 +43,7 @@ function getRoleMeta(role: ManageableRole) {
 
 export default function AdminPeoplePage() {
   const { user: currentAdmin } = useAuth();
+  const navigate = useNavigate();
   const [month, setMonth] = useState(getIstMonth());
   const [activeRole, setActiveRole] = useState<ManageableRole>('customer');
   const [statusFilter, setStatusFilter] = useState<PeopleStatusFilter>('active');
@@ -556,7 +558,13 @@ export default function AdminPeoplePage() {
                   >
                     <button
                       type="button"
-                      onClick={() => setDetailPerson(person)}
+                      onClick={() => {
+                        if (person.role === 'customer') {
+                          navigate(`/admin/people/customers/${person.id}`);
+                        } else {
+                          setDetailPerson(person);
+                        }
+                      }}
                       className="flex items-center gap-gutter-md text-left min-w-0 flex-1"
                     >
                       <span
@@ -701,14 +709,20 @@ export default function AdminPeoplePage() {
             {/* Mobile Card List (matches mobile_admin_people) */}
             <section className="flex sm:hidden flex-col gap-gutter-sm" aria-label="People list">
               {data.items.map((person) => (
-                <button
-                  key={person.id}
-                  type="button"
-                  onClick={() => setDetailPerson(person)}
-                  className={`w-full text-left rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between gap-gutter-sm ${
-                    person.isActive ? 'bg-surface-container-lowest' : 'bg-surface-container-low'
-                  }`}
-                >
+                  <button
+                    key={person.id}
+                    type="button"
+                    onClick={() => {
+                      if (person.role === 'customer') {
+                        navigate(`/admin/people/customers/${person.id}`);
+                      } else {
+                        setDetailPerson(person);
+                      }
+                    }}
+                    className={`w-full text-left rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between gap-gutter-sm ${
+                      person.isActive ? 'bg-surface-container-lowest' : 'bg-surface-container-low'
+                    }`}
+                  >
                   <div className="min-w-0">
                     <p className="font-headline text-title-md text-on-surface truncate">
                       {person.name}

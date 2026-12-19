@@ -39,7 +39,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function getHomePathForRole(role: UserRole): string {
   switch (role) {
     case 'admin':
-      return '/admin/people';
+      return '/admin/overview';
     case 'customer':
       return '/customer';
     case 'delivery':
