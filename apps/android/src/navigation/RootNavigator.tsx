@@ -10,6 +10,9 @@ import { PrimaryButton } from '../components/UIPrimitives';
 import { borderRadius, colors, spacing, textStyle } from '../theme/tokens';
 import AuthNavigator from './AuthNavigator';
 import CustomerTabs from './CustomerTabs';
+import DeliveryTabs from './DeliveryTabs';
+import FarmerTabs from './FarmerTabs';
+import BuffaloTabs from './BuffaloTabs';
 
 export default function RootNavigator() {
   const { user, isLoading, isWakingUp, retryBootstrap } = useAuth();
@@ -54,11 +57,11 @@ export default function RootNavigator() {
     case 'grazing':
       return <GrazingComingSoonScreen />;
     case 'delivery':
-      return <StagePlaceholderScreen title="Delivery" stageLabel="Stage B" />;
+      return <DeliveryTabs />;
     case 'farmer':
-      return <StagePlaceholderScreen title="Farmer" stageLabel="Stage B" />;
+      return <FarmerTabs />;
     case 'buffalo':
-      return <StagePlaceholderScreen title="Buffalo Worker" stageLabel="Stage B" />;
+      return <BuffaloTabs />;
     case 'admin':
       return <StagePlaceholderScreen title="Admin" stageLabel="Stage C1" />;
   }
