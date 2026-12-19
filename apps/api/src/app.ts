@@ -5,11 +5,15 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler, HttpError, notFoundHandler } from './middleware/errorHandler.js';
 import type { RateLimitConfig } from './middleware/rateLimit.js';
+import { adminOverviewRouter } from './routes/adminOverview.js';
 import { adminPeopleRouter } from './routes/adminPeople.js';
 import { createAuthRouter } from './routes/auth.js';
+import { billsRouter } from './routes/bills.js';
 import { healthRouter } from './routes/health.js';
 import { meRouter } from './routes/me.js';
+import { milkEntriesRouter } from './routes/milkEntries.js';
 import { milkPriceRouter } from './routes/milkPrice.js';
+import { paymentsRouter } from './routes/payments.js';
 
 export interface CreateAppOptions {
   rateLimit?: Partial<RateLimitConfig>;
@@ -74,6 +78,10 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(meRouter);
   app.use('/admin/people', adminPeopleRouter);
   app.use(milkPriceRouter);
+  app.use(milkEntriesRouter);
+  app.use(billsRouter);
+  app.use(paymentsRouter);
+  app.use(adminOverviewRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

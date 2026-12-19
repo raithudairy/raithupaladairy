@@ -9,6 +9,7 @@ export const APP_NAME = 'RaithuPalaDairy' as const;
 export * from './phone.js';
 export * from './dates.js';
 export * from './money.js';
+export * from './milk.js';
 export * from './schemas.js';
 
 export interface HealthResponse {

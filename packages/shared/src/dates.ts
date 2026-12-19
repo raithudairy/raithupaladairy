@@ -83,3 +83,57 @@ export function formatIstDateTime(date: Date | string): string {
     timeStyle: 'short',
   }).format(dt);
 }
+
+/**
+ * Returns true if `dateStr` ("YYYY-MM-DD") is strictly after today's IST date.
+ */
+export function isFutureIstDate(dateStr: string, now: Date = new Date()): boolean {
+  return dateStr > getIstDate(now);
+}
+
+/**
+ * Formats a "YYYY-MM-DD" string as "18 Dec 2026".
+ */
+export function formatBusinessDate(dateStr: string): string {
+  if (!DATE_REGEX.test(dateStr)) return dateStr;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!, 12, 0, 0));
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: IST_TIMEZONE,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(dt);
+}
+
+/**
+ * Returns all "YYYY-MM-DD" dates in the given "YYYY-MM" month.
+ */
+export function getDaysInMonth(month: string): string[] {
+  if (!MONTH_REGEX.test(month)) {
+    throw new Error(`Invalid month format: ${month}`);
+  }
+  const [yearStr, monthStr] = month.split('-');
+  const year = Number(yearStr);
+  const monthIdx = Number(monthStr) - 1;
+  const daysInMonth = new Date(Date.UTC(year, monthIdx + 1, 0)).getUTCDate();
+  const days: string[] = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    days.push(`${month}-${String(d).padStart(2, '0')}`);
+  }
+  return days;
+}
+
+/**
+ * Formats "YYYY-MM" as "December-2026" for PDF filenames.
+ */
+export function formatFilenameMonth(month: string): string {
+  if (!MONTH_REGEX.test(month)) return month;
+  const [yearStr, monthStr] = month.split('-');
+  const dt = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 1, 15));
+  const monthName = new Intl.DateTimeFormat('en-US', {
+    timeZone: IST_TIMEZONE,
+    month: 'long',
+  }).format(dt);
+  return `${monthName}-${yearStr}`;
+}
