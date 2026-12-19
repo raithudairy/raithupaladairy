@@ -1,22 +1,15 @@
 /**
  * @raithupaladairy/shared
  *
- * Phase 0 skeleton only. Domain types, Zod schemas, currency/litre helpers,
- * and IST date utilities will be added starting in Phase 1.
+ * Shared types, Zod validation schemas, phone/money/IST date helpers.
  */
 
 export const APP_NAME = 'RaithuPalaDairy' as const;
 
-export const USER_ROLES = [
-  'admin',
-  'customer',
-  'delivery',
-  'grazing',
-  'farmer',
-  'buffalo',
-] as const;
-
-export type UserRole = (typeof USER_ROLES)[number];
+export * from './phone.js';
+export * from './dates.js';
+export * from './money.js';
+export * from './schemas.js';
 
 export interface HealthResponse {
   status: 'ok';

@@ -1,0 +1,85 @@
+/**
+ * IST (Asia/Kolkata) date and billing month utilities.
+ * Timestamps are stored in UTC; logical business dates & months are always
+ * computed using the server's IST clock.
+ */
+
+export const IST_TIMEZONE = 'Asia/Kolkata' as const;
+export const MONTH_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
+export const DATE_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+/**
+ * Returns the IST business date as "YYYY-MM-DD".
+ */
+export function getIstDate(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: IST_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
+/**
+ * Returns the IST billing month as "YYYY-MM".
+ */
+export function getIstMonth(date: Date = new Date()): string {
+  return getIstDate(date).slice(0, 7);
+}
+
+/**
+ * Shifts a "YYYY-MM" string by `delta` months (negative for earlier, positive for later).
+ */
+export function shiftMonth(month: string, delta: number): string {
+  if (!MONTH_REGEX.test(month)) {
+    throw new Error(`Invalid month format: ${month}`);
+  }
+  const [yearStr, monthStr] = month.split('-');
+  const year = Number(yearStr);
+  const monthIdx = Number(monthStr) - 1;
+  const total = year * 12 + monthIdx + delta;
+  const nextYear = Math.floor(total / 12);
+  const nextMonth = (total % 12 + 12) % 12;
+  return `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Formats "YYYY-MM" as "Dec 2026" (or "December 2026" when `long` is true).
+ */
+export function formatMonthLabel(month: string, long = false): string {
+  if (!MONTH_REGEX.test(month)) return month;
+  const [yearStr, monthStr] = month.split('-');
+  const dt = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 1, 15));
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: IST_TIMEZONE,
+    month: long ? 'long' : 'short',
+    year: 'numeric',
+  }).format(dt);
+}
+
+/**
+ * Formats an ISO UTC date/timestamp as a short IST date like "18 Dec 2026".
+ */
+export function formatIstShortDate(date: Date | string): string {
+  const dt = typeof date === 'string' ? new Date(date) : date;
+  if (Number.isNaN(dt.getTime())) return String(date);
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: IST_TIMEZONE,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(dt);
+}
+
+/**
+ * Formats an ISO UTC date/timestamp in IST with date and time.
+ */
+export function formatIstDateTime(date: Date | string): string {
+  const dt = typeof date === 'string' ? new Date(date) : date;
+  if (Number.isNaN(dt.getTime())) return String(date);
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: IST_TIMEZONE,
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(dt);
+}

@@ -1,20 +1,37 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler, HttpError, notFoundHandler } from './middleware/errorHandler.js';
+import type { RateLimitConfig } from './middleware/rateLimit.js';
+import { adminPeopleRouter } from './routes/adminPeople.js';
+import { createAuthRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
+import { meRouter } from './routes/me.js';
+import { milkPriceRouter } from './routes/milkPrice.js';
 
-export function createApp(): express.Express {
+export interface CreateAppOptions {
+  rateLimit?: Partial<RateLimitConfig>;
+  disableRequestLogging?: boolean;
+  trustProxy?: boolean | number;
+}
+
+export function createApp(options: CreateAppOptions = {}): express.Express {
   const app = express();
 
   app.disable('x-powered-by');
+  if (options.trustProxy !== undefined) {
+    app.set('trust proxy', options.trustProxy);
+  } else if (env.NODE_ENV === 'production') {
+    // Render sits behind a single reverse proxy hop; trust it so req.ip reflects the real client IP
+    app.set('trust proxy', 1);
+  }
   app.use(helmet());
 
   app.use(
     cors({
       origin(origin, callback) {
-        // Allow server-to-server / curl requests with no Origin header
         if (!origin) {
           callback(null, true);
           return;
@@ -30,18 +47,32 @@ export function createApp(): express.Express {
   );
 
   app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
 
-  app.use((req, res, next) => {
-    const start = Date.now();
-    res.on('finish', () => {
-      const durationMs = Date.now() - start;
-      // Avoid logging request bodies or personal data
-      console.info(`[http] ${req.method} ${req.originalUrl} ${res.statusCode} ${durationMs}ms`);
+  if (!options.disableRequestLogging && env.NODE_ENV !== 'test') {
+    app.use((req, res, next) => {
+      const start = Date.now();
+      res.on('finish', () => {
+        const durationMs = Date.now() - start;
+        console.info(`[http] ${req.method} ${req.originalUrl} ${res.statusCode} ${durationMs}ms`);
+      });
+      next();
     });
-    next();
-  });
+  }
 
   app.use(healthRouter);
+  app.use(
+    '/auth',
+    createAuthRouter({
+      windowMs: options.rateLimit?.windowMs ?? env.RATE_LIMIT_WINDOW_MS,
+      loginMax: options.rateLimit?.loginMax ?? env.RATE_LIMIT_LOGIN_MAX,
+      registerMax: options.rateLimit?.registerMax ?? env.RATE_LIMIT_REGISTER_MAX,
+      refreshMax: options.rateLimit?.refreshMax ?? env.RATE_LIMIT_REFRESH_MAX,
+    }),
+  );
+  app.use(meRouter);
+  app.use('/admin/people', adminPeopleRouter);
+  app.use(milkPriceRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

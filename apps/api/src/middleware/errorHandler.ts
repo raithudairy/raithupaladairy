@@ -1,12 +1,21 @@
 import type { NextFunction, Request, Response } from 'express';
+import { ZodError } from 'zod';
 import { env } from '../config/env.js';
 
 export class HttpError extends Error {
   public readonly statusCode: number;
+  public readonly code?: string;
+  public readonly fieldErrors?: Record<string, string[] | undefined>;
 
-  constructor(statusCode: number, message: string) {
+  constructor(
+    statusCode: number,
+    message: string,
+    options?: { code?: string; fieldErrors?: Record<string, string[] | undefined> },
+  ) {
     super(message);
     this.statusCode = statusCode;
+    this.code = options?.code;
+    this.fieldErrors = options?.fieldErrors;
     this.name = 'HttpError';
   }
 }
@@ -21,6 +30,41 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ): void {
+  if (err instanceof ZodError) {
+    const fieldErrors = err.flatten().fieldErrors;
+    const firstIssue = err.issues[0]?.message ?? 'Validation error';
+    res.status(400).json({
+      error: {
+        statusCode: 400,
+        code: 'VALIDATION_ERROR',
+        message: firstIssue,
+        fieldErrors,
+      },
+    });
+    return;
+  }
+
+  // Handle MongoDB duplicate key errors cleanly (e.g., phone race condition)
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code: unknown }).code === 11000
+  ) {
+    const keyPattern = (err as { keyPattern?: Record<string, unknown> }).keyPattern;
+    const isPhone = keyPattern && 'phone' in keyPattern;
+    res.status(409).json({
+      error: {
+        statusCode: 409,
+        code: isPhone ? 'PHONE_EXISTS' : 'DUPLICATE_KEY',
+        message: isPhone
+          ? 'This phone number is already registered'
+          : 'A record with this unique value already exists',
+      },
+    });
+    return;
+  }
+
   const statusCode =
     err instanceof HttpError
       ? err.statusCode
@@ -43,10 +87,22 @@ export function errorHandler(
     console.error('[api] Unhandled error:', err instanceof Error ? err.message : err);
   }
 
-  const body: { error: { statusCode: number; message: string; stack?: string } } = {
+  const body: {
+    error: {
+      statusCode: number;
+      code?: string;
+      message: string;
+      fieldErrors?: Record<string, string[] | undefined>;
+      stack?: string;
+    };
+  } = {
     error: {
       statusCode,
+      ...(err instanceof HttpError && err.code ? { code: err.code } : {}),
       message,
+      ...(err instanceof HttpError && err.fieldErrors
+        ? { fieldErrors: err.fieldErrors }
+        : {}),
     },
   };
 

@@ -98,19 +98,58 @@ Verify `http://localhost:4000/health` returns JSON. If `MONGODB_URI` is left bla
 
 ---
 
-## 5. Environment Variables Reference
+## 5. Cross-Site Auth Cookies, Proxy & Security Notes (Phase 1)
+
+Because the web app (**Firebase Hosting**, e.g. `https://<project>.web.app`) and the API (**Render**, e.g. `https://<service>.onrender.com`) are hosted on **different sites**, production auth behaves differently from `localhost`:
+
+1. **Refresh cookie attributes:**
+   - In `development` / `test`: `HttpOnly; SameSite=Lax; Path=/auth` (HTTP localhost).
+   - In `production`: `HttpOnly; SameSite=None; Secure; Path=/auth`.
+   - Credentialed CORS (`credentials: true`) is strictly restricted to exact origins listed in `CORS_ORIGINS`.
+2. **Body `refreshToken` fallback & trade-offs:**
+   - `/auth/refresh` and `/auth/logout` read the `rpd_refresh` cookie first, and fall back to `req.body.refreshToken`.
+   - `/auth/login` and `/auth/register` also return `refreshToken` in the JSON response (required for Expo Android secure storage and browsers such as Safari/ITP or Brave that block third-party cookies even with `SameSite=None`).
+   - **Trade-off:** An `HttpOnly` cookie cannot be read by JavaScript (stronger XSS protection), whereas a body refresh token stored by a web client (in `localStorage`/`sessionStorage`) is exposed if an XSS bug ever occurs. On web, our React app currently keeps only the short-lived `accessToken` in memory and relies on the `HttpOnly` cookie; if you need guaranteed support on strict third-party-cookie-blocking browsers on web, put both apps under the same registrable domain (e.g. `app.yourdomain.com` + `api.yourdomain.com` → same-site `SameSite=Lax`) or opt into the body fallback knowing the XSS trade-off.
+3. **Reverse proxy (`trust proxy`):**
+   - In `production`, Express enables `app.set('trust proxy', 1)` so `req.ip` reflects the real client IP forwarded by Render's single proxy hop. Both rate limiting (`express-rate-limit`) and `(phone + IP)` account lockout depend on this.
+4. **Account lockout keyed on `(phone + IP)`:**
+   - Failed logins are tracked in the `login_lockouts` collection keyed on `(phone, ip)`, so an attacker cannot lock out an admin account from another network.
+   - Last-resort admin recovery remains:
+     ```bash
+     SEED_ADMIN_NAME="..." SEED_ADMIN_PHONE="..." SEED_ADMIN_PASSWORD="..." npm run seed:admin -w apps/api -- --reset-password
+     ```
+5. **Test database safety guard:**
+   - API tests refuse to run unless `TEST_MONGODB_URI` uses `mongodb://` (never `mongodb+srv://` / Atlas), points to `localhost`/`127.0.0.1`/`::1`, and uses a database name ending with `_test`.
+
+---
+
+## 6. Environment Variables Reference
 
 ### `apps/api` (Local `.env` & Render Environment)
 
-| Variable | Required in Phase 0 | Example / Notes |
+| Variable | Required | Example / Notes |
 | --- | --- | --- |
 | `NODE_ENV` | Yes | `development` locally, `production` on Render |
 | `PORT` | Yes | `4000` locally (Render injects `PORT` automatically) |
-| `MONGODB_URI` | Optional | Atlas `mongodb+srv://...` URI. Leave empty to report `"unconfigured"` in `/health`. |
+| `MONGODB_URI` | Yes (Phase 1+) | Atlas `mongodb+srv://...` URI (local: `mongodb://127.0.0.1:27017/raithupaladairy?replicaSet=rs0`). |
 | `CORS_ORIGINS` | Yes | Comma-separated origins, e.g. `http://localhost:5173` locally; `https://<project-id>.web.app,https://<project-id>.firebaseapp.com` on Render |
+| `JWT_ACCESS_SECRET` | Yes | Random secret `>= 32` chars in production. Different from refresh secret. |
+| `JWT_REFRESH_SECRET` | Yes | Random secret `>= 32` chars in production. Different from access secret. |
+| `JWT_ACCESS_TTL` | Optional | Default `15m` |
+| `JWT_REFRESH_TTL` | Optional | Default `7d` |
+| `BCRYPT_ROUNDS` | Optional | Default `12` |
+| `RATE_LIMIT_LOGIN_MAX` | Optional | Default `10` per window |
+| `RATE_LIMIT_REGISTER_MAX` | Optional | Default `5` per window |
+| `RATE_LIMIT_REFRESH_MAX` | Optional | Default `60` per window |
+| `RATE_LIMIT_WINDOW_MS` | Optional | Default `900000` (15 min) |
+| `LOCKOUT_MAX_ATTEMPTS` | Optional | Default `5` per `(phone + IP)` |
+| `LOCKOUT_MINUTES` | Optional | Default `15` |
+| `SEED_ADMIN_NAME` | Seed script | Full name of the first admin |
+| `SEED_ADMIN_PHONE` | Seed script | 10-digit Indian phone (normalized to `+91XXXXXXXXXX`) |
+| `SEED_ADMIN_PASSWORD` | Seed script | Strong password (min 8 chars) |
+| `SEED_ADMIN_EMAIL` | Optional | Optional admin email |
 
 **Planned for later phases (do NOT add yet):**
-- Phase 1: `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `SEED_ADMIN_NAME`, `SEED_ADMIN_PHONE`, `SEED_ADMIN_PASSWORD`
 - Phase 3: `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`
 - Phase 4: Photo storage keys (Cloudinary **or** Firebase Storage — decision pending before Phase 4)
 
