@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import {
   RedirectIfAuthenticated,
@@ -6,35 +7,45 @@ import {
 } from './components/RouteGuards';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
-import AdminBuffaloDetailPage from './pages/AdminBuffaloDetailPage';
-import AdminBuffaloPage from './pages/AdminBuffaloPage';
-import AdminBuffaloWorkerDetailPage from './pages/AdminBuffaloWorkerDetailPage';
-import AdminCustomerDetailPage from './pages/AdminCustomerDetailPage';
-import AdminDeliveryPersonDetailPage from './pages/AdminDeliveryPersonDetailPage';
-import AdminFarmerDetailPage from './pages/AdminFarmerDetailPage';
-import AdminGlobalPage from './pages/AdminGlobalPage';
-import AdminOverviewPage from './pages/AdminOverviewPage';
-import AdminPeoplePage from './pages/AdminPeoplePage';
-import AdminProfilePage from './pages/AdminProfilePage';
-import BuffaloWorkerDashboardPage from './pages/BuffaloWorkerDashboardPage';
-import ChangePasswordPage from './pages/ChangePasswordPage';
-import CustomerBillsPage from './pages/CustomerBillsPage';
-import CustomerHomePage from './pages/CustomerHomePage';
-import CustomerMilkPage from './pages/CustomerMilkPage';
-import CustomerProfilePage from './pages/CustomerProfilePage';
-import DeliveryDashboardPage from './pages/DeliveryDashboardPage';
-import FarmerDashboardPage from './pages/FarmerDashboardPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import RoleHomePage from './pages/RoleHomePage';
+
+const AdminBuffaloDetailPage = lazy(() => import('./pages/AdminBuffaloDetailPage'));
+const AdminBuffaloPage = lazy(() => import('./pages/AdminBuffaloPage'));
+const AdminBuffaloWorkerDetailPage = lazy(() => import('./pages/AdminBuffaloWorkerDetailPage'));
+const AdminCustomerDetailPage = lazy(() => import('./pages/AdminCustomerDetailPage'));
+const AdminDeliveryPersonDetailPage = lazy(() => import('./pages/AdminDeliveryPersonDetailPage'));
+const AdminFarmerDetailPage = lazy(() => import('./pages/AdminFarmerDetailPage'));
+const AdminGlobalPage = lazy(() => import('./pages/AdminGlobalPage'));
+const AdminOverviewPage = lazy(() => import('./pages/AdminOverviewPage'));
+const AdminPeoplePage = lazy(() => import('./pages/AdminPeoplePage'));
+const AdminProfilePage = lazy(() => import('./pages/AdminProfilePage'));
+const BuffaloWorkerDashboardPage = lazy(() => import('./pages/BuffaloWorkerDashboardPage'));
+const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'));
+const CustomerBillsPage = lazy(() => import('./pages/CustomerBillsPage'));
+const CustomerHomePage = lazy(() => import('./pages/CustomerHomePage'));
+const CustomerMilkPage = lazy(() => import('./pages/CustomerMilkPage'));
+const CustomerProfilePage = lazy(() => import('./pages/CustomerProfilePage'));
+const DeliveryDashboardPage = lazy(() => import('./pages/DeliveryDashboardPage'));
+const FarmerDashboardPage = lazy(() => import('./pages/FarmerDashboardPage'));
+const RoleHomePage = lazy(() => import('./pages/RoleHomePage'));
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-screen bg-background text-on-surface-variant flex items-center justify-center font-body text-body-md">
+      Loading...
+    </div>
+  );
+}
 
 export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
-          <Routes>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
             {/* Public routes */}
             <Route path="/" element={<LandingPage />} />
             <Route
@@ -108,7 +119,8 @@ export default function App() {
 
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </AuthProvider>
     </LanguageProvider>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MaterialIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useLanguage } from '../i18n/LanguageContext';
 import { borderRadius, colors, spacing, textStyle } from '../theme/tokens';
 import NotificationBell from './NotificationBell';

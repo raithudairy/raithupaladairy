@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import { MaterialIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
   MILK_QUICK_QUANTITIES_ML,
   formatBusinessDate,

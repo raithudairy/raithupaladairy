@@ -12,7 +12,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { formatMonthLabel, shiftMonth } from '@raithupaladairy/shared';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useConnecting } from '../context/ConnectingContext';
