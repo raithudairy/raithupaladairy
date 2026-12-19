@@ -9,12 +9,15 @@ import { adminOverviewRouter } from './routes/adminOverview.js';
 import { adminPeopleRouter } from './routes/adminPeople.js';
 import { createAuthRouter } from './routes/auth.js';
 import { billsRouter } from './routes/bills.js';
+import { buffaloesRouter } from './routes/buffaloes.js';
+import { farmersRouter } from './routes/farmers.js';
 import { healthRouter } from './routes/health.js';
 import { createMeRouter } from './routes/me.js';
 import { milkEntriesRouter } from './routes/milkEntries.js';
 import { milkPriceRouter } from './routes/milkPrice.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { paymentsRouter } from './routes/payments.js';
+import { workersRouter } from './routes/workers.js';
 
 export interface CreateAppOptions {
   rateLimit?: Partial<RateLimitConfig>;
@@ -84,6 +87,9 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(milkEntriesRouter);
   app.use(billsRouter);
   app.use(paymentsRouter);
+  app.use(farmersRouter);
+  app.use(workersRouter);
+  app.use(buffaloesRouter);
   app.use(adminOverviewRouter);
 
   app.use(notFoundHandler);

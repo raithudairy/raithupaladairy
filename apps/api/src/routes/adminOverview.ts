@@ -14,6 +14,7 @@ import {
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateQuery } from '../middleware/validate.js';
 import { BillModel } from '../models/Bill.js';
+import { BuffaloModel } from '../models/Buffalo.js';
 import { CustomerLedgerModel } from '../models/CustomerLedger.js';
 import { CustomerMilkEntryModel } from '../models/CustomerMilkEntry.js';
 import { CustomerPaymentModel } from '../models/CustomerPayment.js';
@@ -42,6 +43,7 @@ adminOverviewRouter.get(
         allPaidByBillAgg,
         customersCount,
         workersCount,
+        activeBuffaloesCount,
         balancesAgg,
       ] = await Promise.all([
         CustomerMilkEntryModel.find({ date: todayIst })
@@ -65,6 +67,7 @@ adminOverviewRouter.get(
           role: { $in: WORKER_TYPES as unknown as string[] },
           isActive: true,
         }).exec(),
+        BuffaloModel.countDocuments({ state: 'active' }).exec(),
         CustomerLedgerModel.aggregate<{
           _id: Types.ObjectId;
           charges: number;
@@ -179,7 +182,7 @@ adminOverviewRouter.get(
         counts: {
           customers: customersCount,
           workers: workersCount,
-          activeBuffaloes: 0, // Populated in Phase 5
+          activeBuffaloes: activeBuffaloesCount,
         },
         needsAttention: {
           highBalanceCustomers,

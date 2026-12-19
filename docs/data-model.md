@@ -348,7 +348,7 @@ Daily milk supplied by farmers; price can vary per entry.
 | `thermometer` | number | Validated against `app_settings.farmerReadingBounds` |
 | `lactometer` | number | Validated against `app_settings.farmerReadingBounds` |
 | `pricePaisePerLitre` | number | Integer paise (`> 0`) |
-| `amountPaise` | number | `Math.round((quantityMl * pricePaisePerLitre) / 1000)` |
+| `amountPaise` | number | `Math.round((quantityMl * pricePaisePerLitre) / 1000)` — rounded to the nearest paisa (half up via `Math.round`). Example: `1250 ml × 5750 paise/L ÷ 1000 = 7187.5 → 7188 paise` (₹71.88). |
 | `createdBy` | ObjectId | Ref `users` |
 | `updatedBy` | ObjectId \| null | Ref `users` |
 | `createdAt`, `updatedAt` | Date | UTC |

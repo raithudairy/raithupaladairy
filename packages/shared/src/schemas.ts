@@ -328,6 +328,8 @@ export const deliveryMilkEntrySchema = z.object({
   customerId: objectIdSchema,
   session: z.enum(MILK_SESSIONS),
   quantityMl: quantityMlFieldSchema,
+  clientRequestId: z.string().trim().min(8).max(80).optional(),
+  queuedDateIst: z.string().regex(DATE_REGEX, 'queuedDateIst must be YYYY-MM-DD').optional(),
 });
 export type DeliveryMilkEntryInput = z.infer<typeof deliveryMilkEntrySchema>;
 
@@ -702,8 +704,10 @@ export interface EmailQueueFailedItemDTO {
   to: string;
   template: EmailTemplate;
   subject: string;
+  status: EmailQueueStatus;
   attempts: number;
   maxAttempts: number;
+  nextAttemptAt: string | null;
   lastError: string | null;
   updatedAt: string;
 }
@@ -711,6 +715,7 @@ export interface EmailQueueFailedItemDTO {
 export interface EmailQueueSummaryDTO {
   pendingCount: number;
   processingCount: number;
+  retryingCount: number;
   sentTodayCount: number;
   sentTotalCount: number;
   dailyLimit: number;
@@ -724,4 +729,384 @@ export interface OtpRequestResponse {
   message: string;
   expiresInSeconds?: number;
   resendCooldownSeconds?: number;
+}
+
+// --- Phase 4A: Farmers, Delivery Person & Buffalo Worker ---
+
+export const WORKER_PAYMENT_KINDS = ['delivery', 'grazing_salary', 'buffalo_salary'] as const;
+export type WorkerPaymentKind = (typeof WORKER_PAYMENT_KINDS)[number];
+
+export const BUFFALO_STATUSES = ['dry', 'milk_giving', 'pregnant'] as const;
+export type BuffaloStatus = (typeof BUFFALO_STATUSES)[number];
+
+export const BUFFALO_STATES = ['active', 'sold', 'deceased'] as const;
+export type BuffaloState = (typeof BUFFALO_STATES)[number];
+
+export const DEFAULT_FARMER_READING_BOUNDS = {
+  thermometerMin: 30,
+  thermometerMax: 45,
+  lactometerMin: 15,
+  lactometerMax: 40,
+} as const;
+
+export interface FarmerReadingBounds {
+  thermometerMin: number;
+  thermometerMax: number;
+  lactometerMin: number;
+  lactometerMax: number;
+}
+
+export const farmerReadingBoundsSchema = z
+  .object({
+    thermometerMin: z.number().finite().min(0).max(60),
+    thermometerMax: z.number().finite().min(0).max(60),
+    lactometerMin: z.number().finite().min(0).max(100),
+    lactometerMax: z.number().finite().min(0).max(100),
+  })
+  .refine((b) => b.thermometerMin < b.thermometerMax, {
+    message: 'thermometerMin must be less than thermometerMax',
+  })
+  .refine((b) => b.lactometerMin < b.lactometerMax, {
+    message: 'lactometerMin must be less than lactometerMax',
+  });
+
+export const createFarmerSupplySchema = z.object({
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD'),
+  session: z.enum(MILK_SESSIONS),
+  quantityMl: quantityMlFieldSchema,
+  thermometer: z.number({ required_error: 'Thermometer reading is required' }).finite(),
+  lactometer: z.number({ required_error: 'Lactometer reading is required' }).finite(),
+  pricePaisePerLitre: z
+    .number({ required_error: 'Price per litre is required' })
+    .int('Price must be stored in integer paise')
+    .min(100, 'Price must be at least ₹1 per litre')
+    .max(50_000, 'Price must be at most ₹500 per litre'),
+});
+export type CreateFarmerSupplyInput = z.infer<typeof createFarmerSupplySchema>;
+
+export const updateFarmerSupplySchema = z
+  .object({
+    date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+    session: z.enum(MILK_SESSIONS).optional(),
+    quantityMl: quantityMlFieldSchema.optional(),
+    thermometer: z.number().finite().optional(),
+    lactometer: z.number().finite().optional(),
+    pricePaisePerLitre: z
+      .number()
+      .int('Price must be stored in integer paise')
+      .min(100, 'Price must be at least ₹1 per litre')
+      .max(50_000, 'Price must be at most ₹500 per litre')
+      .optional(),
+  })
+  .refine(
+    (d) =>
+      d.date !== undefined ||
+      d.session !== undefined ||
+      d.quantityMl !== undefined ||
+      d.thermometer !== undefined ||
+      d.lactometer !== undefined ||
+      d.pricePaisePerLitre !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateFarmerSupplyInput = z.infer<typeof updateFarmerSupplySchema>;
+
+export const createFarmerPaymentSchema = z.object({
+  month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM'),
+  amountPaise: z
+    .number({ required_error: 'Payment amount is required' })
+    .int('Amount must be stored in integer paise')
+    .min(1, 'Amount must be greater than zero')
+    .max(100_000_000, 'Amount is too large'),
+  paidOn: z.string().regex(DATE_REGEX, 'Payment date must be YYYY-MM-DD'),
+  method: z.enum(PAYMENT_METHODS),
+  reference: z.string().trim().max(120).optional(),
+});
+export type CreateFarmerPaymentInput = z.infer<typeof createFarmerPaymentSchema>;
+
+export const updateFarmerPaymentSchema = z
+  .object({
+    month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+    amountPaise: z
+      .number()
+      .int('Amount must be stored in integer paise')
+      .min(1, 'Amount must be greater than zero')
+      .max(100_000_000, 'Amount is too large')
+      .optional(),
+    paidOn: z.string().regex(DATE_REGEX, 'Payment date must be YYYY-MM-DD').optional(),
+    method: z.enum(PAYMENT_METHODS).optional(),
+    reference: z.string().trim().max(120).nullable().optional(),
+  })
+  .refine(
+    (d) =>
+      d.month !== undefined ||
+      d.amountPaise !== undefined ||
+      d.paidOn !== undefined ||
+      d.method !== undefined ||
+      d.reference !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateFarmerPaymentInput = z.infer<typeof updateFarmerPaymentSchema>;
+
+export const createWorkerPaymentSchema = z.object({
+  month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM'),
+  amountPaise: z
+    .number({ required_error: 'Payment amount is required' })
+    .int('Amount must be stored in integer paise')
+    .min(1, 'Amount must be greater than zero')
+    .max(100_000_000, 'Amount is too large'),
+  paidOn: z.string().regex(DATE_REGEX, 'Payment date must be YYYY-MM-DD'),
+  method: z.enum(PAYMENT_METHODS),
+  reference: z.string().trim().max(120).optional(),
+});
+export type CreateWorkerPaymentInput = z.infer<typeof createWorkerPaymentSchema>;
+
+export const updateWorkerPaymentSchema = z
+  .object({
+    month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+    amountPaise: z
+      .number()
+      .int('Amount must be stored in integer paise')
+      .min(1, 'Amount must be greater than zero')
+      .max(100_000_000, 'Amount is too large')
+      .optional(),
+    paidOn: z.string().regex(DATE_REGEX, 'Payment date must be YYYY-MM-DD').optional(),
+    method: z.enum(PAYMENT_METHODS).optional(),
+    reference: z.string().trim().max(120).nullable().optional(),
+  })
+  .refine(
+    (d) =>
+      d.month !== undefined ||
+      d.amountPaise !== undefined ||
+      d.paidOn !== undefined ||
+      d.method !== undefined ||
+      d.reference !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateWorkerPaymentInput = z.infer<typeof updateWorkerPaymentSchema>;
+
+export const setBuffaloWorkerSalarySchema = z.object({
+  monthlySalaryPaise: z
+    .number({ required_error: 'Monthly salary is required' })
+    .int('Salary must be stored in integer paise')
+    .min(0, 'Salary cannot be negative')
+    .max(100_000_000, 'Salary is too large'),
+});
+export type SetBuffaloWorkerSalaryInput = z.infer<typeof setBuffaloWorkerSalarySchema>;
+
+export const createBuffaloProductionSchema = z.object({
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+  session: z.enum(MILK_SESSIONS),
+  quantityMl: quantityMlFieldSchema,
+});
+export type CreateBuffaloProductionInput = z.infer<typeof createBuffaloProductionSchema>;
+
+// --- Phase 4A DTOs ---
+
+export interface FarmerSupplyDTO {
+  id: string;
+  farmerId: string;
+  date: string;
+  month: string;
+  session: MilkSession;
+  quantityMl: number;
+  thermometer: number;
+  lactometer: number;
+  pricePaisePerLitre: number;
+  amountPaise: number;
+  addedBy: AuditActorRef | null;
+  editedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FarmerMonthSummary {
+  month: string;
+  totalMl: number;
+  earnedPaise: number;
+  paidPaise: number;
+  remainingPaise: number;
+}
+
+export interface FarmerSupplyResponse {
+  farmerId: string;
+  month: string;
+  availableMonths: string[];
+  totalMl: number;
+  earnedPaise: number;
+  readingBounds: FarmerReadingBounds;
+  entries: FarmerSupplyDTO[];
+}
+
+export interface FarmerPaymentDTO {
+  id: string;
+  farmerId: string;
+  month: string;
+  amountPaise: number;
+  paidOn: string;
+  method: PaymentMethod;
+  reference: string | null;
+  recordedBy: AuditActorRef | null;
+  updatedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FarmerPaymentsResponse {
+  farmerId: string;
+  month: string | null;
+  payments: FarmerPaymentDTO[];
+  monthSummaries: FarmerMonthSummary[];
+  totals: {
+    earnedPaise: number;
+    paidPaise: number;
+    remainingPaise: number;
+  };
+}
+
+export interface FarmerDetailResponse {
+  farmer: PersonSummary;
+  month: string;
+  availableMonths: string[];
+  summary: {
+    totalMl: number;
+    earnedPaise: number;
+    paidPaise: number;
+    remainingPaise: number;
+  };
+  readingBounds: FarmerReadingBounds;
+  supply: FarmerSupplyDTO[];
+  payments: FarmerPaymentDTO[];
+}
+
+export interface WorkerPaymentDTO {
+  id: string;
+  workerId: string;
+  kind: WorkerPaymentKind;
+  month: string;
+  amountPaise: number;
+  paidOn: string;
+  method: PaymentMethod;
+  reference: string | null;
+  recordedBy: AuditActorRef | null;
+  updatedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WorkerPaymentsResponse {
+  workerId: string;
+  month: string | null;
+  payments: WorkerPaymentDTO[];
+  totalPaidPaise: number;
+  availableMonths: string[];
+}
+
+export interface DeliveryCustomerOverviewDTO {
+  id: string;
+  name: string;
+  phone: string;
+  todayMorningMl: number | null;
+  todayEveningMl: number | null;
+  billFinalAmountPaise: number | null;
+  paidForMonthPaise: number;
+  duePaise: number;
+  advancePaise: number;
+  paymentStatus: PaymentStatus | null;
+}
+
+export const deliveryCustomersOverviewQuerySchema = z.object({
+  month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+  q: z.string().trim().max(100).default(''),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+export type DeliveryCustomersOverviewQuery = z.infer<typeof deliveryCustomersOverviewQuerySchema>;
+
+export interface DeliveryCustomersOverviewResponse {
+  todayIst: string;
+  month: string;
+  todayDeliveredCount: number;
+  todayTotalMl: number;
+  total: number;
+  page: number;
+  limit: number;
+  customers: DeliveryCustomerOverviewDTO[];
+}
+
+export interface DeliveryEntryWithCustomerDTO extends MilkEntryDTO {
+  customerName: string;
+  customerPhone: string;
+}
+
+export interface DeliveryPersonDetailResponse {
+  worker: PersonSummary;
+  month: string;
+  availableMonths: string[];
+  summary: {
+    entriesCount: number;
+    totalMl: number;
+    paidThisMonthPaise: number;
+  };
+  entries: DeliveryEntryWithCustomerDTO[];
+  payments: WorkerPaymentDTO[];
+}
+
+export interface MinimalBuffaloDTO {
+  id: string;
+  name: string;
+  breed: string;
+  status: BuffaloStatus;
+  state: BuffaloState;
+  todayMorningMl: number | null;
+  todayEveningMl: number | null;
+}
+
+export interface BuffaloProductionDTO {
+  id: string;
+  buffaloId: string;
+  buffaloName: string;
+  date: string;
+  month: string;
+  session: MilkSession;
+  quantityMl: number;
+  addedBy: AuditActorRef | null;
+  editedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BuffaloSalaryHistoryEntry {
+  monthlySalaryPaise: number;
+  effectiveFromMonth: string;
+  setBy: AuditActorRef | null;
+  setAt: string;
+}
+
+export interface BuffaloWorkerSummaryResponse {
+  workerId: string;
+  month: string;
+  todayIst: string;
+  entriesCount: number;
+  totalMl: number;
+  monthlySalaryPaise: number;
+  paidPaise: number;
+  remainingPaise: number;
+  payments: WorkerPaymentDTO[];
+  todayProduction: BuffaloProductionDTO[];
+}
+
+export interface BuffaloWorkerDetailResponse {
+  worker: PersonSummary;
+  month: string;
+  availableMonths: string[];
+  summary: {
+    entriesCount: number;
+    totalMl: number;
+    monthlySalaryPaise: number;
+    paidPaise: number;
+    remainingPaise: number;
+  };
+  salaryHistory: BuffaloSalaryHistoryEntry[];
+  entries: BuffaloProductionDTO[];
+  payments: WorkerPaymentDTO[];
 }

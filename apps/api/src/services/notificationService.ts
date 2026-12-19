@@ -181,3 +181,56 @@ export async function notifyPaymentRecorded(params: {
     link: '/customer/bills',
   });
 }
+
+export async function notifyFarmerSupplyRecorded(params: {
+  farmerId: Types.ObjectId;
+  date: string;
+  session: MilkSession;
+  quantityMl: number;
+  amountPaise: number;
+}): Promise<void> {
+  const sessionLabel = formatSessionLabel(params.session);
+  const qtyLabel = formatLitres(params.quantityMl);
+  const dateLabel = formatBusinessDate(params.date);
+  await createNotification({
+    userId: params.farmerId,
+    type: 'farmer_supply_recorded',
+    message: `${sessionLabel} supply recorded: ${qtyLabel} (${formatInr(params.amountPaise)}) on ${dateLabel}.`,
+    link: '/farmer',
+  });
+}
+
+export async function notifyFarmerPaymentRecorded(params: {
+  farmerId: Types.ObjectId;
+  month: string;
+  amountPaise: number;
+}): Promise<void> {
+  const monthLabel = formatMonthLabel(params.month, true);
+  await createNotification({
+    userId: params.farmerId,
+    type: 'farmer_payment_recorded',
+    message: `Payment of ${formatInr(params.amountPaise)} recorded for ${monthLabel}.`,
+    link: '/farmer',
+  });
+}
+
+export async function notifyWorkerPaymentRecorded(params: {
+  workerId: Types.ObjectId;
+  workerRole: 'delivery' | 'grazing' | 'buffalo';
+  month: string;
+  amountPaise: number;
+}): Promise<void> {
+  const monthLabel = formatMonthLabel(params.month, true);
+  const link =
+    params.workerRole === 'delivery'
+      ? '/delivery'
+      : params.workerRole === 'buffalo'
+        ? '/buffalo'
+        : '/grazing';
+  await createNotification({
+    userId: params.workerId,
+    type: 'worker_payment_recorded',
+    message: `Payment of ${formatInr(params.amountPaise)} recorded for ${monthLabel}.`,
+    link,
+  });
+}

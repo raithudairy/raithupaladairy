@@ -282,9 +282,43 @@ milkEntriesRouter.post(
   validateBody(deliveryMilkEntrySchema),
   async (req, res, next) => {
     try {
-      const { customerId: rawCustomerId, session: milkSession, quantityMl } =
-        req.body as DeliveryMilkEntryInput;
+      const {
+        customerId: rawCustomerId,
+        session: milkSession,
+        quantityMl,
+        clientRequestId,
+        queuedDateIst,
+      } = req.body as DeliveryMilkEntryInput;
       const customerId = new mongoose.Types.ObjectId(rawCustomerId);
+
+      const todayIst = getIstDate();
+      const month = todayIst.slice(0, 7);
+
+      // Idempotent offline retry: if this exact clientRequestId was already saved by this worker,
+      // return the existing entry (200) with no duplicate row and no duplicate notification.
+      if (clientRequestId) {
+        const replayed = await CustomerMilkEntryModel.findOne({
+          createdBy: req.user!._id,
+          clientRequestId,
+        })
+          .lean<MilkEntryLean>()
+          .exec();
+        if (replayed) {
+          const price = await getEffectiveMilkPrice(replayed.month);
+          const [entry] = await hydrateEntryDTOs([replayed], price);
+          res.status(200).json({ entry, deduplicated: true });
+          return;
+        }
+      }
+
+      // Per spec §8: reject queued offline entries whose date is no longer today in IST
+      if (queuedDateIst && queuedDateIst !== todayIst) {
+        throw new HttpError(
+          400,
+          `This queued entry is from ${queuedDateIst}, which is no longer today (${todayIst} IST). It was not saved.`,
+          { code: 'DATE_EXPIRED' },
+        );
+      }
 
       const customer = await UserModel.findOne({
         _id: customerId,
@@ -297,9 +331,6 @@ milkEntriesRouter.post(
       if (!customer) {
         throw new HttpError(404, 'Active customer not found', { code: 'NOT_FOUND' });
       }
-
-      const todayIst = getIstDate();
-      const month = todayIst.slice(0, 7);
 
       const existing = await CustomerMilkEntryModel.findOne({
         customerId,
@@ -320,6 +351,7 @@ milkEntriesRouter.post(
         month,
         session: milkSession,
         quantityMl,
+        clientRequestId: clientRequestId ?? null,
         createdBy: req.user!._id,
         updatedBy: null,
       });
@@ -335,7 +367,7 @@ milkEntriesRouter.post(
 
       const price = await getEffectiveMilkPrice(month);
       const [entry] = await hydrateEntryDTOs([created.toObject() as MilkEntryLean], price);
-      res.status(201).json({ entry });
+      res.status(201).json({ entry, deduplicated: false });
     } catch (err) {
       if (
         typeof err === 'object' &&
@@ -343,6 +375,21 @@ milkEntriesRouter.post(
         'code' in err &&
         (err as { code: unknown }).code === 11000
       ) {
+        const clientRequestId = (req.body as { clientRequestId?: string })?.clientRequestId;
+        if (clientRequestId) {
+          const replayed = await CustomerMilkEntryModel.findOne({
+            createdBy: req.user!._id,
+            clientRequestId,
+          })
+            .lean<MilkEntryLean>()
+            .exec();
+          if (replayed) {
+            const price = await getEffectiveMilkPrice(replayed.month);
+            const [entry] = await hydrateEntryDTOs([replayed], price);
+            res.status(200).json({ entry, deduplicated: true });
+            return;
+          }
+        }
         const milkSession = (req.body as { session?: 'morning' | 'evening' })?.session ?? 'morning';
         next(new HttpError(409, duplicateSessionMessage(milkSession), { code: 'DUPLICATE_MILK_ENTRY' }));
         return;
