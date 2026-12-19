@@ -197,3 +197,10 @@ When upgrading an existing database that already contains Phase 4A `buffaloes` d
    npm run migrate:phase5 -w apps/api
    ```
 4. **Safe to run twice (idempotent):** the script only backfills missing Phase 5 fields (never overwriting existing values), adds one initial `buffalo_status_history` entry only for buffaloes that have none, and ensures indexes on `buffaloes`, `buffalo_production`, `calves`, and `buffalo_status_history`. Re-running it reports `0` changes.
+
+
+# for disable firebase hosting
+# firebase hosting:disable --site raithupaladairy1
+
+# enable firebase hosting
+# firebase hosting:enable --site raithupaladairy1
