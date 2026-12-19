@@ -342,11 +342,13 @@ describe('Phase 5 — Buffaloes, Production History & Calves', () => {
       .get(`/admin/buffaloes/${bufId}?month=${thisMonth}`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(emptyDetail.body.comparison).toEqual({
+      applicable: true,
       sellerReportedMl: 10000,
       actualAverageDailyMl: null,
       differenceMl: null,
       daysWithEntries: 0,
       totalRecordedMl: 0,
+      basisLabel: 'No entries yet',
     });
 
     // Future date rejected for both admin and worker
@@ -410,11 +412,13 @@ describe('Phase 5 — Buffaloes, Production History & Calves', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(detail.status).toBe(200);
     expect(detail.body.comparison).toEqual({
+      applicable: true,
       sellerReportedMl: 10000,
       actualAverageDailyMl: 8000,
       differenceMl: -2000,
       daysWithEntries: 3,
       totalRecordedMl: 24000,
+      basisLabel: 'Average from 3 days',
     });
     expect(detail.body.buffalo.todayTotalMl).toBe(7000);
     expect(detail.body.availableMonths).toContain(lastMonth);
@@ -463,11 +467,13 @@ describe('Phase 5 — Buffaloes, Production History & Calves', () => {
       .get(`/admin/buffaloes/${bufId}?month=${thisMonth}`)
       .set('Authorization', `Bearer ${adminToken}`);
     expect(afterDel.body.comparison).toEqual({
+      applicable: true,
       sellerReportedMl: 10000,
       actualAverageDailyMl: 7000,
       differenceMl: -3000,
       daysWithEntries: 2,
       totalRecordedMl: 14000,
+      basisLabel: 'Average from 2 days',
     });
   });
 
@@ -591,6 +597,24 @@ describe('Phase 5 — Buffaloes, Production History & Calves', () => {
     expect(motherDetail.body.grownCalves).toHaveLength(2);
     const promotedRow = motherDetail.body.grownCalves.find((c: { id: string }) => c.id === calf1Id);
     expect(promotedRow.promotedBuffaloName).toBe('Yamuna Jr');
+
+    // Promoted calf has sellerReportedMl = 0 -> comparison is NOT applicable
+    await request(TEST_APP)
+      .post(`/buffaloes/${promotedBuf.id}/production`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ date: today, session: 'morning', quantityMl: 4500 });
+    const daughterDetail = await request(TEST_APP)
+      .get(`/admin/buffaloes/${promotedBuf.id}?month=${thisMonth}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(daughterDetail.body.comparison).toEqual({
+      applicable: false,
+      sellerReportedMl: 0,
+      actualAverageDailyMl: 4500,
+      differenceMl: null,
+      daysWithEntries: 1,
+      totalRecordedMl: 4500,
+      basisLabel: 'Average from 1 day',
+    });
   });
 
   it('enforces strict role permissions across all Phase 5 endpoints', async () => {

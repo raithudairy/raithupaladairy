@@ -180,3 +180,20 @@ Because the web app (**Firebase Hosting**, e.g. `https://<project>.web.app`) and
 | Variable | Required | Example / Notes |
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | Yes | `http://localhost:4000` locally; `https://<your-service>.onrender.com` for production build |
+
+---
+
+## 8. Phase 5 Migration (Buffaloes & Calves)
+
+When upgrading an existing database that already contains Phase 4A `buffaloes` documents:
+
+1. **Test on your local database first**, and run it on production only after verifying locally.
+2. **Always run a dry run first** to inspect what would change without writing to the database:
+   ```bash
+   npm run migrate:phase5 -w apps/api -- --dry-run
+   ```
+3. **Run the real migration** once the dry-run summary looks right:
+   ```bash
+   npm run migrate:phase5 -w apps/api
+   ```
+4. **Safe to run twice (idempotent):** the script only backfills missing Phase 5 fields (never overwriting existing values), adds one initial `buffalo_status_history` entry only for buffaloes that have none, and ensures indexes on `buffaloes`, `buffalo_production`, `calves`, and `buffalo_status_history`. Re-running it reports `0` changes.

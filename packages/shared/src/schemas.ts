@@ -1279,11 +1279,15 @@ export interface BuffaloDailyProductionRowDTO {
 }
 
 export interface BuffaloComparisonDTO {
+  /** False when seller-reported value is 0 or missing (e.g., promoted calves). */
+  applicable: boolean;
   sellerReportedMl: number;
   actualAverageDailyMl: number | null;
   differenceMl: number | null;
   daysWithEntries: number;
   totalRecordedMl: number;
+  /** Human-readable basis label, e.g. "Average from 12 days" or "No entries yet". */
+  basisLabel: string;
 }
 
 export interface BuffaloDetailDTO {

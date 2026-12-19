@@ -458,17 +458,26 @@ buffaloesRouter.get(
       const daysWithEntries = allTimeDailyAgg.length;
       const totalRecordedMl = allTimeDailyAgg.reduce((sum, d) => sum + d.dailyTotalMl, 0);
       const sellerReportedMl = buffalo.sellerReportedMl ?? 0;
+      const applicable = sellerReportedMl > 0;
       const actualAverageDailyMl =
         daysWithEntries > 0 ? Math.round(totalRecordedMl / daysWithEntries) : null;
       const differenceMl =
-        actualAverageDailyMl !== null ? actualAverageDailyMl - sellerReportedMl : null;
+        applicable && actualAverageDailyMl !== null
+          ? actualAverageDailyMl - sellerReportedMl
+          : null;
+      const basisLabel =
+        daysWithEntries === 0
+          ? 'No entries yet'
+          : `Average from ${daysWithEntries} ${daysWithEntries === 1 ? 'day' : 'days'}`;
 
       const comparison: BuffaloComparisonDTO = {
+        applicable,
         sellerReportedMl,
         actualAverageDailyMl,
         differenceMl,
         daysWithEntries,
         totalRecordedMl,
+        basisLabel,
       };
 
       const dailyProduction = buildDailyRows(monthProds, actorMap);

@@ -6,6 +6,8 @@ import {
 } from './components/RouteGuards';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
+import AdminBuffaloDetailPage from './pages/AdminBuffaloDetailPage';
+import AdminBuffaloPage from './pages/AdminBuffaloPage';
 import AdminBuffaloWorkerDetailPage from './pages/AdminBuffaloWorkerDetailPage';
 import AdminCustomerDetailPage from './pages/AdminCustomerDetailPage';
 import AdminDeliveryPersonDetailPage from './pages/AdminDeliveryPersonDetailPage';
@@ -13,7 +15,6 @@ import AdminFarmerDetailPage from './pages/AdminFarmerDetailPage';
 import AdminGlobalPage from './pages/AdminGlobalPage';
 import AdminOverviewPage from './pages/AdminOverviewPage';
 import AdminPeoplePage from './pages/AdminPeoplePage';
-import AdminPlaceholderPage from './pages/AdminPlaceholderPage';
 import AdminProfilePage from './pages/AdminProfilePage';
 import BuffaloWorkerDashboardPage from './pages/BuffaloWorkerDashboardPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
@@ -79,16 +80,8 @@ export default function App() {
                 path="/admin/people/buffalo/:workerId"
                 element={<AdminBuffaloWorkerDetailPage />}
               />
-              <Route
-                path="/admin/buffalo"
-                element={
-                  <AdminPlaceholderPage
-                    title="Buffalo"
-                    phase="Coming in Phase 5"
-                    description="Active buffaloes, daily production, seller claim comparisons, and calf management will appear here in Phase 5."
-                  />
-                }
-              />
+              <Route path="/admin/buffalo" element={<AdminBuffaloPage />} />
+              <Route path="/admin/buffalo/:buffaloId" element={<AdminBuffaloDetailPage />} />
               <Route path="/admin/global" element={<AdminGlobalPage />} />
               <Route path="/admin/profile" element={<AdminProfilePage />} />
             </Route>
