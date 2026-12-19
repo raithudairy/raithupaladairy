@@ -19,6 +19,7 @@ import {
   type NotificationsListResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import AdminSettingsExportsSection from '../components/AdminSettingsExportsSection';
 import { ApiError, apiFetch } from '../lib/api';
 import { getNotificationVisual } from '../lib/notifications';
 
@@ -736,15 +737,8 @@ export default function AdminGlobalPage() {
           ) : null}
         </article>
 
-        {/* Deferred Global sections */}
-        <article className="bg-surface-container rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-xs">
-          <h2 className="font-headline text-title-lg text-on-surface">
-            Session timings, export &amp; backup
-          </h2>
-          <p className="font-body text-body-md text-on-surface-variant">
-            CSV/Excel exports and backup status arrive in Phase 7.
-          </p>
-        </article>
+        {/* Phase 7: Session timings, reading bounds & CSV exports */}
+        <AdminSettingsExportsSection month={month} />
       </main>
     </AdminLayout>
   );

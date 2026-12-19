@@ -1335,3 +1335,35 @@ export interface BuffaloDetailResponse {
   currentCalf: CalfDTO | null;
   grownCalves: CalfDTO[];
 }
+
+// ============================================================================
+// Phase 7 — Admin Global Settings & CSV Exports
+// ============================================================================
+
+export const EXPORT_RESOURCES = ['customers', 'milk-entries', 'bills', 'payments'] as const;
+export type ExportResource = (typeof EXPORT_RESOURCES)[number];
+
+export interface AppSettingsDTO {
+  eveningStartHourIst: number;
+  eveningStartMinuteIst: number;
+  farmerReadingBounds: FarmerReadingBounds;
+  lastBackupAt: string | null;
+  updatedAt: string | null;
+}
+
+export const updateAppSettingsSchema = z
+  .object({
+    eveningStartHourIst: z.number().int().min(0).max(23).optional(),
+    eveningStartMinuteIst: z.number().int().min(0).max(59).optional(),
+    farmerReadingBounds: farmerReadingBoundsSchema.optional(),
+  })
+  .refine(
+    (v) =>
+      v.eveningStartHourIst !== undefined ||
+      v.eveningStartMinuteIst !== undefined ||
+      v.farmerReadingBounds !== undefined,
+    { message: 'Provide at least one setting to update' },
+  );
+
+export type UpdateAppSettingsInput = z.infer<typeof updateAppSettingsSchema>;
+

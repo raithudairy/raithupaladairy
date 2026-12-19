@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import {
+  EXPORT_RESOURCES,
   formatInr,
+  formatIstDateTime,
   formatLitres,
   formatMonthLabel,
   getIstMonth,
+  type AppSettingsDTO,
   type BulkBillGenerateResponse,
   type BulkBillPreviewResponse,
   type EmailQueueSummaryDTO,
+  type ExportResource,
   type MilkPriceResponse,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
@@ -24,7 +28,15 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatRupeeInputToPaise } from '../../lib/calendar';
+import { downloadAndShareCsv } from '../../lib/pdf';
 import { colors, spacing, textStyle } from '../../theme/tokens';
+
+const EXPORT_LABELS: Record<ExportResource, { label: string; monthly: boolean }> = {
+  customers: { label: 'Customers CSV', monthly: false },
+  'milk-entries': { label: 'Milk Entries CSV', monthly: true },
+  bills: { label: 'Bills CSV', monthly: true },
+  payments: { label: 'Payments CSV', monthly: true },
+};
 
 export default function AdminGlobalScreen() {
   const { user } = useAuth();
@@ -34,6 +46,13 @@ export default function AdminGlobalScreen() {
   const [priceRupees, setPriceRupees] = useState('');
   const [preview, setPreview] = useState<BulkBillPreviewResponse | null>(null);
   const [emailSummary, setEmailSummary] = useState<EmailQueueSummaryDTO | null>(null);
+  const [settings, setSettings] = useState<AppSettingsDTO | null>(null);
+  const [eveningHour, setEveningHour] = useState('12');
+  const [eveningMinute, setEveningMinute] = useState('0');
+  const [tempMin, setTempMin] = useState('30');
+  const [tempMax, setTempMax] = useState('45');
+  const [lactoMin, setLactoMin] = useState('15');
+  const [lactoMax, setLactoMax] = useState('40');
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(
@@ -42,10 +61,11 @@ export default function AdminGlobalScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [priceRes, prevRes, emailRes] = await Promise.all([
+      const [priceRes, prevRes, emailRes, settingsRes] = await Promise.all([
         apiFetch<MilkPriceResponse>(`/settings/milk-price?month=${encodeURIComponent(month)}`),
         apiFetch<BulkBillPreviewResponse>(`/admin/bills/preview?month=${encodeURIComponent(month)}`),
         apiFetch<EmailQueueSummaryDTO>('/admin/email-queue/summary'),
+        apiFetch<{ settings: AppSettingsDTO }>('/admin/settings'),
       ]);
       setPriceData(priceRes);
       setPriceRupees(
@@ -53,6 +73,13 @@ export default function AdminGlobalScreen() {
       );
       setPreview(prevRes);
       setEmailSummary(emailRes);
+      setSettings(settingsRes.settings);
+      setEveningHour(String(settingsRes.settings.eveningStartHourIst));
+      setEveningMinute(String(settingsRes.settings.eveningStartMinuteIst));
+      setTempMin(String(settingsRes.settings.farmerReadingBounds.thermometerMin));
+      setTempMax(String(settingsRes.settings.farmerReadingBounds.thermometerMax));
+      setLactoMin(String(settingsRes.settings.farmerReadingBounds.lactometerMin));
+      setLactoMax(String(settingsRes.settings.farmerReadingBounds.lactometerMax));
     } catch (err) {
       setToast({
         tone: 'error',
@@ -145,6 +172,53 @@ export default function AdminGlobalScreen() {
       setToast({
         tone: 'error',
         text: err instanceof ApiError ? err.message : 'Retry failed.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    setBusy(true);
+    setToast(null);
+    try {
+      const res = await apiFetch<{ settings: AppSettingsDTO }>('/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          eveningStartHourIst: Number(eveningHour),
+          eveningStartMinuteIst: Number(eveningMinute),
+          farmerReadingBounds: {
+            thermometerMin: Number(tempMin),
+            thermometerMax: Number(tempMax),
+            lactometerMin: Number(lactoMin),
+            lactometerMax: Number(lactoMax),
+          },
+        }),
+      });
+      setSettings(res.settings);
+      setToast({ tone: 'success', text: 'Global settings saved.' });
+    } catch (err) {
+      setToast({
+        tone: 'error',
+        text: err instanceof ApiError ? err.message : 'Could not save settings.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleExport = async (resource: ExportResource) => {
+    setBusy(true);
+    setToast(null);
+    try {
+      const useMonth = EXPORT_LABELS[resource].monthly;
+      const qs = useMonth ? `?format=csv&month=${encodeURIComponent(month)}` : '?format=csv';
+      const filename = `raithupaladairy-${resource}-${useMonth ? month : 'all'}.csv`;
+      await downloadAndShareCsv(`/admin/exports/${resource}${qs}`, filename);
+    } catch (err) {
+      setToast({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not export CSV.',
       });
     } finally {
       setBusy(false);
@@ -296,12 +370,56 @@ export default function AdminGlobalScreen() {
 
         <Card>
           <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-            Session Timings & Exports
+            Session Timings & Reading Bounds
           </Text>
-          <Banner
-            tone="info"
-            text="Morning = 00:00–11:59 IST, Evening = 12:00–23:59 IST. Use the bell icon in the top bar for all notifications. CSV/Excel export endpoints are planned for Phase 7."
-          />
+          <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+            Last backup:{' '}
+            {settings?.lastBackupAt ? `${formatIstDateTime(settings.lastBackupAt)} IST` : 'Not recorded yet'}
+          </Text>
+          <View style={styles.pairRow}>
+            <View style={{ flex: 1 }}>
+              <TextField label="Evening Hour (IST)" value={eveningHour} onChangeText={setEveningHour} keyboardType="number-pad" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <TextField label="Evening Min" value={eveningMinute} onChangeText={setEveningMinute} keyboardType="number-pad" />
+            </View>
+          </View>
+          <View style={styles.pairRow}>
+            <View style={{ flex: 1 }}>
+              <TextField label="Temp Min" value={tempMin} onChangeText={setTempMin} keyboardType="decimal-pad" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <TextField label="Temp Max" value={tempMax} onChangeText={setTempMax} keyboardType="decimal-pad" />
+            </View>
+          </View>
+          <View style={styles.pairRow}>
+            <View style={{ flex: 1 }}>
+              <TextField label="Lacto Min" value={lactoMin} onChangeText={setLactoMin} keyboardType="decimal-pad" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <TextField label="Lacto Max" value={lactoMax} onChangeText={setLactoMax} keyboardType="decimal-pad" />
+            </View>
+          </View>
+          <PrimaryButton label="Save Settings" loading={busy} onPress={() => void handleSaveSettings()} />
+        </Card>
+
+        <Card>
+          <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+            CSV Exports ({formatMonthLabel(month)})
+          </Text>
+          <View style={styles.exportsGrid}>
+            {EXPORT_RESOURCES.map((resource) => (
+              <PrimaryButton
+                key={resource}
+                label={EXPORT_LABELS[resource].label}
+                variant="outline"
+                icon="download"
+                disabled={busy}
+                onPress={() => void handleExport(resource)}
+                style={{ minWidth: '47%', flexGrow: 1 }}
+              />
+            ))}
+          </View>
         </Card>
       </ScrollScreen>
     </View>
@@ -332,6 +450,15 @@ const styles = StyleSheet.create({
     padding: spacing['gutter-sm'],
     flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing['gutter-sm'],
+  },
+  pairRow: {
+    flexDirection: 'row',
+    gap: spacing['gutter-sm'],
+  },
+  exportsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing['gutter-sm'],
   },
 });

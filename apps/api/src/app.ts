@@ -13,10 +13,12 @@ import { buffaloesRouter } from './routes/buffaloes.js';
 import { farmersRouter } from './routes/farmers.js';
 import { healthRouter } from './routes/health.js';
 import { createMeRouter } from './routes/me.js';
+import { exportsRouter } from './routes/exports.js';
 import { milkEntriesRouter } from './routes/milkEntries.js';
 import { milkPriceRouter } from './routes/milkPrice.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { paymentsRouter } from './routes/payments.js';
+import { settingsRouter } from './routes/settings.js';
 import { workersRouter } from './routes/workers.js';
 
 export interface CreateAppOptions {
@@ -84,6 +86,8 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(notificationsRouter);
   app.use('/admin/people', adminPeopleRouter);
   app.use(milkPriceRouter);
+  app.use(settingsRouter);
+  app.use(exportsRouter);
   app.use(milkEntriesRouter);
   app.use(billsRouter);
   app.use(paymentsRouter);

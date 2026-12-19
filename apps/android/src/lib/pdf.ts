@@ -8,20 +8,22 @@ export function sanitizeFilename(name: string): string {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
-  return cleaned || 'RaithuPalaDairy-Bill';
+  return cleaned || 'RaithuPalaDairy-File';
 }
 
 /**
  * Downloads an authenticated file using the current Expo SDK 58 expo-file-system
  * File / Paths API and opens the native share sheet with expo-sharing.
  */
-export async function downloadAndSharePdf(
+export async function downloadAndShareFile(
   apiPath: string,
   suggestedFilename: string,
+  options: { mimeType: string; extension: string; uti?: string },
 ): Promise<string> {
-  const safeName = suggestedFilename.toLowerCase().endsWith('.pdf')
-    ? sanitizeFilename(suggestedFilename.slice(0, -4)) + '.pdf'
-    : sanitizeFilename(suggestedFilename) + '.pdf';
+  const ext = options.extension.startsWith('.') ? options.extension : `.${options.extension}`;
+  const safeName = suggestedFilename.toLowerCase().endsWith(ext.toLowerCase())
+    ? sanitizeFilename(suggestedFilename.slice(0, -ext.length)) + ext
+    : sanitizeFilename(suggestedFilename) + ext;
 
   const url = buildApiUrl(apiPath);
   const destination = new File(Paths.cache, safeName);
@@ -56,10 +58,32 @@ export async function downloadAndSharePdf(
   }
 
   await Sharing.shareAsync(downloaded.uri, {
-    mimeType: 'application/pdf',
+    mimeType: options.mimeType,
     dialogTitle: safeName,
-    UTI: 'com.adobe.pdf',
+    ...(options.uti ? { UTI: options.uti } : {}),
   });
 
   return downloaded.uri;
+}
+
+export async function downloadAndSharePdf(
+  apiPath: string,
+  suggestedFilename: string,
+): Promise<string> {
+  return downloadAndShareFile(apiPath, suggestedFilename, {
+    mimeType: 'application/pdf',
+    extension: '.pdf',
+    uti: 'com.adobe.pdf',
+  });
+}
+
+export async function downloadAndShareCsv(
+  apiPath: string,
+  suggestedFilename: string,
+): Promise<string> {
+  return downloadAndShareFile(apiPath, suggestedFilename, {
+    mimeType: 'text/csv',
+    extension: '.csv',
+    uti: 'public.comma-separated-values-text',
+  });
 }
