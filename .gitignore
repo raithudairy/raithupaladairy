@@ -1,7 +1,38 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+.vite/
+
+# Environment variables (never commit real secrets)
 .env
-.env.*
+.env.local
+.env.*.local
 !.env.example
-dist
-.expo
+
+# Logs
+logs/
 *.log
+npm-debug.log*
+
+# Testing & coverage
+coverage/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Expo / Android (Phase 6)
+.expo/
+*.jks
+*.keystore
+apps/android/android/
+apps/android/ios/
+
+# Firebase Hosting cache
+.firebase/
+firebase-debug.log
