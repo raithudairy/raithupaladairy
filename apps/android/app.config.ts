@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 const DEFAULT_ANDROID_PACKAGE = 'com.raithupaladairy.app';
@@ -11,6 +13,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const isDevBuild =
     process.env.APP_VARIANT === 'development' ||
     process.env.EAS_BUILD_PROFILE === 'development';
+
+  const localGoogleServices = path.resolve(__dirname, 'google-services.json');
+  const googleServicesFile =
+    process.env.GOOGLE_SERVICES_JSON?.trim() ||
+    (fs.existsSync(localGoogleServices) ? './google-services.json' : undefined);
 
   return {
     ...config,
@@ -30,12 +37,20 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#FAF8F3',
       },
+      ...(googleServicesFile ? { googleServicesFile } : {}),
     },
     plugins: [
       'expo-font',
       'expo-secure-store',
       'expo-sharing',
       'expo-status-bar',
+      [
+        'expo-notifications',
+        {
+          color: '#4F7942',
+          defaultChannel: 'dairy-alerts',
+        },
+      ],
       [
         'expo-splash-screen',
         {

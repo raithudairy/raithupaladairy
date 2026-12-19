@@ -3,14 +3,19 @@ import mongoose, { type Types } from 'mongoose';
 import {
   notificationsQuerySchema,
   objectIdSchema,
+  registerPushTokenSchema,
+  unregisterPushTokenSchema,
   type NotificationsListResponse,
   type NotificationsQuery,
+  type RegisterPushTokenInput,
+  type UnregisterPushTokenInput,
   type UnreadCountResponse,
 } from '@raithupaladairy/shared';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
-import { validateQuery } from '../middleware/validate.js';
+import { validateBody, validateQuery } from '../middleware/validate.js';
 import { NotificationModel } from '../models/Notification.js';
+import { PushTokenModel } from '../models/PushToken.js';
 import {
   getEmailQueueSummary,
   retryFailedEmail,
@@ -125,6 +130,45 @@ notificationsRouter.post('/notifications/read-all', requireAuth, async (req, res
     next(err);
   }
 });
+
+// POST /notifications/push-token — register/reassign current device's Expo push token
+notificationsRouter.post(
+  '/notifications/push-token',
+  requireAuth,
+  validateBody(registerPushTokenSchema),
+  async (req, res, next) => {
+    try {
+      const { token, platform } = req.body as RegisterPushTokenInput;
+      await PushTokenModel.findOneAndUpdate(
+        { expoPushToken: token },
+        { $set: { userId: req.user!._id, platform } },
+        { upsert: true, returnDocument: 'after' },
+      ).exec();
+      res.status(200).json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// DELETE /notifications/push-token — remove device push token on logout
+notificationsRouter.delete(
+  '/notifications/push-token',
+  requireAuth,
+  validateBody(unregisterPushTokenSchema),
+  async (req, res, next) => {
+    try {
+      const { token } = req.body as UnregisterPushTokenInput;
+      await PushTokenModel.deleteOne({
+        expoPushToken: token,
+        userId: req.user!._id,
+      }).exec();
+      res.status(200).json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 // GET /admin/email-queue/summary — Admin only
 notificationsRouter.get(

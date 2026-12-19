@@ -32,6 +32,8 @@ Thumbs.db
 *.keystore
 apps/android/android/
 apps/android/ios/
+apps/android/google-services.json
+*firebase-adminsdk*.json
 
 # Firebase Hosting cache
 .firebase/

@@ -18,6 +18,9 @@ import { LanguageProvider } from './src/i18n/LanguageContext';
 import { ConnectingProvider } from './src/context/ConnectingContext';
 import { AuthProvider } from './src/context/AuthContext';
 import RootNavigator from './src/navigation/RootNavigator';
+import { configureForegroundNotifications } from './src/lib/pushNotifications';
+
+configureForegroundNotifications();
 
 const navTheme = {
   ...DefaultTheme,

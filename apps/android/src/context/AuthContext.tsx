@@ -18,6 +18,10 @@ import {
   setSessionInvalidatedHandler,
 } from '../lib/api';
 import { getRefreshToken } from '../lib/tokenStorage';
+import {
+  registerPushNotifications,
+  unregisterPushNotifications,
+} from '../lib/pushNotifications';
 import { useLanguage } from '../i18n/LanguageContext';
 
 interface AuthContextValue {
@@ -53,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (session.user.preferredLanguage === 'en' || session.user.preferredLanguage === 'te') {
         setLang(session.user.preferredLanguage);
       }
+      void registerPushNotifications();
     },
     [setLang],
   );
@@ -94,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (refreshed.user.preferredLanguage === 'en' || refreshed.user.preferredLanguage === 'te') {
           setLang(refreshed.user.preferredLanguage);
         }
+        void registerPushNotifications();
       } else {
         setUser(null);
       }
@@ -140,6 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async (): Promise<void> => {
     try {
+      await unregisterPushNotifications();
       await logoutSession();
     } catch {
       await clearSession();

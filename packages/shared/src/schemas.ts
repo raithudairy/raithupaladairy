@@ -1367,3 +1367,33 @@ export const updateAppSettingsSchema = z
 
 export type UpdateAppSettingsInput = z.infer<typeof updateAppSettingsSchema>;
 
+// ============================================================================
+// Android Push Notifications (Expo Push API + FCM v1)
+// ============================================================================
+
+export const PUSH_PLATFORMS = ['android', 'ios'] as const;
+export type PushPlatform = (typeof PUSH_PLATFORMS)[number];
+
+export const expoPushTokenFieldSchema = z
+  .string()
+  .trim()
+  .min(10, 'Push token is required')
+  .max(255, 'Push token is too long')
+  .refine(
+    (val) => /^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9\-_]+\]$/.test(val),
+    'Invalid Expo push token format',
+  );
+
+export const registerPushTokenSchema = z.object({
+  token: expoPushTokenFieldSchema,
+  platform: z.enum(PUSH_PLATFORMS).default('android'),
+});
+
+export type RegisterPushTokenInput = z.infer<typeof registerPushTokenSchema>;
+
+export const unregisterPushTokenSchema = z.object({
+  token: expoPushTokenFieldSchema,
+});
+
+export type UnregisterPushTokenInput = z.infer<typeof unregisterPushTokenSchema>;
+

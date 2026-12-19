@@ -11,6 +11,7 @@ import {
 } from '@raithupaladairy/shared';
 import { NotificationModel, type INotification } from '../models/Notification.js';
 import { UserModel } from '../models/User.js';
+import { sendPushToUsers } from './pushService.js';
 
 export type NotificationLean = INotification & { _id: Types.ObjectId };
 
@@ -43,6 +44,15 @@ export async function createNotification(params: {
     groupCount: 1,
     isRead: false,
   });
+
+  // Fire-and-forget Android push notification (banner + sound via Expo/FCM)
+  void sendPushToUsers({
+    userIds: [params.userId],
+    type: params.type,
+    message: params.message,
+    link: params.link ?? null,
+  });
+
   return doc.toObject() as NotificationLean;
 }
 
@@ -58,17 +68,28 @@ export async function notifyAdminsNewCustomer(params: {
 
   if (admins.length === 0) return 0;
 
+  const message = `New customer registered: ${params.customerName} (${params.customerPhone}).`;
+  const link = `/admin/people/customers/${params.customerId.toString()}`;
+
   await NotificationModel.insertMany(
     admins.map((admin) => ({
       userId: admin._id,
       type: 'new_customer' as NotificationType,
       groupKey: null,
       groupCount: 1,
-      message: `New customer registered: ${params.customerName} (${params.customerPhone}).`,
-      link: `/admin/people/customers/${params.customerId.toString()}`,
+      message,
+      link,
       isRead: false,
     })),
   );
+
+  void sendPushToUsers({
+    userIds: admins.map((a) => a._id),
+    type: 'new_customer',
+    message,
+    link,
+  });
+
   return admins.length;
 }
 
@@ -115,6 +136,13 @@ export async function notifyDeliveryMilkEntry(params: {
         existing.isRead = false;
         existing.createdAt = new Date();
         await existing.save();
+
+        void sendPushToUsers({
+          userIds: [admin._id],
+          type: 'milk_entry',
+          message: existing.message,
+          link: '/admin/overview',
+        });
       } else {
         await createNotification({
           userId: admin._id,
