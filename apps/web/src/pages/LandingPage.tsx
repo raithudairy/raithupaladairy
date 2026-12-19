@@ -10,11 +10,11 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 bg-surface border-b border-outline-variant">
         <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-20 flex items-center justify-between gap-gutter-md">
           <a href="#hero" className="flex items-center gap-gutter-sm">
-            <span className="w-11 h-11 rounded-md bg-primary text-on-primary flex items-center justify-center shadow-sm">
-              <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">
-                water_drop
-              </span>
-            </span>
+            <img
+              src="/images/logo-256.png"
+              alt="RaithuPalaDairy logo"
+              className="w-11 h-11 rounded-md object-contain shadow-sm"
+            />
             <span className="font-headline text-title-lg text-on-surface">{t('brand')}</span>
           </a>
 

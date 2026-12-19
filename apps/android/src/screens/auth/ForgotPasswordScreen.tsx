@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -139,10 +140,18 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
           </View>
 
           <Card style={styles.card}>
-            <Text style={textStyle('headline-md', lang, colors['on-surface'])}>
-              {t('forgotTitle')}
-            </Text>
-            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+            <View style={styles.logoBlock}>
+              <Image
+                source={require('../../../assets/logo-256.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
+                accessibilityLabel="RaithuPalaDairy logo"
+              />
+              <Text style={textStyle('headline-md', lang, colors['on-surface'])}>
+                {t('forgotTitle')}
+              </Text>
+            </View>
+            <Text style={[textStyle('body-md', lang, colors['on-surface-variant']), { textAlign: 'center' }]}>
               {t('forgotSub')}
             </Text>
 
@@ -251,6 +260,16 @@ const styles = StyleSheet.create({
   card: {
     padding: spacing['gutter-lg'],
     gap: spacing['gutter-md'],
+  },
+  logoBlock: {
+    alignItems: 'center',
+    gap: spacing['gutter-xs'],
+  },
+  logoImage: {
+    width: 72,
+    height: 72,
+    borderRadius: 16,
+    marginBottom: 4,
   },
   form: { gap: spacing['gutter-md'] },
 });

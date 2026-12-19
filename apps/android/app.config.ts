@@ -16,16 +16,19 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: 'RaithuPalaDairy',
     slug: 'raithupaladairy',
+    owner: 'raithu',
     version: '1.0.0',
     scheme: 'raithupaladairy',
     orientation: 'portrait',
     userInterfaceStyle: 'light',
     backgroundColor: '#FAF8F3',
+    icon: './assets/icon.png',
     android: {
       package: androidPackage,
       versionCode: 1,
       adaptiveIcon: {
-        backgroundColor: '#4F7942',
+        foregroundImage: './assets/adaptive-icon.png',
+        backgroundColor: '#FAF8F3',
       },
     },
     plugins: [
@@ -33,6 +36,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       'expo-secure-store',
       'expo-sharing',
       'expo-status-bar',
+      [
+        'expo-splash-screen',
+        {
+          image: './assets/splash.png',
+          backgroundColor: '#FAF8F3',
+          resizeMode: 'contain',
+        },
+      ],
       [
         'expo-build-properties',
         {
@@ -48,6 +59,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       androidPackage,
       isDevBuild,
       apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? '',
+      eas: {
+        projectId: '54305d46-543e-4f51-9324-6051b1489aea',
+      },
     },
   };
 };

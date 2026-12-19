@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -91,9 +92,12 @@ export default function LoginScreen({ navigation }: Props) {
 
           <Card style={styles.card}>
             <View style={styles.logoBlock}>
-              <View style={styles.logoCircle}>
-                <MaterialIcons name="water-drop" size={28} color={colors['on-primary']} />
-              </View>
+              <Image
+                source={require('../../../assets/logo-256.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
+                accessibilityLabel="RaithuPalaDairy logo"
+              />
               <Text style={textStyle('label-md', lang, colors.primary)}>{t('brand')}</Text>
               <Text style={textStyle('headline-md', lang, colors['on-surface'])}>
                 {t('welcome')}
@@ -199,13 +203,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing['gutter-xs'],
   },
-  logoCircle: {
-    width: 56,
-    height: 56,
+  logoImage: {
+    width: 72,
+    height: 72,
     borderRadius: borderRadius.lg,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: 4,
   },
   form: {

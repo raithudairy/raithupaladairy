@@ -17,7 +17,9 @@ import {
 } from '@raithupaladairy/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FONTS_DIR = path.resolve(__dirname, '../../assets/fonts');
+const ASSETS_DIR = path.resolve(__dirname, '../../assets');
+const FONTS_DIR = path.join(ASSETS_DIR, 'fonts');
+const LOGO_PATH = path.join(ASSETS_DIR, 'logo-256.png');
 
 const FONT_REGULAR = path.join(FONTS_DIR, 'NotoSans-Regular.ttf');
 const FONT_BOLD = path.join(FONTS_DIR, 'NotoSans-Bold.ttf');
@@ -160,15 +162,22 @@ export async function generateBillPdfBuffer(payload: BillPdfPayload): Promise<Bu
     // Header band
     doc.rect(left, doc.y, pageWidth, 64).fill('#4F7942');
     const headerTop = doc.y;
+    const hasLogo = fs.existsSync(LOGO_PATH);
+    let headerTextX = left + 16;
+    if (hasLogo) {
+      doc.roundedRect(left + 12, headerTop + 8, 48, 48, 8).fill('#FAF8F3');
+      doc.image(LOGO_PATH, left + 14, headerTop + 10, { fit: [44, 44], align: 'center', valign: 'center' });
+      headerTextX = left + 70;
+    }
     writeMixedText(doc, APP_NAME, {
-      x: left + 16,
+      x: headerTextX,
       y: headerTop + 12,
       fontSize: 20,
       bold: true,
       color: '#FFFFFF',
     });
     writeMixedText(doc, `Monthly Milk Bill · ${monthLabel}`, {
-      x: left + 16,
+      x: headerTextX,
       y: headerTop + 38,
       fontSize: 10,
       color: '#EDF3E4',

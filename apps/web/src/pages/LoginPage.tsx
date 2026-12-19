@@ -260,11 +260,19 @@ export default function LoginPage() {
       <main className="w-full max-w-md mx-auto my-gutter-lg flex flex-col gap-gutter-md">
         <article className="bg-surface-container-lowest text-on-surface rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-lg">
           <header className="flex flex-col items-center text-center gap-gutter-sm">
-            <div className="w-14 h-14 rounded-lg bg-primary text-on-primary flex items-center justify-center shadow-sm">
-              <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                {forgotStep === 'closed' ? 'water_drop' : 'lock_reset'}
-              </span>
-            </div>
+            {forgotStep === 'closed' ? (
+              <img
+                src="/images/logo-512.png"
+                alt="RaithuPalaDairy logo"
+                className="w-16 h-16 rounded-lg object-contain shadow-sm"
+              />
+            ) : (
+              <div className="w-14 h-14 rounded-lg bg-primary text-on-primary flex items-center justify-center shadow-sm">
+                <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
+                  lock_reset
+                </span>
+              </div>
+            )}
             <span className="font-label text-label-md text-primary">RaithuPalaDairy</span>
             <h1 className="font-headline text-headline-md text-on-surface">
               {forgotStep === 'closed' ? t('welcome') : 'Reset password'}
