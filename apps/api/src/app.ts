@@ -68,6 +68,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
       loginMax: options.rateLimit?.loginMax ?? env.RATE_LIMIT_LOGIN_MAX,
       registerMax: options.rateLimit?.registerMax ?? env.RATE_LIMIT_REGISTER_MAX,
       refreshMax: options.rateLimit?.refreshMax ?? env.RATE_LIMIT_REFRESH_MAX,
+      overallMax: options.rateLimit?.overallMax ?? env.RATE_LIMIT_OVERALL_MAX,
     }),
   );
   app.use(meRouter);

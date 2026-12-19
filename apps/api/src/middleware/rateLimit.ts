@@ -7,36 +7,76 @@ export interface RateLimitConfig {
   loginMax: number;
   registerMax: number;
   refreshMax: number;
+  overallMax: number;
 }
 
-function makeLimiter(max: number, windowMs: number, message: string) {
+type RateLimitedRequest = Request & {
+  rateLimit?: {
+    resetTime?: Date;
+  };
+};
+
+function computeRetryAfterSeconds(req: RateLimitedRequest, windowMs: number): number {
+  const resetTime = req.rateLimit?.resetTime;
+  if (resetTime instanceof Date) {
+    return Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000));
+  }
+  return Math.max(1, Math.ceil(windowMs / 1000));
+}
+
+function makeLimiter(options: {
+  max: number;
+  windowMs: number;
+  skipSuccessfulRequests?: boolean;
+}) {
   return rateLimit({
-    windowMs,
-    max,
+    windowMs: options.windowMs,
+    max: options.max,
+    skipSuccessfulRequests: options.skipSuccessfulRequests ?? false,
     standardHeaders: true,
     legacyHeaders: false,
-    handler: (_req: Request, _res: Response, next: NextFunction) => {
-      next(new HttpError(429, message, { code: 'RATE_LIMITED' }));
+    handler: (req: Request, res: Response, next: NextFunction) => {
+      const retryAfterSeconds = computeRetryAfterSeconds(
+        req as RateLimitedRequest,
+        options.windowMs,
+      );
+      const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      next(
+        new HttpError(
+          429,
+          `Too many attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`,
+          { code: 'RATE_LIMITED', retryAfterSeconds },
+        ),
+      );
     },
   });
 }
 
 export function createAuthRateLimiters(config: RateLimitConfig) {
   return {
-    login: makeLimiter(
-      config.loginMax,
-      config.windowMs,
-      'Too many login attempts. Please wait a few minutes and try again.',
-    ),
-    register: makeLimiter(
-      config.registerMax,
-      config.windowMs,
-      'Too many registration attempts. Please try again later.',
-    ),
-    refresh: makeLimiter(
-      config.refreshMax,
-      config.windowMs,
-      'Too many token refresh requests. Please log in again.',
-    ),
+    // High overall per-IP cap shared across login, register, and refresh to stop abuse
+    overall: makeLimiter({
+      max: config.overallMax,
+      windowMs: config.windowMs,
+      skipSuccessfulRequests: false,
+    }),
+    // Failed login attempts only (successful logins never count)
+    login: makeLimiter({
+      max: config.loginMax,
+      windowMs: config.windowMs,
+      skipSuccessfulRequests: true,
+    }),
+    // Failed registration attempts only (successful registrations never count)
+    register: makeLimiter({
+      max: config.registerMax,
+      windowMs: config.windowMs,
+      skipSuccessfulRequests: true,
+    }),
+    refresh: makeLimiter({
+      max: config.refreshMax,
+      windowMs: config.windowMs,
+      skipSuccessfulRequests: false,
+    }),
   };
 }

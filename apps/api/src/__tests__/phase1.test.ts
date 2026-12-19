@@ -273,26 +273,65 @@ describe('Phase 1 API', () => {
       expect(afterLogout.status).toBe(401);
     });
 
-    it('locks out only the offending (phone + IP) pair so an attacker cannot lock out an admin from another IP', async () => {
+    it('locks out only the offending (phone + IP) pair after 5 wrong passwords and resets failure count on success', async () => {
       await createAccount({ name: 'Protected Admin', phone: '+919848033333', role: 'admin' });
       const attackerIp = '203.0.113.10';
       const adminIp = '203.0.113.20';
 
+      // Unknown phone returns 401 INVALID_CREDENTIALS with exact generic message
+      const unknownRes = await request(app)
+        .post('/auth/login')
+        .set('X-Forwarded-For', '203.0.113.99')
+        .send({ phone: '9848099991', password: 'WrongPassword!' });
+      expect(unknownRes.status).toBe(401);
+      expect(unknownRes.body.error.code).toBe('INVALID_CREDENTIALS');
+      expect(unknownRes.body.error.message).toBe('Incorrect phone number or password.');
+
+      // 4 wrong passwords followed by 1 successful login must reset failure count to zero
+      for (let i = 0; i < 4; i++) {
+        const res = await request(app)
+          .post('/auth/login')
+          .set('X-Forwarded-For', adminIp)
+          .send({ phone: '9848033333', password: 'WrongPassword!' });
+        expect(res.status).toBe(401);
+        expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+        expect(res.body.error.message).toBe('Incorrect phone number or password.');
+      }
+      const resetLogin = await request(app)
+        .post('/auth/login')
+        .set('X-Forwarded-For', adminIp)
+        .send({ phone: '9848033333', password: 'Secret123!' });
+      expect(resetLogin.status).toBe(200);
+
+      // 4 more wrong passwords still return 401 (proving failure count was reset)
+      for (let i = 0; i < 4; i++) {
+        const res = await request(app)
+          .post('/auth/login')
+          .set('X-Forwarded-For', adminIp)
+          .send({ phone: '9848033333', password: 'WrongPassword!' });
+        expect(res.status).toBe(401);
+      }
+
+      // Now trigger lockout from attackerIp (5 failures)
       for (let i = 0; i < 5; i++) {
         const res = await request(app)
           .post('/auth/login')
           .set('X-Forwarded-For', attackerIp)
           .send({ phone: '9848033333', password: 'WrongPassword!' });
         expect(res.status).toBe(401);
+        expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
+        expect(res.body.error.message).toBe('Incorrect phone number or password.');
       }
 
-      // Attacker IP is locked out even with the right password
+      // Attacker IP is locked out even with the right password (429 + retryAfterSeconds + Retry-After)
       const locked = await request(app)
         .post('/auth/login')
         .set('X-Forwarded-For', attackerIp)
         .send({ phone: '9848033333', password: 'Secret123!' });
       expect(locked.status).toBe(429);
       expect(locked.body.error.code).toBe('ACCOUNT_LOCKED');
+      expect(locked.body.error.retryAfterSeconds).toBeGreaterThan(0);
+      expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
 
       // Real admin from a different IP can still log in normally!
       const adminOk = await request(app)
@@ -303,51 +342,77 @@ describe('Phase 1 API', () => {
       expect(adminOk.body.user.role).toBe('admin');
     });
 
-    it('enforces rate limiting on /auth/register and /auth/login using real client IP behind proxy', async () => {
+    it('never rate limits 10 successful logins in a row, while limiting failed login/register attempts with Retry-After', async () => {
+      await createAccount({ name: 'Repeat Login', phone: '+919848044400', role: 'admin' });
       const strictApp = createApp({
-        rateLimit: { loginMax: 2, registerMax: 2, refreshMax: 5, windowMs: 60_000 },
+        rateLimit: {
+          loginMax: 2,
+          registerMax: 2,
+          refreshMax: 50,
+          overallMax: 100,
+          windowMs: 60_000,
+        },
         disableRequestLogging: true,
         trustProxy: 1,
       });
 
-      const r1 = await request(strictApp)
-        .post('/auth/register')
-        .set('X-Forwarded-For', '198.51.100.1')
-        .send({ name: 'One', phone: '9848044441', password: 'Password123!' });
-      const r2 = await request(strictApp)
-        .post('/auth/register')
-        .set('X-Forwarded-For', '198.51.100.1')
-        .send({ name: 'Two', phone: '9848044442', password: 'Password123!' });
-      const r3 = await request(strictApp)
-        .post('/auth/register')
-        .set('X-Forwarded-For', '198.51.100.1')
-        .send({ name: 'Three', phone: '9848044443', password: 'Password123!' });
-      expect(r1.status).toBe(201);
-      expect(r2.status).toBe(201);
-      expect(r3.status).toBe(429);
+      // 10 successful logins in a row from the same IP are never rate limited (even with loginMax=2)
+      for (let i = 0; i < 10; i++) {
+        const ok = await request(strictApp)
+          .post('/auth/login')
+          .set('X-Forwarded-For', '198.51.100.10')
+          .send({ phone: '9848044400', password: 'Secret123!' });
+        expect(ok.status).toBe(200);
+      }
 
-      // Different IP is unaffected
-      const rOtherIp = await request(strictApp)
-        .post('/auth/register')
-        .set('X-Forwarded-For', '198.51.100.2')
-        .send({ name: 'Four', phone: '9848044444', password: 'Password123!' });
-      expect(rOtherIp.status).toBe(201);
-
+      // 2 failed logins allowed, 3rd returns 429 RATE_LIMITED with retryAfterSeconds + Retry-After
       const l1 = await request(strictApp)
         .post('/auth/login')
-        .set('X-Forwarded-For', '198.51.100.3')
-        .send({ phone: '9848044441', password: 'bad' });
+        .set('X-Forwarded-For', '198.51.100.11')
+        .send({ phone: '9848044400', password: 'bad' });
       const l2 = await request(strictApp)
         .post('/auth/login')
-        .set('X-Forwarded-For', '198.51.100.3')
-        .send({ phone: '9848044441', password: 'bad' });
+        .set('X-Forwarded-For', '198.51.100.11')
+        .send({ phone: '9848044400', password: 'bad' });
       const l3 = await request(strictApp)
         .post('/auth/login')
-        .set('X-Forwarded-For', '198.51.100.3')
-        .send({ phone: '9848044441', password: 'bad' });
+        .set('X-Forwarded-For', '198.51.100.11')
+        .send({ phone: '9848044400', password: 'bad' });
       expect(l1.status).toBe(401);
       expect(l2.status).toBe(401);
       expect(l3.status).toBe(429);
+      expect(l3.body.error.code).toBe('RATE_LIMITED');
+      expect(l3.body.error.retryAfterSeconds).toBeGreaterThan(0);
+      expect(Number(l3.headers['retry-after'])).toBeGreaterThan(0);
+
+      // Successful registrations do NOT count toward the failed-register limit
+      for (let i = 1; i <= 4; i++) {
+        const okReg = await request(strictApp)
+          .post('/auth/register')
+          .set('X-Forwarded-For', '198.51.100.20')
+          .send({ name: `Good ${i}`, phone: `984804441${i}`, password: 'Password123!' });
+        expect(okReg.status).toBe(201);
+      }
+
+      // Failed registrations (duplicate phone -> 409) DO count toward registerMax=2
+      const f1 = await request(strictApp)
+        .post('/auth/register')
+        .set('X-Forwarded-For', '198.51.100.20')
+        .send({ name: 'Dup 1', phone: '9848044411', password: 'Password123!' });
+      const f2 = await request(strictApp)
+        .post('/auth/register')
+        .set('X-Forwarded-For', '198.51.100.20')
+        .send({ name: 'Dup 2', phone: '9848044411', password: 'Password123!' });
+      const f3 = await request(strictApp)
+        .post('/auth/register')
+        .set('X-Forwarded-For', '198.51.100.20')
+        .send({ name: 'Dup 3', phone: '9848044411', password: 'Password123!' });
+      expect(f1.status).toBe(409);
+      expect(f2.status).toBe(409);
+      expect(f3.status).toBe(429);
+      expect(f3.body.error.code).toBe('RATE_LIMITED');
+      expect(f3.body.error.retryAfterSeconds).toBeGreaterThan(0);
+      expect(Number(f3.headers['retry-after'])).toBeGreaterThan(0);
     });
   });
 

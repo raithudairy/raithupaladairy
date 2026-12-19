@@ -5,16 +5,22 @@ import { env } from '../config/env.js';
 export class HttpError extends Error {
   public readonly statusCode: number;
   public readonly code?: string;
+  public readonly retryAfterSeconds?: number;
   public readonly fieldErrors?: Record<string, string[] | undefined>;
 
   constructor(
     statusCode: number,
     message: string,
-    options?: { code?: string; fieldErrors?: Record<string, string[] | undefined> },
+    options?: {
+      code?: string;
+      retryAfterSeconds?: number;
+      fieldErrors?: Record<string, string[] | undefined>;
+    },
   ) {
     super(message);
     this.statusCode = statusCode;
     this.code = options?.code;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
     this.fieldErrors = options?.fieldErrors;
     this.name = 'HttpError';
   }
@@ -87,11 +93,16 @@ export function errorHandler(
     console.error('[api] Unhandled error:', err instanceof Error ? err.message : err);
   }
 
+  if (err instanceof HttpError && err.retryAfterSeconds !== undefined) {
+    res.setHeader('Retry-After', String(err.retryAfterSeconds));
+  }
+
   const body: {
     error: {
       statusCode: number;
       code?: string;
       message: string;
+      retryAfterSeconds?: number;
       fieldErrors?: Record<string, string[] | undefined>;
       stack?: string;
     };
@@ -100,6 +111,9 @@ export function errorHandler(
       statusCode,
       ...(err instanceof HttpError && err.code ? { code: err.code } : {}),
       message,
+      ...(err instanceof HttpError && err.retryAfterSeconds !== undefined
+        ? { retryAfterSeconds: err.retryAfterSeconds }
+        : {}),
       ...(err instanceof HttpError && err.fieldErrors
         ? { fieldErrors: err.fieldErrors }
         : {}),

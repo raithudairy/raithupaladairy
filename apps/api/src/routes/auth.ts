@@ -88,6 +88,7 @@ export function createAuthRouter(rateLimitConfig: RateLimitConfig): Router {
   // Public customer self-registration (always role: 'customer')
   router.post(
     '/register',
+    limiters.overall,
     limiters.register,
     validateBody(registerSchema),
     async (req, res, next) => {
@@ -124,6 +125,7 @@ export function createAuthRouter(rateLimitConfig: RateLimitConfig): Router {
   // Single login for all 6 roles
   router.post(
     '/login',
+    limiters.overall,
     limiters.login,
     validateBody(loginSchema),
     async (req, res, next) => {
@@ -136,20 +138,21 @@ export function createAuthRouter(rateLimitConfig: RateLimitConfig): Router {
         // Lockout is keyed on (phone + IP) so an attacker cannot lock out an admin from another IP
         const lockout = await LoginLockoutModel.findOne({ phone, ip }).exec();
         if (lockout?.lockedUntil && lockout.lockedUntil > now) {
-          const minutesLeft = Math.max(
+          const retryAfterSeconds = Math.max(
             1,
-            Math.ceil((lockout.lockedUntil.getTime() - now.getTime()) / 60000),
+            Math.ceil((lockout.lockedUntil.getTime() - now.getTime()) / 1000),
           );
+          const minutesLeft = Math.max(1, Math.ceil(retryAfterSeconds / 60));
           throw new HttpError(
             429,
-            `Too many failed attempts from this network. Try again in ${minutesLeft} minute${minutesLeft === 1 ? '' : 's'}.`,
-            { code: 'ACCOUNT_LOCKED' },
+            `Too many attempts. Try again in ${minutesLeft} minute${minutesLeft === 1 ? '' : 's'}.`,
+            { code: 'ACCOUNT_LOCKED', retryAfterSeconds },
           );
         }
 
         const user = await UserModel.findOne({ phone }).exec();
         if (!user) {
-          throw new HttpError(401, 'Invalid phone number or password', {
+          throw new HttpError(401, 'Incorrect phone number or password.', {
             code: 'INVALID_CREDENTIALS',
           });
         }
@@ -176,12 +179,12 @@ export function createAuthRouter(rateLimitConfig: RateLimitConfig): Router {
             { upsert: true },
           ).exec();
 
-          throw new HttpError(401, 'Wrong password. Please try again.', {
+          throw new HttpError(401, 'Incorrect phone number or password.', {
             code: 'INVALID_CREDENTIALS',
           });
         }
 
-        // Password matched — clear lockout for this (phone + IP) pair before checking active status
+        // Password matched — reset failure count for this (phone + IP) pair before checking active status
         // so deactivated message is only disclosed to someone who knows the password.
         if (lockout) {
           await LoginLockoutModel.deleteOne({ _id: lockout._id }).exec();
@@ -204,6 +207,7 @@ export function createAuthRouter(rateLimitConfig: RateLimitConfig): Router {
   // Rotate refresh token (reads HttpOnly cookie first, falls back to JSON body for mobile)
   router.post(
     '/refresh',
+    limiters.overall,
     limiters.refresh,
     validateBody(refreshTokenSchema),
     async (req, res, next) => {

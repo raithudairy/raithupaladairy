@@ -11,6 +11,19 @@ const optionalNonEmpty = z
     return trimmed && trimmed.length > 0 ? trimmed : undefined;
   });
 
+const optionalPositiveInt = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const trimmed = value?.trim();
+    if (!trimmed) return undefined;
+    const num = Number(trimmed);
+    return Number.isInteger(num) && num >= 1 ? num : NaN;
+  })
+  .refine((value) => value === undefined || !Number.isNaN(value), {
+    message: 'Must be a positive integer',
+  });
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -29,9 +42,11 @@ const envSchema = z
     JWT_REFRESH_SECRET: z.string().min(16).default('dev-insecure-refresh-secret-change-me'),
     JWT_ACCESS_TTL: z.string().default('15m'),
     JWT_REFRESH_TTL: z.string().default('7d'),
-    RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().min(1).default(10),
-    RATE_LIMIT_REGISTER_MAX: z.coerce.number().int().min(1).default(5),
-    RATE_LIMIT_REFRESH_MAX: z.coerce.number().int().min(1).default(60),
+    // Rate limits (defaults are higher in development so testing isn't blocked; strict in production)
+    RATE_LIMIT_LOGIN_MAX: optionalPositiveInt,
+    RATE_LIMIT_REGISTER_MAX: optionalPositiveInt,
+    RATE_LIMIT_REFRESH_MAX: optionalPositiveInt,
+    RATE_LIMIT_OVERALL_MAX: optionalPositiveInt,
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
     LOCKOUT_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
     LOCKOUT_MINUTES: z.coerce.number().int().min(1).default(15),
@@ -40,6 +55,16 @@ const envSchema = z
     SEED_ADMIN_PHONE: optionalNonEmpty,
     SEED_ADMIN_PASSWORD: optionalNonEmpty,
     SEED_ADMIN_EMAIL: optionalNonEmpty,
+  })
+  .transform((data) => {
+    const isDev = data.NODE_ENV === 'development';
+    return {
+      ...data,
+      RATE_LIMIT_LOGIN_MAX: data.RATE_LIMIT_LOGIN_MAX ?? (isDev ? 100 : 20),
+      RATE_LIMIT_REGISTER_MAX: data.RATE_LIMIT_REGISTER_MAX ?? (isDev ? 50 : 10),
+      RATE_LIMIT_REFRESH_MAX: data.RATE_LIMIT_REFRESH_MAX ?? (isDev ? 200 : 60),
+      RATE_LIMIT_OVERALL_MAX: data.RATE_LIMIT_OVERALL_MAX ?? (isDev ? 500 : 100),
+    };
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {

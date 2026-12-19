@@ -13,7 +13,8 @@
     "@raithupaladairy/shared": "0.1.0",
     "@raithupaladairy/ui-tokens": "0.1.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@tailwindcss/forms": "^0.5.9",
