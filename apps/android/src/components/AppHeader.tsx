@@ -1,0 +1,89 @@
+import type { ReactNode } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useLanguage } from '../i18n/LanguageContext';
+import { borderRadius, colors, spacing, textStyle } from '../theme/tokens';
+import NotificationBell from './NotificationBell';
+import { AvatarInitials, ConnectingBanner, LanguageToggle } from './UIPrimitives';
+
+export default function AppHeader({
+  title,
+  userName,
+  showBrandIcon = false,
+  showLanguageToggle = false,
+  showBell = true,
+  rightSlot,
+}: {
+  title: string;
+  userName?: string;
+  showBrandIcon?: boolean;
+  showLanguageToggle?: boolean;
+  showBell?: boolean;
+  rightSlot?: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  const { lang } = useLanguage();
+
+  return (
+    <View style={[styles.wrap, { paddingTop: insets.top }]}>
+      <View style={styles.bar}>
+        <View style={styles.left}>
+          {showBrandIcon ? (
+            <View style={styles.brandIcon}>
+              <MaterialIcons name="water-drop" size={20} color={colors['on-primary']} />
+            </View>
+          ) : null}
+          <Text
+            style={[textStyle('title-lg', lang, colors['on-surface']), { flexShrink: 1 }]}
+            numberOfLines={1}
+          >
+            {title}
+          </Text>
+        </View>
+        <View style={styles.right}>
+          {rightSlot}
+          {showLanguageToggle ? <LanguageToggle /> : null}
+          {showBell ? <NotificationBell /> : null}
+          {userName ? <AvatarInitials name={userName} size={36} /> : null}
+        </View>
+      </View>
+      <ConnectingBanner />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors['outline-variant'],
+  },
+  bar: {
+    height: 60,
+    paddingHorizontal: spacing['gutter-md'],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing['gutter-sm'],
+  },
+  left: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['gutter-sm'],
+    flex: 1,
+  },
+  brandIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  right: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['gutter-xs'],
+  },
+});
