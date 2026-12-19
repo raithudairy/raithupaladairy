@@ -10,9 +10,10 @@ import { adminPeopleRouter } from './routes/adminPeople.js';
 import { createAuthRouter } from './routes/auth.js';
 import { billsRouter } from './routes/bills.js';
 import { healthRouter } from './routes/health.js';
-import { meRouter } from './routes/me.js';
+import { createMeRouter } from './routes/me.js';
 import { milkEntriesRouter } from './routes/milkEntries.js';
 import { milkPriceRouter } from './routes/milkPrice.js';
+import { notificationsRouter } from './routes/notifications.js';
 import { paymentsRouter } from './routes/payments.js';
 
 export interface CreateAppOptions {
@@ -64,18 +65,20 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     });
   }
 
+  const rateLimitConfig: RateLimitConfig = {
+    windowMs: options.rateLimit?.windowMs ?? env.RATE_LIMIT_WINDOW_MS,
+    loginMax: options.rateLimit?.loginMax ?? env.RATE_LIMIT_LOGIN_MAX,
+    registerMax: options.rateLimit?.registerMax ?? env.RATE_LIMIT_REGISTER_MAX,
+    refreshMax: options.rateLimit?.refreshMax ?? env.RATE_LIMIT_REFRESH_MAX,
+    overallMax: options.rateLimit?.overallMax ?? env.RATE_LIMIT_OVERALL_MAX,
+    otpMax: options.rateLimit?.otpMax ?? env.RATE_LIMIT_OTP_MAX,
+    forgotMax: options.rateLimit?.forgotMax ?? env.RATE_LIMIT_FORGOT_MAX,
+  };
+
   app.use(healthRouter);
-  app.use(
-    '/auth',
-    createAuthRouter({
-      windowMs: options.rateLimit?.windowMs ?? env.RATE_LIMIT_WINDOW_MS,
-      loginMax: options.rateLimit?.loginMax ?? env.RATE_LIMIT_LOGIN_MAX,
-      registerMax: options.rateLimit?.registerMax ?? env.RATE_LIMIT_REGISTER_MAX,
-      refreshMax: options.rateLimit?.refreshMax ?? env.RATE_LIMIT_REFRESH_MAX,
-      overallMax: options.rateLimit?.overallMax ?? env.RATE_LIMIT_OVERALL_MAX,
-    }),
-  );
-  app.use(meRouter);
+  app.use('/auth', createAuthRouter(rateLimitConfig));
+  app.use(createMeRouter(rateLimitConfig));
+  app.use(notificationsRouter);
   app.use('/admin/people', adminPeopleRouter);
   app.use(milkPriceRouter);
   app.use(milkEntriesRouter);

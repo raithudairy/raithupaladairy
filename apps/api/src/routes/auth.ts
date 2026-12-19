@@ -1,10 +1,17 @@
 import { Router, type Response } from 'express';
 import {
+  forgotPasswordConfirmSchema,
+  forgotPasswordRequestSchema,
+  forgotPasswordVerifySchema,
   loginSchema,
   refreshTokenSchema,
   registerSchema,
   type AuthResponse,
+  type ForgotPasswordConfirmInput,
+  type ForgotPasswordRequestInput,
+  type ForgotPasswordVerifyInput,
   type LoginInput,
+  type OtpRequestResponse,
   type RegisterInput,
 } from '@raithupaladairy/shared';
 import { env } from '../config/env.js';
@@ -14,6 +21,9 @@ import { validateBody } from '../middleware/validate.js';
 import { LoginLockoutModel } from '../models/LoginLockout.js';
 import { RefreshTokenModel } from '../models/RefreshToken.js';
 import { UserModel } from '../models/User.js';
+import { enqueueNewRegistrationEmails } from '../services/emailQueueService.js';
+import { notifyAdminsNewCustomer } from '../services/notificationService.js';
+import { issueOtpForUser, verifyOtpForUser } from '../services/otpService.js';
 import {
   REFRESH_COOKIE_NAME,
   hashPassword,
@@ -113,6 +123,18 @@ export function createAuthRouter(rateLimitConfig: RateLimitConfig): Router {
           preferredLanguage: 'en',
           tokenVersion: 0,
         });
+
+        await Promise.all([
+          notifyAdminsNewCustomer({
+            customerId: created._id,
+            customerName: created.name,
+            customerPhone: created.phone,
+          }),
+          enqueueNewRegistrationEmails({
+            customerName: created.name,
+            customerPhone: created.phone,
+          }),
+        ]);
 
         const payload = await issueSession(res, created.toObject() as UserLean);
         res.status(201).json(payload);
@@ -293,6 +315,161 @@ export function createAuthRouter(rateLimitConfig: RateLimitConfig): Router {
       next(err);
     }
   });
+
+  const FORGOT_PASSWORD_GENERIC_MESSAGE =
+    'If this phone number belongs to an active account with a verified email, a 6-digit OTP has been sent. Otherwise, please contact the admin to reset your password.';
+  const FORGOT_OTP_FAILURE_MESSAGE = 'Invalid or expired OTP code. Please try again.';
+
+  // POST /auth/forgot-password/request — identical response for unknown/unverified/worker/deactivated phones
+  router.post(
+    '/forgot-password/request',
+    limiters.overall,
+    limiters.forgotPassword,
+    validateBody(forgotPasswordRequestSchema),
+    async (req, res, next) => {
+      try {
+        const { phone } = req.body as ForgotPasswordRequestInput;
+        const user = await UserModel.findOne({ phone }).lean<UserLean>().exec();
+
+        const eligible =
+          user &&
+          user.isActive &&
+          (user.role === 'customer' || user.role === 'admin') &&
+          user.emailVerified &&
+          Boolean(user.email);
+
+        if (eligible && user.email) {
+          // Do NOT throw on cooldown/window limit so responses stay identical (anti-enumeration)
+          await issueOtpForUser({
+            userId: user._id,
+            recipientName: user.name,
+            email: user.email,
+            purpose: 'reset_password',
+            throwOnRateLimit: false,
+          });
+        }
+
+        const payload: OtpRequestResponse = {
+          ok: true,
+          message: FORGOT_PASSWORD_GENERIC_MESSAGE,
+        };
+        res.status(200).json(payload);
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // POST /auth/forgot-password/verify — verifies OTP without consuming it (supports 3-step UI)
+  router.post(
+    '/forgot-password/verify',
+    limiters.overall,
+    limiters.forgotPassword,
+    validateBody(forgotPasswordVerifySchema),
+    async (req, res, next) => {
+      try {
+        const { phone, code } = req.body as ForgotPasswordVerifyInput;
+        const user = await UserModel.findOne({ phone }).lean<UserLean>().exec();
+
+        const eligible =
+          user &&
+          user.isActive &&
+          (user.role === 'customer' || user.role === 'admin') &&
+          user.emailVerified &&
+          Boolean(user.email);
+
+        if (!eligible) {
+          throw new HttpError(400, FORGOT_OTP_FAILURE_MESSAGE, { code: 'OTP_INVALID' });
+        }
+
+        const check = await verifyOtpForUser({
+          userId: user._id,
+          purpose: 'reset_password',
+          code,
+          email: user.email!,
+          consume: false,
+        });
+
+        if (!check.ok) {
+          const msg =
+            check.code === 'OTP_MAX_ATTEMPTS' ? check.message : FORGOT_OTP_FAILURE_MESSAGE;
+          throw new HttpError(400, msg, { code: check.code });
+        }
+
+        res.status(200).json({ ok: true });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  // POST /auth/forgot-password/confirm — verifies & consumes OTP, sets new password, revokes all sessions
+  router.post(
+    '/forgot-password/confirm',
+    limiters.overall,
+    limiters.forgotPassword,
+    validateBody(forgotPasswordConfirmSchema),
+    async (req, res, next) => {
+      try {
+        const { phone, code, newPassword } = req.body as ForgotPasswordConfirmInput;
+        const user = await UserModel.findOne({ phone }).lean<UserLean>().exec();
+
+        const eligible =
+          user &&
+          user.isActive &&
+          (user.role === 'customer' || user.role === 'admin') &&
+          user.emailVerified &&
+          Boolean(user.email);
+
+        if (!eligible) {
+          throw new HttpError(400, FORGOT_OTP_FAILURE_MESSAGE, { code: 'OTP_INVALID' });
+        }
+
+        const check = await verifyOtpForUser({
+          userId: user._id,
+          purpose: 'reset_password',
+          code,
+          email: user.email!,
+          consume: true,
+        });
+
+        if (!check.ok) {
+          const msg =
+            check.code === 'OTP_MAX_ATTEMPTS' ? check.message : FORGOT_OTP_FAILURE_MESSAGE;
+          throw new HttpError(400, msg, { code: check.code });
+        }
+
+        const newHash = await hashPassword(newPassword);
+        const now = new Date();
+
+        await UserModel.updateOne(
+          { _id: user._id },
+          {
+            $set: {
+              passwordHash: newHash,
+              mustChangePassword: false,
+              updatedBy: user._id,
+            },
+            $inc: { tokenVersion: 1 },
+          },
+        ).exec();
+
+        await RefreshTokenModel.updateMany(
+          { userId: user._id, revokedAt: null },
+          { $set: { revokedAt: now } },
+        ).exec();
+
+        await LoginLockoutModel.deleteMany({ phone }).exec();
+
+        res.status(200).json({
+          ok: true,
+          message: 'Password updated. You can now log in with your new password.',
+        });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   return router;
 }

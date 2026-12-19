@@ -123,7 +123,22 @@ Because the web app (**Firebase Hosting**, e.g. `https://<project>.web.app`) and
 
 ---
 
-## 6. Environment Variables Reference
+## 6. Brevo Transactional Email Setup (Phase 3)
+
+1. Create a free account at [brevo.com](https://www.brevo.com/).
+2. **Verify a sender:** Go to **Senders, Domains & Dedicated IPs → Senders → Add a sender**. Enter the sender name (`RaithuPalaDairy`) and your sender email address (for example `no-reply@yourdomain.com` or your business Gmail address), then click the verification link Brevo emails you.
+   - *Tip:* If you own a domain, verify the domain with DKIM/DMARC records for much better inbox delivery.
+3. **Create an API key:** Go to **SMTP & API → API Keys → Generate a new API key**. Name it `raithupaladairy-api`, copy the key once (it is shown only once), and store it in `BREVO_API_KEY` on Render (and optionally in local `apps/api/.env`). Never commit the key.
+4. **Configure environment variables:**
+   - `BREVO_API_KEY`: your Brevo v3 API key (leave empty in local `development` to log emails to the console instead of sending; OTP codes are printed only when `NODE_ENV=development`).
+   - `EMAIL_FROM_NAME`: `RaithuPalaDairy`
+   - `EMAIL_FROM_ADDRESS`: the exact sender email verified in step 2 (required in `production` when `BREVO_API_KEY` is set).
+   - `EMAIL_DAILY_LIMIT`: default `280` (leaves a buffer below Brevo's free-plan limit).
+5. **Free plan limits:** Brevo's free plan allows **300 emails/day** (with no monthly credit rollover; unused daily quota resets daily, and Brevo may apply a small footer/rate limit). Our in-process queue caps sends at `EMAIL_DAILY_LIMIT` (default `280`) and automatically carries overflow emails (for example from month-end bulk bill generation) to the next IST day (`00:00:05 IST`).
+
+---
+
+## 7. Environment Variables Reference
 
 ### `apps/api` (Local `.env` & Render Environment)
 
@@ -138,19 +153,26 @@ Because the web app (**Firebase Hosting**, e.g. `https://<project>.web.app`) and
 | `JWT_ACCESS_TTL` | Optional | Default `15m` |
 | `JWT_REFRESH_TTL` | Optional | Default `7d` |
 | `BCRYPT_ROUNDS` | Optional | Default `12` |
-| `RATE_LIMIT_LOGIN_MAX` | Optional | Default `10` per window |
-| `RATE_LIMIT_REGISTER_MAX` | Optional | Default `5` per window |
-| `RATE_LIMIT_REFRESH_MAX` | Optional | Default `60` per window |
+| `RATE_LIMIT_LOGIN_MAX` | Optional | Default `20` prod / `100` dev per window |
+| `RATE_LIMIT_REGISTER_MAX` | Optional | Default `10` prod / `50` dev per window |
+| `RATE_LIMIT_REFRESH_MAX` | Optional | Default `60` prod / `200` dev per window |
+| `RATE_LIMIT_OVERALL_MAX` | Optional | Default `100` prod / `500` dev per window |
+| `RATE_LIMIT_OTP_MAX` | Optional | Default `10` prod / `50` dev per window |
+| `RATE_LIMIT_FORGOT_MAX` | Optional | Default `10` prod / `50` dev per window |
 | `RATE_LIMIT_WINDOW_MS` | Optional | Default `900000` (15 min) |
 | `LOCKOUT_MAX_ATTEMPTS` | Optional | Default `5` per `(phone + IP)` |
 | `LOCKOUT_MINUTES` | Optional | Default `15` |
+| `BREVO_API_KEY` | Prod email | Leave empty in local dev for console fallback |
+| `EMAIL_FROM_NAME` | Optional | Default `RaithuPalaDairy` |
+| `EMAIL_FROM_ADDRESS` | Prod email | Must be verified in Brevo when `BREVO_API_KEY` is set |
+| `EMAIL_DAILY_LIMIT` | Optional | Default `280` (buffer under Brevo free 300/day cap) |
+| `EMAIL_WORKER_INTERVAL_MS` | Optional | Default `15000` |
 | `SEED_ADMIN_NAME` | Seed script | Full name of the first admin |
 | `SEED_ADMIN_PHONE` | Seed script | 10-digit Indian phone (normalized to `+91XXXXXXXXXX`) |
 | `SEED_ADMIN_PASSWORD` | Seed script | Strong password (min 8 chars) |
 | `SEED_ADMIN_EMAIL` | Optional | Optional admin email |
 
 **Planned for later phases (do NOT add yet):**
-- Phase 3: `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME`
 - Phase 4: Photo storage keys (Cloudinary **or** Firebase Storage — decision pending before Phase 4)
 
 ### `apps/web` (Local `.env` & Build Environment)

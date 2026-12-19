@@ -478,27 +478,34 @@ Dated status changes (e.g., became pregnant on a date) for future reports.
 **Indexes:**
 - **Query:** `{ userId: 1, isRead: 1, createdAt: -1 }`
 - **Query:** `{ userId: 1, groupKey: 1 }`
+- **TTL (read cleanup — 90 days):** `{ updatedAt: 1 }` (`expireAfterSeconds: 7776000`, `partialFilterExpression: { isRead: true }`). Unread notifications are never auto-deleted.
 
 ---
 
 ### 23. `email_queue`
-Brevo transactional email retry queue (free plan: 300 emails/day, batched accordingly).
+Brevo transactional email retry queue (free plan: 300 emails/day; default `EMAIL_DAILY_LIMIT=280`, overflow deferred to next IST midnight).
 
 | Field | Type | Notes |
 | --- | --- | --- |
 | `_id` | ObjectId | |
 | `to` | string | Recipient email |
 | `template` | string | e.g. `bill_pdf`, `payment_receipt`, `new_registration`, `email_otp` |
-| `payload` | object | Serialized template variables (no passwords) |
+| `subject` | string | Email subject line |
+| `payload` | object | Serialized template variables (no passwords; OTP plaintext scrubbed after send) |
 | `status` | enum | `'pending' \| 'processing' \| 'sent' \| 'failed'` |
+| `priority` | number | `1` = OTP, `2` = registration/receipt, `3` = bill PDF |
 | `attempts` | number | Retry counter |
 | `maxAttempts` | number | Default `5` |
 | `nextAttemptAt` | Date | UTC backoff schedule |
-| `lastError` | string \| null | |
+| `lastError` | string \| null | Secret-redacted error text |
+| `sentAt` | Date \| null | UTC timestamp when sent |
+| `sentDateIst` | string \| null | IST `"YYYY-MM-DD"` used to count daily quota |
 | `createdAt`, `updatedAt` | Date | UTC |
 
 **Indexes:**
-- **Query:** `{ status: 1, nextAttemptAt: 1 }`
+- **Query:** `{ status: 1, nextAttemptAt: 1, priority: 1, createdAt: 1 }`
+- **Query:** `{ status: 1, sentDateIst: 1 }`
+- **TTL (finished cleanup — 30 days):** `{ updatedAt: 1 }` (`expireAfterSeconds: 2592000`, `partialFilterExpression: { status: { $in: ['sent', 'failed'] } }`). Pending/processing emails are never auto-deleted.
 
 ---
 
@@ -509,14 +516,16 @@ Brevo transactional email retry queue (free plan: 300 emails/day, batched accord
 | --- | --- | --- |
 | `_id` | ObjectId | |
 | `userId` | ObjectId | Ref `users` |
-| `email` | string | Target email |
+| `email` | string | Target email (pending email held here until verified) |
 | `purpose` | enum | `'verify_email' \| 'reset_password'` |
-| `codeHash` | string | SHA-256 / bcrypt hash of 6-digit code |
-| `attempts` | number | Max attempts enforced server-side |
+| `codeHash` | string | HMAC-SHA256 hash of 6-digit code |
+| `attempts` | number | Max attempts enforced server-side (`5`) |
+| `maxAttempts` | number | Default `5` |
 | `expiresAt` | Date | UTC (`+10 min`) |
 | `consumedAt` | Date \| null | |
-| `createdAt` | Date | UTC |
+| `createdAt`, `updatedAt` | Date | UTC |
 
 **Indexes:**
-- **Query:** `{ userId: 1, purpose: 1, consumedAt: 1 }`
-- **TTL:** `{ expiresAt: 1 }` (`expireAfterSeconds: 0`)
+- **Query:** `{ userId: 1, purpose: 1, consumedAt: 1, createdAt: -1 }`
+- **TTL (used cleanup — 1 day):** `{ consumedAt: 1 }` (`expireAfterSeconds: 86400`, `partialFilterExpression: { consumedAt: { $type: 'date' } }`)
+- **TTL (expired cleanup — 1 day):** `{ expiresAt: 1 }` (`expireAfterSeconds: 86400`) — keeps expired records for 1 day so rolling 15-minute resend limits stay accurate.

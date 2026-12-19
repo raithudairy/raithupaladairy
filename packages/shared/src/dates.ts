@@ -125,6 +125,23 @@ export function getDaysInMonth(month: string): string[] {
 }
 
 /**
+ * Formats an ISO UTC date/timestamp as a short IST time like "08:45 AM IST".
+ */
+export function formatIstTime(date: Date | string): string {
+  const dt = typeof date === 'string' ? new Date(date) : date;
+  if (Number.isNaN(dt.getTime())) return String(date);
+  const timeStr = new Intl.DateTimeFormat('en-IN', {
+    timeZone: IST_TIMEZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })
+    .format(dt)
+    .toUpperCase();
+  return `${timeStr} IST`;
+}
+
+/**
  * Formats "YYYY-MM" as "December-2026" for PDF filenames.
  */
 export function formatFilenameMonth(month: string): string {

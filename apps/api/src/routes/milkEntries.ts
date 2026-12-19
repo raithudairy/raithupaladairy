@@ -23,6 +23,10 @@ import { validateBody, validateQuery } from '../middleware/validate.js';
 import { CustomerMilkEntryModel, type ICustomerMilkEntry } from '../models/CustomerMilkEntry.js';
 import { UserModel } from '../models/User.js';
 import { getEffectiveMilkPrice } from '../services/billingService.js';
+import {
+  notifyAdminBulkMilkEntry,
+  notifyDeliveryMilkEntry,
+} from '../services/notificationService.js';
 import { fetchActorNameMap, toActorRef } from '../utils/actors.js';
 
 export const milkEntriesRouter = Router();
@@ -218,6 +222,13 @@ milkEntriesRouter.post(
         createdDocs = inserted.map((d) => d.toObject() as MilkEntryLean);
       });
 
+      await notifyAdminBulkMilkEntry({
+        customerId,
+        session: milkSession,
+        quantityMl,
+        dates: uniqueDates,
+      });
+
       const firstMonth = uniqueDates[0]!.slice(0, 7);
       const price = await getEffectiveMilkPrice(firstMonth);
       const hydrated = await hydrateEntryDTOs(createdDocs, price);
@@ -311,6 +322,15 @@ milkEntriesRouter.post(
         quantityMl,
         createdBy: req.user!._id,
         updatedBy: null,
+      });
+
+      await notifyDeliveryMilkEntry({
+        customerId,
+        deliveryWorkerId: req.user!._id,
+        deliveryWorkerName: req.user!.name,
+        date: todayIst,
+        session: milkSession,
+        quantityMl,
       });
 
       const price = await getEffectiveMilkPrice(month);

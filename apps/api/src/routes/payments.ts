@@ -25,6 +25,8 @@ import {
   getCustomerLedgerBalance,
   getPaidForMonthPaise,
 } from '../services/billingService.js';
+import { enqueuePaymentReceiptEmailIfVerified } from '../services/emailQueueService.js';
+import { notifyPaymentRecorded } from '../services/notificationService.js';
 import { fetchActorNameMap, toActorRef } from '../utils/actors.js';
 
 export const paymentsRouter = Router();
@@ -215,7 +217,32 @@ paymentsRouter.post(
       });
 
       const [payment] = await hydratePayments([createdDoc]);
-      const ledger = await getCustomerLedgerBalance(customerId);
+      const [ledger, totalPaidForMonthPaise] = await Promise.all([
+        getCustomerLedgerBalance(customerId),
+        getPaidForMonthPaise(customerId, createdDoc.billMonth),
+      ]);
+
+      await Promise.all([
+        notifyPaymentRecorded({
+          customerId,
+          billMonth: createdDoc.billMonth,
+          amountPaise: createdDoc.amountPaise,
+          receiptNumber: createdDoc.receiptNumber,
+        }),
+        enqueuePaymentReceiptEmailIfVerified({
+          customerId,
+          receiptNumber: createdDoc.receiptNumber,
+          billMonth: createdDoc.billMonth,
+          amountPaise: createdDoc.amountPaise,
+          paidOn: createdDoc.paidOn,
+          method: createdDoc.method,
+          reference: createdDoc.reference ?? null,
+          totalPaidForMonthPaise,
+          remainingBalancePaise: ledger.duePaise,
+          advancePaise: ledger.advancePaise,
+        }),
+      ]);
+
       res.status(201).json({ payment, ledger });
     } catch (err) {
       next(err);

@@ -19,6 +19,12 @@ import { FinancialAuditLogModel } from '../models/FinancialAuditLog.js';
 import { MilkPriceModel } from '../models/MilkPrice.js';
 import { UserModel } from '../models/User.js';
 import { fetchActorNameMap, toActorRef } from '../utils/actors.js';
+import {
+  enqueueBillEmailIfVerified,
+  getNextIstMidnightUtc,
+  getRemainingDailyQuota,
+} from './emailQueueService.js';
+import { notifyBillGenerated } from './notificationService.js';
 
 export type BillLean = IBill & { _id: Types.ObjectId };
 
@@ -242,10 +248,12 @@ export async function generateSingleBill(params: {
   customerId: Types.ObjectId;
   month: string;
   actorId: Types.ObjectId;
-}): Promise<{ bill: BillDTO; created: boolean }> {
+  emailNextAttemptAt?: Date;
+}): Promise<{ bill: BillDTO; created: boolean; emailQueued: boolean }> {
   const session = await mongoose.startSession();
   let billDoc!: BillLean;
   let created = false;
+  let emailQueued = false;
 
   try {
     await session.withTransaction(async () => {
@@ -347,7 +355,25 @@ export async function generateSingleBill(params: {
     await session.endSession();
   }
 
-  return { bill: await hydrateBillDTO(billDoc), created };
+  if (created) {
+    const [, queued] = await Promise.all([
+      notifyBillGenerated({
+        customerId: billDoc.customerId,
+        month: billDoc.month,
+        finalAmountPaise: billDoc.finalAmountPaise,
+      }),
+      enqueueBillEmailIfVerified({
+        billId: billDoc._id,
+        customerId: billDoc.customerId,
+        month: billDoc.month,
+        regenerated: false,
+        nextAttemptAt: params.emailNextAttemptAt,
+      }),
+    ]);
+    emailQueued = queued;
+  }
+
+  return { bill: await hydrateBillDTO(billDoc), created, emailQueued };
 }
 
 /**
@@ -463,6 +489,14 @@ export async function regenerateBill(params: {
     await session.endSession();
   }
 
+  // Per spec §12: bill regeneration sends an updated PDF email if verified, no dashboard notification.
+  await enqueueBillEmailIfVerified({
+    billId: updatedDoc._id,
+    customerId: updatedDoc.customerId,
+    month: updatedDoc.month,
+    regenerated: true,
+  });
+
   return {
     bill: await hydrateBillDTO(updatedDoc),
     affectedLaterMonths,
@@ -562,6 +596,8 @@ export async function previewBulkBills(month: string): Promise<BulkBillPreviewRe
 export async function generateBulkBills(params: {
   month: string;
   actorId: Types.ObjectId;
+  now?: Date;
+  dailyLimit?: number;
 }): Promise<BulkBillGenerateResponse> {
   const preview = await previewBulkBills(params.month);
   if (preview.pricePaisePerLitre === null && preview.eligibleCount > 0) {
@@ -570,18 +606,32 @@ export async function generateBulkBills(params: {
     });
   }
 
+  const now = params.now ?? new Date();
+  let remainingEmailBudget = await getRemainingDailyQuota(now, params.dailyLimit);
+  const nextMidnightUtc = getNextIstMidnightUtc(now);
+
   const createdBills: BillDTO[] = [];
   let skippedCount = preview.skippedCount;
 
   for (const item of preview.items) {
     if (item.alreadyExists) continue;
+    // Never schedule more bill emails for today than the remaining EMAIL_DAILY_LIMIT budget;
+    // overflow emails carry over to next IST midnight.
+    const scheduleFor = remainingEmailBudget > 0 ? now : nextMidnightUtc;
     const result = await generateSingleBill({
       customerId: new mongoose.Types.ObjectId(item.customerId),
       month: params.month,
       actorId: params.actorId,
+      emailNextAttemptAt: scheduleFor,
     });
-    if (result.created) createdBills.push(result.bill);
-    else skippedCount += 1;
+    if (result.created) {
+      createdBills.push(result.bill);
+      if (result.emailQueued && remainingEmailBudget > 0) {
+        remainingEmailBudget -= 1;
+      }
+    } else {
+      skippedCount += 1;
+    }
   }
 
   return {

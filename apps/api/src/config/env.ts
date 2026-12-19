@@ -47,10 +47,18 @@ const envSchema = z
     RATE_LIMIT_REGISTER_MAX: optionalPositiveInt,
     RATE_LIMIT_REFRESH_MAX: optionalPositiveInt,
     RATE_LIMIT_OVERALL_MAX: optionalPositiveInt,
+    RATE_LIMIT_OTP_MAX: optionalPositiveInt,
+    RATE_LIMIT_FORGOT_MAX: optionalPositiveInt,
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(15 * 60 * 1000),
     LOCKOUT_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
     LOCKOUT_MINUTES: z.coerce.number().int().min(1).default(15),
     BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
+    // Brevo transactional email & queue (Phase 3)
+    BREVO_API_KEY: optionalNonEmpty,
+    EMAIL_FROM_NAME: optionalNonEmpty,
+    EMAIL_FROM_ADDRESS: optionalNonEmpty,
+    EMAIL_DAILY_LIMIT: z.coerce.number().int().min(1).max(100_000).default(280),
+    EMAIL_WORKER_INTERVAL_MS: z.coerce.number().int().min(1000).max(3_600_000).default(15_000),
     SEED_ADMIN_NAME: optionalNonEmpty,
     SEED_ADMIN_PHONE: optionalNonEmpty,
     SEED_ADMIN_PASSWORD: optionalNonEmpty,
@@ -64,6 +72,10 @@ const envSchema = z
       RATE_LIMIT_REGISTER_MAX: data.RATE_LIMIT_REGISTER_MAX ?? (isDev ? 50 : 10),
       RATE_LIMIT_REFRESH_MAX: data.RATE_LIMIT_REFRESH_MAX ?? (isDev ? 200 : 60),
       RATE_LIMIT_OVERALL_MAX: data.RATE_LIMIT_OVERALL_MAX ?? (isDev ? 500 : 100),
+      RATE_LIMIT_OTP_MAX: data.RATE_LIMIT_OTP_MAX ?? (isDev ? 50 : 10),
+      RATE_LIMIT_FORGOT_MAX: data.RATE_LIMIT_FORGOT_MAX ?? (isDev ? 50 : 10),
+      EMAIL_FROM_NAME: data.EMAIL_FROM_NAME ?? 'RaithuPalaDairy',
+      EMAIL_FROM_ADDRESS: data.EMAIL_FROM_ADDRESS ?? 'no-reply@raithupaladairy.local',
     };
   })
   .superRefine((data, ctx) => {
@@ -86,6 +98,16 @@ const envSchema = z
           code: z.ZodIssueCode.custom,
           path: ['JWT_REFRESH_SECRET'],
           message: 'JWT_REFRESH_SECRET must be set to a strong secret (>= 32 chars) in production',
+        });
+      }
+      if (
+        data.BREVO_API_KEY &&
+        data.EMAIL_FROM_ADDRESS === 'no-reply@raithupaladairy.local'
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['EMAIL_FROM_ADDRESS'],
+          message: 'EMAIL_FROM_ADDRESS must be set to a verified sender address when BREVO_API_KEY is set',
         });
       }
     }

@@ -8,6 +8,8 @@ export interface RateLimitConfig {
   registerMax: number;
   refreshMax: number;
   overallMax: number;
+  otpMax?: number;
+  forgotMax?: number;
 }
 
 type RateLimitedRequest = Request & {
@@ -75,6 +77,16 @@ export function createAuthRateLimiters(config: RateLimitConfig) {
     }),
     refresh: makeLimiter({
       max: config.refreshMax,
+      windowMs: config.windowMs,
+      skipSuccessfulRequests: false,
+    }),
+    otp: makeLimiter({
+      max: config.otpMax ?? 20,
+      windowMs: config.windowMs,
+      skipSuccessfulRequests: false,
+    }),
+    forgotPassword: makeLimiter({
+      max: config.forgotMax ?? 20,
       windowMs: config.windowMs,
       skipSuccessfulRequests: false,
     }),

@@ -590,3 +590,138 @@ export interface AdminOverviewResponse {
     }[];
   };
 }
+
+// --- Phase 3: Notifications, Email Queue & OTP ---
+
+export const NOTIFICATION_TYPES = [
+  'new_customer',
+  'milk_entry',
+  'grazing_absent',
+  'bill_generated',
+  'payment_recorded',
+  'worker_payment_recorded',
+  'farmer_supply_recorded',
+  'farmer_payment_recorded',
+] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export const EMAIL_TEMPLATES = [
+  'new_registration',
+  'bill_pdf',
+  'payment_receipt',
+  'email_otp',
+] as const;
+export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
+
+export const EMAIL_QUEUE_STATUSES = ['pending', 'processing', 'sent', 'failed'] as const;
+export type EmailQueueStatus = (typeof EMAIL_QUEUE_STATUSES)[number];
+
+export const OTP_PURPOSES = ['verify_email', 'reset_password'] as const;
+export type OtpPurpose = (typeof OTP_PURPOSES)[number];
+
+export const OTP_LENGTH = 6;
+export const OTP_EXPIRY_MINUTES = 10;
+export const OTP_MAX_ATTEMPTS = 5;
+export const OTP_RESEND_COOLDOWN_SECONDS = 60;
+export const OTP_MAX_SENDS_PER_WINDOW = 3;
+export const OTP_WINDOW_MINUTES = 15;
+
+export const emailFieldSchema = z
+  .string({ required_error: 'Email address is required' })
+  .trim()
+  .min(1, 'Email address is required')
+  .max(254, 'Email address is too long')
+  .toLowerCase()
+  .email('Enter a valid email address');
+
+export const otpCodeSchema = z
+  .string({ required_error: 'OTP code is required' })
+  .trim()
+  .regex(/^\d{6}$/, 'Enter the 6-digit OTP code');
+
+export const requestEmailOtpSchema = z.object({
+  email: emailFieldSchema,
+});
+export type RequestEmailOtpInput = z.infer<typeof requestEmailOtpSchema>;
+
+export const verifyEmailOtpSchema = z.object({
+  email: emailFieldSchema.optional(),
+  code: otpCodeSchema,
+});
+export type VerifyEmailOtpInput = z.infer<typeof verifyEmailOtpSchema>;
+
+export const forgotPasswordRequestSchema = z.object({
+  phone: phoneFieldSchema,
+});
+export type ForgotPasswordRequestInput = z.infer<typeof forgotPasswordRequestSchema>;
+
+export const forgotPasswordVerifySchema = z.object({
+  phone: phoneFieldSchema,
+  code: otpCodeSchema,
+});
+export type ForgotPasswordVerifyInput = z.infer<typeof forgotPasswordVerifySchema>;
+
+export const forgotPasswordConfirmSchema = z.object({
+  phone: phoneFieldSchema,
+  code: otpCodeSchema,
+  newPassword: passwordFieldSchema,
+});
+export type ForgotPasswordConfirmInput = z.infer<typeof forgotPasswordConfirmSchema>;
+
+export const notificationsQuerySchema = z.object({
+  unreadOnly: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+});
+export type NotificationsQuery = z.infer<typeof notificationsQuerySchema>;
+
+export interface NotificationDTO {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  groupKey: string | null;
+  message: string;
+  link: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsListResponse {
+  items: NotificationDTO[];
+  unreadCount: number;
+}
+
+export interface UnreadCountResponse {
+  unreadCount: number;
+}
+
+export interface EmailQueueFailedItemDTO {
+  id: string;
+  to: string;
+  template: EmailTemplate;
+  subject: string;
+  attempts: number;
+  maxAttempts: number;
+  lastError: string | null;
+  updatedAt: string;
+}
+
+export interface EmailQueueSummaryDTO {
+  pendingCount: number;
+  processingCount: number;
+  sentTodayCount: number;
+  sentTotalCount: number;
+  dailyLimit: number;
+  remainingTodayCount: number;
+  failedCount: number;
+  recentFailed: EmailQueueFailedItemDTO[];
+}
+
+export interface OtpRequestResponse {
+  ok: true;
+  message: string;
+  expiresInSeconds?: number;
+  resendCooldownSeconds?: number;
+}

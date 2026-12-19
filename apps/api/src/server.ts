@@ -1,9 +1,11 @@
 import { createApp } from './app.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import { env } from './config/env.js';
+import { startEmailWorker, stopEmailWorker } from './services/emailQueueService.js';
 
 async function start(): Promise<void> {
   await connectDatabase();
+  startEmailWorker();
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
@@ -14,6 +16,7 @@ async function start(): Promise<void> {
 
   const shutdown = async (signal: string): Promise<void> => {
     console.info(`[api] Received ${signal}. Shutting down gracefully...`);
+    stopEmailWorker();
     server.close(async () => {
       await disconnectDatabase();
       process.exit(0);
