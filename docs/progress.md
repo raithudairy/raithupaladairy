@@ -17,3 +17,8 @@
 - Phase 5: buffaloes and calves
 - Phase 6: Android app
 - Phase 7: deploy and harden
+
+## Deployment status
+- API on Render (free plan): live. Production database is separate from the test database.
+- Website on Firebase Hosting: https://raithupaladairy.web.app
+- Still to do: uptime monitor, weekly backups, dependency audit, custom domain (optional).
