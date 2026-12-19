@@ -240,7 +240,7 @@ buffaloesRouter.get(
 
       const stateFilter =
         effectiveState === 'archived'
-          ? { state: { $in: ['sold', 'deceased'] } }
+          ? { state: { $in: ['sold', 'deceased'] as const } }
           : { state: effectiveState };
 
       const sortSpec: Record<string, 1 | -1> =
@@ -981,7 +981,7 @@ buffaloesRouter.post(
       const updated = await CalfModel.findOneAndUpdate(
         { _id: calfId, isGrown: false },
         { $set: { isGrown: true, grownOn: input.grownOn ?? todayIst } },
-        { new: true },
+        { returnDocument: 'after' },
       )
         .lean<CalfLean>()
         .exec();
@@ -1076,7 +1076,7 @@ buffaloesRouter.post(
             promotedBuffaloId: null,
           },
           { $set: { promotedBuffaloId: newBuffalo!._id } },
-          { new: true, session },
+          { returnDocument: 'after', session },
         )
           .lean<CalfLean>()
           .exec();

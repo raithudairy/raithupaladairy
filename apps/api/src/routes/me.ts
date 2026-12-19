@@ -77,7 +77,7 @@ export function createMeRouter(rateLimitConfig: RateLimitConfig): Router {
       const updated = await UserModel.findByIdAndUpdate(
         actor._id,
         { $set: updates },
-        { new: true },
+        { returnDocument: 'after' },
       )
         .lean<UserLean>()
         .exec();
@@ -195,7 +195,7 @@ export function createMeRouter(rateLimitConfig: RateLimitConfig): Router {
               updatedBy: actor._id,
             },
           },
-          { new: true },
+          { returnDocument: 'after' },
         )
           .lean<UserLean>()
           .exec();
@@ -268,7 +268,7 @@ export function createMeRouter(rateLimitConfig: RateLimitConfig): Router {
           },
           $inc: { tokenVersion: 1 },
         },
-        { new: true },
+        { returnDocument: 'after' },
       )
         .lean<UserLean>()
         .exec();

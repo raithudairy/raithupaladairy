@@ -340,7 +340,7 @@ export async function sendEmailQueueJobNow(
   const claimed = await EmailQueueModel.findOneAndUpdate(
     { _id: jobId, status: 'pending' },
     { $set: { status: 'processing' } },
-    { new: true },
+    { returnDocument: 'after' },
   )
     .lean<EmailQueueLean>()
     .exec();
@@ -488,7 +488,7 @@ export async function processEmailQueueBatch(options: {
       { status: 'pending', nextAttemptAt: { $lte: now } },
       { $set: { status: 'processing' } },
       {
-        new: true,
+        returnDocument: 'after',
         sort: { priority: 1, nextAttemptAt: 1, createdAt: 1 },
       },
     )
@@ -675,7 +675,7 @@ export async function retryFailedEmail(id: Types.ObjectId): Promise<boolean> {
         lastError: null,
       },
     },
-    { new: true },
+    { returnDocument: 'after' },
   )
     .lean()
     .exec();

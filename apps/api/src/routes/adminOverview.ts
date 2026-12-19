@@ -64,7 +64,7 @@ adminOverviewRouter.get(
         ]).exec(),
         UserModel.countDocuments({ role: 'customer', isActive: true }).exec(),
         UserModel.countDocuments({
-          role: { $in: WORKER_TYPES as unknown as string[] },
+          role: { $in: [...WORKER_TYPES] },
           isActive: true,
         }).exec(),
         BuffaloModel.countDocuments({ state: 'active' }).exec(),

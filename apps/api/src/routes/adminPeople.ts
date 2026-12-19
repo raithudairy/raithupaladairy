@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import mongoose, { type FilterQuery, type Types } from 'mongoose';
+import mongoose, { type QueryFilter, type Types } from 'mongoose';
 import {
   MANAGEABLE_ROLES,
   adminCreatePersonSchema,
@@ -126,14 +126,14 @@ adminPeopleRouter.get(
     try {
       const { role, status, q, page, limit } = req.query as unknown as AdminPeopleQuery;
 
-      const filter: FilterQuery<IUser> = { role };
+      const filter: QueryFilter<IUser> = { role };
       if (status === 'active') filter.isActive = true;
       if (status === 'deactivated') filter.isActive = false;
 
       if (q) {
         const escaped = escapeRegex(q);
         const digits = extractPhoneDigits(q);
-        const orClauses: FilterQuery<IUser>[] = [
+        const orClauses: QueryFilter<IUser>[] = [
           { name: { $regex: escaped, $options: 'i' } },
           { phone: { $regex: escaped, $options: 'i' } },
         ];
@@ -143,8 +143,8 @@ adminPeopleRouter.get(
         filter.$or = orClauses;
       }
 
-      const countMatch: FilterQuery<IUser> = {
-        role: { $in: MANAGEABLE_ROLES as unknown as string[] },
+      const countMatch: QueryFilter<IUser> = {
+        role: { $in: [...MANAGEABLE_ROLES] },
       };
       if (status === 'active') countMatch.isActive = true;
       if (status === 'deactivated') countMatch.isActive = false;
@@ -437,7 +437,7 @@ adminPeopleRouter.post('/:userId/reactivate', async (req, res, next) => {
           updatedBy: admin._id,
         },
       },
-      { new: true },
+      { returnDocument: 'after' },
     )
       .lean<UserLean>()
       .exec();
@@ -482,7 +482,7 @@ adminPeopleRouter.post(
             },
             $inc: { tokenVersion: 1 },
           },
-          { new: true, session },
+          { returnDocument: 'after', session },
         )
           .lean<UserLean>()
           .exec();

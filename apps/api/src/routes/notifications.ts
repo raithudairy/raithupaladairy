@@ -91,7 +91,7 @@ notificationsRouter.patch(
       const updated = await NotificationModel.findOneAndUpdate(
         { _id: id, userId: req.user!._id },
         { $set: { isRead: true } },
-        { new: true },
+        { returnDocument: 'after' },
       )
         .lean<NotificationLean>()
         .exec();
