@@ -1,16 +1,20 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '../i18n/LanguageContext';
 import AdminOverviewScreen from '../screens/admin/AdminOverviewScreen';
 import AdminPeopleScreen from '../screens/admin/AdminPeopleScreen';
 import AdminCustomerDetailScreen from '../screens/admin/AdminCustomerDetailScreen';
-import StagePlaceholderScreen from '../screens/shared/StagePlaceholderScreen';
-import { colors, resolveFontFamily } from '../theme/tokens';
-import { StyleSheet, Text, View, Pressable } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { textStyle } from '../theme/tokens';
+import AdminFarmerDetailScreen from '../screens/admin/AdminFarmerDetailScreen';
+import AdminDeliveryDetailScreen from '../screens/admin/AdminDeliveryDetailScreen';
+import AdminBuffaloWorkerDetailScreen from '../screens/admin/AdminBuffaloWorkerDetailScreen';
+import AdminBuffaloScreen from '../screens/admin/AdminBuffaloScreen';
+import AdminBuffaloDetailScreen from '../screens/admin/AdminBuffaloDetailScreen';
+import AdminGlobalScreen from '../screens/admin/AdminGlobalScreen';
+import AdminProfileScreen from '../screens/admin/AdminProfileScreen';
+import { colors, resolveFontFamily, textStyle } from '../theme/tokens';
 
 export type AdminTabParamList = {
   Overview: undefined;
@@ -23,33 +27,24 @@ export type AdminTabParamList = {
 export type AdminStackParamList = {
   AdminTabs: undefined;
   AdminCustomerDetail: { customerId: string; initialName?: string };
-  AdminPersonStageNotice: { name: string; role: string };
+  AdminFarmerDetail: { farmerId: string; initialName?: string };
+  AdminDeliveryDetail: { workerId: string; initialName?: string };
+  AdminBuffaloWorkerDetail: { workerId: string; initialName?: string };
+  AdminBuffaloDetail: { buffaloId: string; initialName?: string };
+  AdminGrazingDeferredNotice: { name: string };
 };
 
 const Tab = createBottomTabNavigator<AdminTabParamList>();
 const Stack = createNativeStackNavigator<AdminStackParamList>();
 
-function AdminBuffaloPlaceholder() {
-  return <StagePlaceholderScreen title="Buffalo" stageLabel="Stage C2" />;
-}
-
-function AdminGlobalPlaceholder() {
-  return <StagePlaceholderScreen title="Global" stageLabel="Stage C2" />;
-}
-
-function AdminProfilePlaceholder() {
-  return <StagePlaceholderScreen title="Admin Profile" stageLabel="Stage C2" />;
-}
-
-function AdminPersonNoticeScreen({
+function AdminGrazingDeferredScreen({
   route,
   navigation,
 }: {
-  route: { params: { name: string; role: string } };
+  route: { params: { name: string } };
   navigation: { goBack: () => void };
 }) {
   const { lang } = useLanguage();
-  const isGrazing = route.params.role === 'grazing';
   return (
     <SafeAreaView style={noticeStyles.safe}>
       <Pressable onPress={() => navigation.goBack()} style={noticeStyles.backBtn}>
@@ -61,9 +56,7 @@ function AdminPersonNoticeScreen({
           {route.params.name}
         </Text>
         <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-          {isGrazing
-            ? 'Grazing worker detail (Phase 4B) is deferred. Account can still be managed from web or Stage C2.'
-            : `${route.params.role} detail page is scheduled for Stage C2.`}
+          Grazing worker detail (attendance, photos, wages — Phase 4B) is intentionally deferred.
         </Text>
       </View>
     </SafeAreaView>
@@ -80,10 +73,7 @@ const noticeStyles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors['outline-variant'],
   },
-  body: {
-    padding: 24,
-    gap: 8,
-  },
+  body: { padding: 24, gap: 8 },
 });
 
 function AdminTabsNavigator() {
@@ -133,7 +123,7 @@ function AdminTabsNavigator() {
       />
       <Tab.Screen
         name="Buffalo"
-        component={AdminBuffaloPlaceholder}
+        component={AdminBuffaloScreen}
         options={{
           title: 'Buffalo',
           tabBarIcon: ({ color, size }) => (
@@ -143,7 +133,7 @@ function AdminTabsNavigator() {
       />
       <Tab.Screen
         name="Global"
-        component={AdminGlobalPlaceholder}
+        component={AdminGlobalScreen}
         options={{
           title: 'Global',
           tabBarIcon: ({ color, size }) => (
@@ -153,7 +143,7 @@ function AdminTabsNavigator() {
       />
       <Tab.Screen
         name="Profile"
-        component={AdminProfilePlaceholder}
+        component={AdminProfileScreen}
         options={{
           title: 'Profile',
           tabBarIcon: ({ color, size }) => (
@@ -170,7 +160,11 @@ export default function AdminNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="AdminTabs" component={AdminTabsNavigator} />
       <Stack.Screen name="AdminCustomerDetail" component={AdminCustomerDetailScreen} />
-      <Stack.Screen name="AdminPersonStageNotice" component={AdminPersonNoticeScreen} />
+      <Stack.Screen name="AdminFarmerDetail" component={AdminFarmerDetailScreen} />
+      <Stack.Screen name="AdminDeliveryDetail" component={AdminDeliveryDetailScreen} />
+      <Stack.Screen name="AdminBuffaloWorkerDetail" component={AdminBuffaloWorkerDetailScreen} />
+      <Stack.Screen name="AdminBuffaloDetail" component={AdminBuffaloDetailScreen} />
+      <Stack.Screen name="AdminGrazingDeferredNotice" component={AdminGrazingDeferredScreen} />
     </Stack.Navigator>
   );
 }

@@ -150,17 +150,37 @@ export default function AdminPeopleScreen() {
   };
 
   const handleTapPerson = (person: PersonSummary) => {
-    if (person.role === 'customer') {
-      navigation.navigate('AdminCustomerDetail', {
-        customerId: person.id,
-        initialName: person.name,
-      });
-      return;
+    switch (person.role) {
+      case 'customer':
+        navigation.navigate('AdminCustomerDetail', {
+          customerId: person.id,
+          initialName: person.name,
+        });
+        return;
+      case 'farmer':
+        navigation.navigate('AdminFarmerDetail', {
+          farmerId: person.id,
+          initialName: person.name,
+        });
+        return;
+      case 'delivery':
+        navigation.navigate('AdminDeliveryDetail', {
+          workerId: person.id,
+          initialName: person.name,
+        });
+        return;
+      case 'buffalo':
+        navigation.navigate('AdminBuffaloWorkerDetail', {
+          workerId: person.id,
+          initialName: person.name,
+        });
+        return;
+      case 'grazing':
+        navigation.navigate('AdminGrazingDeferredNotice', {
+          name: person.name,
+        });
+        return;
     }
-    navigation.navigate('AdminPersonStageNotice', {
-      name: person.name,
-      role: person.role,
-    });
   };
 
   const activeTabLabel = ROLE_TABS.find((t) => t.role === role)?.label ?? 'Person';
