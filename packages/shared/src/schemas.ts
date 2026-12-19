@@ -1110,3 +1110,220 @@ export interface BuffaloWorkerDetailResponse {
   entries: BuffaloProductionDTO[];
   payments: WorkerPaymentDTO[];
 }
+
+// --- Phase 5: Buffaloes, Production History & Calves ---
+
+export const CALF_SEXES = ['female', 'male'] as const;
+export type CalfSex = (typeof CALF_SEXES)[number];
+
+export const BUFFALO_STATE_FILTER_VALUES = ['active', 'sold', 'deceased', 'archived'] as const;
+export type BuffaloStateFilter = (typeof BUFFALO_STATE_FILTER_VALUES)[number];
+
+export const buffaloSellerMlFieldSchema = z
+  .number({ required_error: 'Seller-reported milk quantity is required' })
+  .int('Milk quantity must be stored in integer millilitres')
+  .min(0, 'Milk quantity cannot be negative')
+  .max(100_000, 'Milk quantity must be at most 100 L/day');
+
+export const createBuffaloSchema = z.object({
+  name: z
+    .string({ required_error: 'Buffalo name is required' })
+    .trim()
+    .min(1, 'Buffalo name is required')
+    .max(100, 'Buffalo name must be 100 characters or fewer'),
+  breed: z
+    .string({ required_error: 'Breed is required' })
+    .trim()
+    .min(1, 'Breed is required')
+    .max(100, 'Breed must be 100 characters or fewer'),
+  sellerReportedMl: buffaloSellerMlFieldSchema.default(0),
+  deliveryDate: z
+    .string()
+    .regex(DATE_REGEX, 'Delivery date must be YYYY-MM-DD')
+    .nullable()
+    .optional(),
+  dob: z.string().regex(DATE_REGEX, 'Date of birth must be YYYY-MM-DD').nullable().optional(),
+  status: z.enum(BUFFALO_STATUSES).default('milk_giving'),
+});
+export type CreateBuffaloInput = z.infer<typeof createBuffaloSchema>;
+
+export const updateBuffaloSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Buffalo name is required').max(100).optional(),
+    breed: z.string().trim().min(1, 'Breed is required').max(100).optional(),
+    sellerReportedMl: buffaloSellerMlFieldSchema.optional(),
+    deliveryDate: z
+      .string()
+      .regex(DATE_REGEX, 'Delivery date must be YYYY-MM-DD')
+      .nullable()
+      .optional(),
+    dob: z.string().regex(DATE_REGEX, 'Date of birth must be YYYY-MM-DD').nullable().optional(),
+    status: z.enum(BUFFALO_STATUSES).optional(),
+    statusChangedOn: z.string().regex(DATE_REGEX, 'Status change date must be YYYY-MM-DD').optional(),
+  })
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.breed !== undefined ||
+      d.sellerReportedMl !== undefined ||
+      d.deliveryDate !== undefined ||
+      d.dob !== undefined ||
+      d.status !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateBuffaloInput = z.infer<typeof updateBuffaloSchema>;
+
+export const updateBuffaloStateSchema = z.object({
+  state: z.enum(['sold', 'deceased']),
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').nullable().optional(),
+  reason: z.string().trim().max(300, 'Reason must be 300 characters or fewer').nullable().optional(),
+});
+export type UpdateBuffaloStateInput = z.infer<typeof updateBuffaloStateSchema>;
+
+export const updateBuffaloProductionSchema = z
+  .object({
+    date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+    session: z.enum(MILK_SESSIONS).optional(),
+    quantityMl: quantityMlFieldSchema.optional(),
+  })
+  .refine(
+    (d) => d.date !== undefined || d.session !== undefined || d.quantityMl !== undefined,
+    { message: 'Provide date, session, or quantityMl to update' },
+  );
+export type UpdateBuffaloProductionInput = z.infer<typeof updateBuffaloProductionSchema>;
+
+export const createCalfSchema = z.object({
+  name: z
+    .string({ required_error: 'Calf name is required' })
+    .trim()
+    .min(1, 'Calf name is required')
+    .max(100, 'Calf name must be 100 characters or fewer'),
+  dob: z.string({ required_error: 'Date of birth is required' }).regex(DATE_REGEX, 'Date of birth must be YYYY-MM-DD'),
+  sex: z.enum(CALF_SEXES),
+});
+export type CreateCalfInput = z.infer<typeof createCalfSchema>;
+
+export const markCalfGrownSchema = z.object({
+  grownOn: z.string().regex(DATE_REGEX, 'Grown date must be YYYY-MM-DD').optional(),
+});
+export type MarkCalfGrownInput = z.infer<typeof markCalfGrownSchema>;
+
+export const promoteCalfSchema = z.object({
+  breed: z.string().trim().min(1, 'Breed is required').max(100).optional(),
+  sellerReportedMl: buffaloSellerMlFieldSchema.optional(),
+  status: z.enum(BUFFALO_STATUSES).default('dry'),
+});
+export type PromoteCalfInput = z.infer<typeof promoteCalfSchema>;
+
+// --- Phase 5 DTOs ---
+
+export interface BuffaloListItemDTO extends MinimalBuffaloDTO {
+  sellerReportedMl: number;
+  deliveryDate: string | null;
+  /** Computed dynamically from deliveryDate & IST today; never stored. */
+  daysSinceDelivery: number | null;
+  dob: string | null;
+  motherId: string | null;
+  stateDate: string | null;
+  stateReason: string | null;
+  todayTotalMl: number;
+}
+
+export interface BuffaloListResponse {
+  todayIst: string;
+  state: BuffaloStateFilter;
+  buffaloes: BuffaloListItemDTO[];
+  counts?: {
+    active: number;
+    soldOrDeceased: number;
+  };
+}
+
+export interface BuffaloStatusHistoryDTO {
+  id: string;
+  buffaloId: string;
+  status: BuffaloStatus;
+  changedOn: string;
+  changedBy: AuditActorRef | null;
+  createdAt: string;
+}
+
+export interface CalfDTO {
+  id: string;
+  motherId: string;
+  name: string;
+  dob: string;
+  sex: CalfSex;
+  isGrown: boolean;
+  grownOn: string | null;
+  promotedBuffaloId: string | null;
+  promotedBuffaloName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BuffaloProductionSessionCellDTO {
+  id: string;
+  quantityMl: number;
+  addedBy: AuditActorRef | null;
+  editedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BuffaloDailyProductionRowDTO {
+  date: string;
+  morning: BuffaloProductionSessionCellDTO | null;
+  evening: BuffaloProductionSessionCellDTO | null;
+  totalMl: number;
+}
+
+export interface BuffaloComparisonDTO {
+  sellerReportedMl: number;
+  actualAverageDailyMl: number | null;
+  differenceMl: number | null;
+  daysWithEntries: number;
+  totalRecordedMl: number;
+}
+
+export interface BuffaloDetailDTO {
+  id: string;
+  name: string;
+  breed: string;
+  sellerReportedMl: number;
+  deliveryDate: string | null;
+  /** Computed dynamically from deliveryDate & IST today; never stored. */
+  daysSinceDelivery: number | null;
+  status: BuffaloStatus;
+  state: BuffaloState;
+  stateDate: string | null;
+  stateReason: string | null;
+  motherId: string | null;
+  motherName: string | null;
+  dob: string | null;
+  todayMorningMl: number | null;
+  todayEveningMl: number | null;
+  todayTotalMl: number;
+  createdBy: AuditActorRef | null;
+  updatedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BuffaloDetailResponse {
+  todayIst: string;
+  month: string;
+  availableMonths: string[];
+  buffalo: BuffaloDetailDTO;
+  comparison: BuffaloComparisonDTO;
+  monthSummary: {
+    month: string;
+    totalMl: number;
+    daysWithEntries: number;
+    averageDailyMl: number | null;
+  };
+  dailyProduction: BuffaloDailyProductionRowDTO[];
+  statusHistory: BuffaloStatusHistoryDTO[];
+  currentCalf: CalfDTO | null;
+  grownCalves: CalfDTO[];
+}

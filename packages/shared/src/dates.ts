@@ -154,3 +154,26 @@ export function formatFilenameMonth(month: string): string {
   }).format(dt);
   return `${monthName}-${yearStr}`;
 }
+
+/**
+ * Calculates whole days elapsed since a "YYYY-MM-DD" delivery date relative to IST today.
+ * Returns null if `deliveryDate` is missing, invalid, or in the future.
+ * Always computed dynamically — never stored in the database.
+ */
+export function computeDaysSinceDelivery(
+  deliveryDate: string | null | undefined,
+  todayIst: string = getIstDate(),
+): number | null {
+  if (!deliveryDate || !DATE_REGEX.test(deliveryDate) || !DATE_REGEX.test(todayIst)) {
+    return null;
+  }
+  const [dy, dm, dd] = deliveryDate.split('-').map(Number);
+  const [ty, tm, td] = todayIst.split('-').map(Number);
+  const deliveryUtc = Date.UTC(dy!, dm! - 1, dd!);
+  const todayUtc = Date.UTC(ty!, tm! - 1, td!);
+  const diffDays = Math.floor((todayUtc - deliveryUtc) / 86_400_000);
+  if (!Number.isFinite(diffDays) || diffDays < 0) {
+    return null;
+  }
+  return diffDays;
+}
