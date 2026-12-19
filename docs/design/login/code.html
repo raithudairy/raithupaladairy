@@ -1,0 +1,309 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — RaithuPalaDairy</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'pasture-green': '#4F7942',
+        'milk-white': '#FAF8F3',
+        'cream': '#F1E9D6',
+        'deep-leaf': '#2F4F2F',
+        'earthy-brown': '#8B5E3C',
+        'warm-gold': '#E0A030',
+        'brick-red': '#B3402F',
+        'primary': '#4F7942',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#CEFEBA',
+        'on-primary-container': '#113809',
+        'secondary': '#8B5E3C',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#FFEDE3',
+        'on-secondary-container': '#4A280A',
+        'accent': '#E0A030',
+        'on-accent': '#281800',
+        'accent-container': '#FFEEDB',
+        'on-accent-container': '#442C00',
+        'background': '#FAF8F3',
+        'on-background': '#2F4F2F',
+        'surface': '#FAF8F3',
+        'on-surface': '#2F4F2F',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#FEFCF7',
+        'surface-container': '#F1E9D6',
+        'surface-container-high': '#E4E2DD',
+        'on-surface-variant': '#42493E',
+        'outline': '#73796D',
+        'outline-variant': '#C2C9BB',
+        'success': '#4F7942',
+        'on-success': '#FFFFFF',
+        'success-container': '#EDF3E4',
+        'on-success-container': '#113809',
+        'warning': '#E0A030',
+        'on-warning': '#281800',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442C00',
+        'error': '#B3402F',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#660601',
+        'muted': '#E4E2DD',
+        'on-muted': '#42493E',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body.lang-te { font-family: "Noto Sans Telugu", "Inter", sans-serif; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex flex-col justify-between p-gutter-md" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <header class="w-full max-w-md mx-auto flex items-center justify-between pt-gutter-sm">
+    <a href="../landing-page/LandingPage.html" class="inline-flex items-center gap-gutter-xs min-h-[48px] px-2 text-on-surface-variant hover:text-primary transition-colors duration-state-change">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+      <span class="font-label text-label-md" data-design-text-token="label-md" data-i18n="backHome">Home</span>
+    </a>
+
+    <!-- COMPONENT: chip-action -->
+    <button id="langToggle" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface border border-outline-variant font-label text-label-md hover:border-primary transition-colors duration-state-change ease-state-change">
+      <span class="material-symbols-outlined text-body-md" aria-hidden="true">translate</span>
+      <span data-design-text-token="label-md">EN / తె</span>
+    </button>
+  </header>
+
+  <main class="w-full max-w-md mx-auto my-gutter-lg flex flex-col gap-gutter-md">
+    <!-- COMPONENT: card-elevated -->
+    <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container-lowest text-on-surface rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-lg">
+      <!-- Logo & Title -->
+      <header class="flex flex-col items-center text-center gap-gutter-sm">
+        <div class="w-14 h-14 rounded-lg bg-primary text-on-primary flex items-center justify-center shadow-sm">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">water_drop</span>
+        </div>
+        <span class="font-label text-label-md text-primary" data-design-text-token="label-md">RaithuPalaDairy</span>
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md" data-i18n="welcome">Welcome back</h1>
+      </header>
+
+      <!-- Account-level error banner (Deactivated state) -->
+      <div id="deactivatedBanner" role="alert" class="rounded-md bg-error-container text-on-error-container p-gutter-md flex items-start gap-gutter-sm" hidden>
+        <span class="material-symbols-outlined text-title-lg shrink-0" aria-hidden="true">block</span>
+        <p class="font-body text-body-md" data-design-text-token="body-md" data-i18n="deactivatedMsg">
+          Your account is deactivated. Contact the admin.
+        </p>
+      </div>
+
+      <form id="loginForm" class="flex flex-col gap-gutter-md" novalidate>
+        <!-- Phone Number -->
+        <!-- COMPONENT: input-field-icon -->
+        <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs w-full">
+          <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md" data-i18n="phoneLabel">Phone number</span>
+          <div class="relative flex items-center">
+            <span class="absolute left-gutter-md font-label text-label-lg text-on-surface-variant select-none" aria-hidden="true">+91</span>
+            <input type="tel" inputmode="numeric" value="98480 54321" placeholder="98480 12345" class="w-full min-h-[48px] pl-14 pr-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none tabular-nums">
+          </div>
+        </label>
+
+        <!-- Password with show/hide and Wrong password inline error -->
+        <div class="flex flex-col gap-gutter-xs w-full">
+          <label for="loginPassword" class="font-label text-label-md text-on-surface" data-design-text-token="label-md" data-i18n="passwordLabel">Password</label>
+          <div class="relative flex items-center">
+            <input id="loginPassword" type="password" value="wrongpass" placeholder="Enter your password" autocomplete="current-password" aria-invalid="true" aria-describedby="password-error" class="w-full min-h-[48px] pl-gutter-md pr-12 py-3 rounded-md bg-error-container/40 border border-error text-body-lg text-on-surface focus:border-error focus:ring-2 focus:ring-error/20 focus:outline-none">
+            <!-- COMPONENT: button-icon -->
+            <button id="togglePassword" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Show or hide password" class="absolute right-1 inline-flex items-center justify-center w-11 h-11 rounded-full text-on-surface-variant hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary transition-colors duration-state-change">
+              <span id="eyeIcon" class="material-symbols-outlined text-title-lg" aria-hidden="true">visibility</span>
+            </button>
+          </div>
+          <span id="password-error" role="alert" class="font-body text-label-sm text-error flex items-center gap-1" data-design-text-token="label-sm" data-i18n="wrongPassword">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">error</span>
+            Wrong password. Please try again.
+          </span>
+        </div>
+
+        <!-- Login Button -->
+        <!-- COMPONENT: button-primary -->
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center min-h-[48px] px-gutter-lg py-3 mt-gutter-xs rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg" data-i18n="loginBtn">Login</span>
+        </button>
+      </form>
+
+      <div class="flex flex-col items-center text-center gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
+        <a href="#contact-admin" class="font-label text-label-md text-secondary hover:underline" data-design-text-token="label-md" data-i18n="forgotLink">
+          Forgot password? Contact the admin
+        </a>
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+          <span data-i18n="newCustomer">New customer?</span>
+          <a href="../customer-registration/CustomerRegistration.html" class="font-label text-label-lg text-primary hover:underline ml-1" data-design-text-token="label-lg" data-i18n="registerLink">Register</a>
+        </p>
+      </div>
+    </article>
+
+    <!-- Quick state switcher for previewing both required error states -->
+    <div class="flex items-center justify-center gap-gutter-sm">
+      <button id="showWrongPw" type="button" class="px-3 py-1.5 rounded-full bg-surface-container text-on-surface border border-primary font-label text-label-sm">
+        <span data-design-text-token="label-sm">State: Wrong password</span>
+      </button>
+      <button id="showDeactivated" type="button" class="px-3 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-sm">
+        <span data-design-text-token="label-sm">State: Deactivated</span>
+      </button>
+    </div>
+  </main>
+
+  <footer class="w-full max-w-md mx-auto text-center pb-gutter-sm">
+    <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Admin · Customer · Delivery · Grazing · Farmer · Buffalo worker</span>
+  </footer>
+
+  <script>
+    (function () {
+      const pwInput = document.getElementById("loginPassword");
+      const toggleBtn = document.getElementById("togglePassword");
+      const eyeIcon = document.getElementById("eyeIcon");
+      if (toggleBtn && pwInput && eyeIcon) {
+        toggleBtn.addEventListener("click", function () {
+          const isHidden = pwInput.type === "password";
+          pwInput.type = isHidden ? "text" : "password";
+          eyeIcon.textContent = isHidden ? "visibility_off" : "visibility";
+        });
+      }
+
+      const pwError = document.getElementById("password-error");
+      const deactivatedBanner = document.getElementById("deactivatedBanner");
+      const btnWrong = document.getElementById("showWrongPw");
+      const btnDeact = document.getElementById("showDeactivated");
+
+      if (btnWrong && btnDeact && pwError && deactivatedBanner && pwInput) {
+        btnWrong.addEventListener("click", function () {
+          deactivatedBanner.hidden = true;
+          pwError.hidden = false;
+          pwInput.setAttribute("aria-invalid", "true");
+          pwInput.className = "w-full min-h-[48px] pl-gutter-md pr-12 py-3 rounded-md bg-error-container/40 border border-error text-body-lg text-on-surface focus:border-error focus:ring-2 focus:ring-error/20 focus:outline-none";
+          btnWrong.className = "px-3 py-1.5 rounded-full bg-surface-container text-on-surface border border-primary font-label text-label-sm";
+          btnDeact.className = "px-3 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-sm";
+        });
+        btnDeact.addEventListener("click", function () {
+          deactivatedBanner.hidden = false;
+          pwError.hidden = true;
+          pwInput.removeAttribute("aria-invalid");
+          pwInput.className = "w-full min-h-[48px] pl-gutter-md pr-12 py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none";
+          btnDeact.className = "px-3 py-1.5 rounded-full bg-surface-container text-on-surface border border-primary font-label text-label-sm";
+          btnWrong.className = "px-3 py-1.5 rounded-full bg-surface-container-lowest text-on-surface-variant border border-outline-variant font-label text-label-sm";
+        });
+      }
+
+      const translations = {
+        en: {
+          backHome: "Home",
+          welcome: "Welcome back",
+          deactivatedMsg: "Your account is deactivated. Contact the admin.",
+          phoneLabel: "Phone number",
+          passwordLabel: "Password",
+          wrongPassword: "Wrong password. Please try again.",
+          loginBtn: "Login",
+          forgotLink: "Forgot password? Contact the admin",
+          newCustomer: "New customer?",
+          registerLink: "Register"
+        },
+        te: {
+          backHome: "హోమ్",
+          welcome: "మళ్ళీ స్వాగతం",
+          deactivatedMsg: "మీ ఖాతా నిలిపివేయబడింది. అడ్మిన్‌ను సంప్రదించండి.",
+          phoneLabel: "మొబైల్ నంబర్",
+          passwordLabel: "పాస్‌వర్డ్",
+          wrongPassword: "తప్పు పాస్‌వర్డ్. దయచేసి మళ్ళీ ప్రయత్నించండి.",
+          loginBtn: "లాగిన్",
+          forgotLink: "పాస్‌వర్డ్ మర్చిపోయారా? అడ్మిన్‌ను సంప్రదించండి",
+          newCustomer: "కొత్త కస్టమర్?",
+          registerLink: "రిజిస్టర్"
+        }
+      };
+
+      let currentLang = "en";
+      const langToggle = document.getElementById("langToggle");
+      if (langToggle) {
+        langToggle.addEventListener("click", function () {
+          currentLang = currentLang === "en" ? "te" : "en";
+          document.body.classList.toggle("lang-te", currentLang === "te");
+          const dict = translations[currentLang];
+          document.querySelectorAll("[data-i18n]").forEach(function (el) {
+            const key = el.getAttribute("data-i18n");
+            if (dict[key]) {
+              const icon = el.querySelector(".material-symbols-outlined");
+              if (icon) {
+                el.innerHTML = icon.outerHTML + " " + dict[key];
+              } else {
+                el.textContent = dict[key];
+              }
+            }
+          });
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

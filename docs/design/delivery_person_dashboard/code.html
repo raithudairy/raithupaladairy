@@ -1,0 +1,409 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Delivery Dashboard — RaithuPalaDairy</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'pasture-green': '#4F7942',
+        'milk-white': '#FAF8F3',
+        'cream': '#F1E9D6',
+        'deep-leaf': '#2F4F2F',
+        'earthy-brown': '#8B5E3C',
+        'warm-gold': '#E0A030',
+        'brick-red': '#B3402F',
+        'primary': '#4F7942',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#CEFEBA',
+        'on-primary-container': '#113809',
+        'secondary': '#8B5E3C',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#FFEDE3',
+        'on-secondary-container': '#4A280A',
+        'accent': '#E0A030',
+        'on-accent': '#281800',
+        'accent-container': '#FFEEDB',
+        'on-accent-container': '#442C00',
+        'background': '#FAF8F3',
+        'on-background': '#2F4F2F',
+        'surface': '#FAF8F3',
+        'on-surface': '#2F4F2F',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#FEFCF7',
+        'surface-container': '#F1E9D6',
+        'surface-container-high': '#E4E2DD',
+        'on-surface-variant': '#42493E',
+        'outline': '#73796D',
+        'outline-variant': '#C2C9BB',
+        'success': '#4F7942',
+        'on-success': '#FFFFFF',
+        'success-container': '#EDF3E4',
+        'on-success-container': '#113809',
+        'warning': '#E0A030',
+        'on-warning': '#281800',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442C00',
+        'error': '#B3402F',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#660601',
+        'muted': '#E4E2DD',
+        'on-muted': '#42493E',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Left Sidebar (Desktop) -->
+  <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 bg-surface-container-lowest border-r border-outline-variant min-h-[1024px] p-gutter-md justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <a href="../landing-page/LandingPage.html" class="flex items-center gap-gutter-sm px-gutter-sm pt-gutter-xs">
+        <span class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shadow-sm">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">water_drop</span>
+        </span>
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">RaithuPalaDairy</span>
+          <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Delivery Portal</span>
+        </div>
+      </a>
+
+      <nav class="flex flex-col gap-gutter-xs" aria-label="Delivery navigation">
+        <a href="../delivery-dashboard/DeliveryDashboard.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm" aria-current="page">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">local_shipping</span>
+          <span data-design-text-token="label-lg">Today&#39;s Route</span>
+        </a>
+        <a href="../login/Login.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md text-on-surface-variant hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-lg">Sign out</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="p-gutter-sm rounded-md bg-surface-container text-on-surface flex flex-col gap-1">
+      <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Today · IST</span>
+      <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">18 Dec 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant px-gutter-md lg:px-gutter-xl h-20 flex items-center justify-between gap-gutter-sm">
+      <h1 class="font-headline text-headline-md text-on-surface truncate" data-design-text-token="headline-md">Today&#39;s Route</h1>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <span class="px-3 py-1 rounded-full bg-surface-container text-on-surface font-label text-label-md" data-design-text-token="label-md">Route A</span>
+        <span class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-primary text-on-primary font-headline text-title-md shadow-sm">
+          <span data-design-text-token="title-md">RK</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
+      <!-- Summary & Session Toggle -->
+      <section class="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
+        <div class="flex flex-wrap items-center gap-gutter-lg bg-surface-container rounded-lg px-gutter-lg py-gutter-md">
+          <div>
+            <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Delivered today</span>
+            <p id="deliveredSummary" class="font-headline text-headline-sm text-on-success-container tabular-nums" data-design-text-token="headline-sm">38 / 42 houses · 48½ L</p>
+          </div>
+        </div>
+
+        <div class="inline-flex items-center gap-gutter-xs p-1 rounded-md bg-surface-container border border-outline-variant self-start" role="group" aria-label="Delivery session">
+          <button type="button" data-session-btn="morning" class="min-h-[44px] px-gutter-md py-2 rounded-sm bg-primary text-on-primary font-label text-label-md flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">wb_sunny</span>
+            <span data-design-text-token="label-md">Morning</span>
+          </button>
+          <button type="button" data-session-btn="evening" class="min-h-[44px] px-gutter-md py-2 rounded-sm text-on-surface font-label text-label-md flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dark_mode</span>
+            <span data-design-text-token="label-md">Evening</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 1: Select Customer (shown initially) -->
+      <section class="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md" aria-label="Select customer">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
+          <div>
+            <h2 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Select Customer</h2>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Choose a household on Route A to record today&#39;s milk delivery.</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-surface-container text-on-surface font-label text-label-sm self-start sm:self-center" data-design-text-token="label-sm">4 households</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <label for="customerSelect" class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Customer</label>
+          <select id="customerSelect" class="w-full min-h-[48px] px-gutter-md py-2 rounded-md bg-surface-container-low border border-outline-variant font-body text-body-lg text-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <option value>-- Select a customer --</option>
+            <option value="c1">Sri Prasad Rao · Ward 5 (Pending · Usual ¾ L)</option>
+            <option value="c2">Smt. Anitha Kumari · Ward 5 (Pending · Usual 1 L)</option>
+            <option value="c3">Smt. Lakshmi Narayana · Ward 4 (Delivered · 1 L)</option>
+            <option value="c4">Sri Srinivasulu Reddy · Ward 4 (Delivered · 1½ L)</option>
+          </select>
+        </div>
+
+        <!-- Quick-tap Customer List -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm" id="customerQuickList">
+          <button type="button" data-pick-customer="c1" class="min-h-[56px] p-gutter-md rounded-md bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-sm text-left transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div>
+              <p class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Sri Prasad Rao</p>
+              <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Ward 5 · Usual: ¾ L</p>
+            </div>
+            <span data-badge="c1" class="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Pending</span>
+          </button>
+
+          <button type="button" data-pick-customer="c2" class="min-h-[56px] p-gutter-md rounded-md bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-sm text-left transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div>
+              <p class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Smt. Anitha Kumari</p>
+              <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Ward 5 · Usual: 1 L</p>
+            </div>
+            <span data-badge="c2" class="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Pending</span>
+          </button>
+
+          <button type="button" data-pick-customer="c3" class="min-h-[56px] p-gutter-md rounded-md bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-sm text-left transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div>
+              <p class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Smt. Lakshmi Narayana</p>
+              <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Ward 4 · Usual: 1 L</p>
+            </div>
+            <span data-badge="c3" class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Delivered</span>
+          </button>
+
+          <button type="button" data-pick-customer="c4" class="min-h-[56px] p-gutter-md rounded-md bg-surface-container-low hover:bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-sm text-left transition-colors duration-state-change focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div>
+              <p class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Sri Srinivasulu Reddy</p>
+              <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Ward 4 · Usual: 1½ L</p>
+            </div>
+            <span data-badge="c4" class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Delivered</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 2: Selected Customer Delivery Card (hidden initially until customer is selected) -->
+      <section id="selectedDeliveryPanel" hidden aria-label="Selected customer delivery">
+        <article class="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div>
+              <h2 id="selectedCustomerName" class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Sri Prasad Rao</h2>
+              <p id="selectedCustomerMeta" class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Ward 5 · Usual: ¾ L</p>
+            </div>
+            <div class="flex items-center gap-gutter-xs shrink-0">
+              <span id="selectedCustomerStatus" class="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm" data-design-text-token="label-sm">Pending</span>
+              <button type="button" id="clearCustomerBtn" class="min-h-[44px] px-gutter-sm rounded-md text-on-surface-variant hover:bg-surface-container font-label text-label-md flex items-center gap-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+                <span data-design-text-token="label-md">Change</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="quantityControls" class="flex flex-col gap-gutter-md">
+            <div class="grid grid-cols-4 gap-gutter-xs" role="group" aria-label="Milk quantity in litres">
+              <button type="button" data-qty="¼ L" class="min-h-[48px] rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-md tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">¼ L</button>
+              <button type="button" data-qty="½ L" class="min-h-[48px] rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-md tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">½ L</button>
+              <button type="button" data-qty="¾ L" class="min-h-[48px] rounded-md bg-primary text-on-primary font-label text-label-md tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">¾ L</button>
+              <button type="button" data-qty="1 L" class="min-h-[48px] rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-md tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">1 L</button>
+            </div>
+
+            <button type="button" id="markDeliveredBtn" class="w-full min-h-[48px] px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span id="markDeliveredLabel" data-design-text-token="label-lg">Mark Delivered (¾ L)</span>
+            </button>
+          </div>
+
+          <div id="deliveredConfirmation" hidden class="p-gutter-md rounded-md bg-success-container text-on-success-container flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">check_circle</span>
+              <span id="deliveredConfirmText" class="font-label text-label-lg tabular-nums" data-design-text-token="label-lg">Delivered 1 L at 07:10 AM IST</span>
+            </div>
+            <button type="button" id="editDeliveryBtn" class="min-h-[44px] px-gutter-md rounded-md bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <span data-design-text-token="label-md">Edit</span>
+            </button>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const customers = {
+        c1: { name: 'Sri Prasad Rao', ward: 'Ward 5', usual: '¾ L', qty: '¾ L', status: 'Pending', time: '' },
+        c2: { name: 'Smt. Anitha Kumari', ward: 'Ward 5', usual: '1 L', qty: '1 L', status: 'Pending', time: '' },
+        c3: { name: 'Smt. Lakshmi Narayana', ward: 'Ward 4', usual: '1 L', qty: '1 L', status: 'Delivered', time: '07:10 AM IST' },
+        c4: { name: 'Sri Srinivasulu Reddy', ward: 'Ward 4', usual: '1½ L', qty: '1 L', status: 'Delivered', time: '07:18 AM IST' }
+      };
+
+      let activeId = '';
+      let activeQty = '¾ L';
+      let deliveredCount = 38;
+
+      const selectEl = document.getElementById('customerSelect');
+      const panelEl = document.getElementById('selectedDeliveryPanel');
+      const nameEl = document.getElementById('selectedCustomerName');
+      const metaEl = document.getElementById('selectedCustomerMeta');
+      const statusEl = document.getElementById('selectedCustomerStatus');
+      const qtyControlsEl = document.getElementById('quantityControls');
+      const confirmEl = document.getElementById('deliveredConfirmation');
+      const confirmTextEl = document.getElementById('deliveredConfirmText');
+      const markBtnLabel = document.getElementById('markDeliveredLabel');
+      const summaryEl = document.getElementById('deliveredSummary');
+
+      function updateQtyButtons(qty) {
+        activeQty = qty;
+        document.querySelectorAll('[data-qty]').forEach((btn) => {
+          const isSelected = btn.getAttribute('data-qty') === qty;
+          btn.className = isSelected
+            ? 'min-h-[48px] rounded-md bg-primary text-on-primary font-label text-label-md tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-primary'
+            : 'min-h-[48px] rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-md tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+        });
+        markBtnLabel.textContent = `Mark Delivered (${qty})`;
+      }
+
+      function renderCustomer(id, forceEdit) {
+        activeId = id;
+        selectEl.value = id;
+
+        if (!id || !customers[id]) {
+          panelEl.hidden = true;
+          return;
+        }
+
+        const c = customers[id];
+        nameEl.textContent = c.name;
+        metaEl.textContent = `${c.ward} · Usual: ${c.usual}`;
+        updateQtyButtons(c.qty === '1½ L' ? '1 L' : c.qty);
+
+        if (c.status === 'Delivered' && !forceEdit) {
+          statusEl.textContent = 'Delivered';
+          statusEl.className = 'px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm';
+          qtyControlsEl.hidden = true;
+          confirmEl.hidden = false;
+          confirmTextEl.textContent = `Delivered ${c.qty} at ${c.time}`;
+        } else {
+          statusEl.textContent = 'Pending';
+          statusEl.className = 'px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm';
+          qtyControlsEl.hidden = false;
+          confirmEl.hidden = true;
+        }
+
+        panelEl.hidden = false;
+      }
+
+      selectEl.addEventListener('change', (e) => renderCustomer(e.target.value, false));
+
+      document.querySelectorAll('[data-pick-customer]').forEach((btn) => {
+        btn.addEventListener('click', () => renderCustomer(btn.getAttribute('data-pick-customer'), false));
+      });
+
+      document.querySelectorAll('[data-qty]').forEach((btn) => {
+        btn.addEventListener('click', () => updateQtyButtons(btn.getAttribute('data-qty')));
+      });
+
+      document.getElementById('clearCustomerBtn').addEventListener('click', () => renderCustomer('', false));
+
+      document.getElementById('editDeliveryBtn').addEventListener('click', () => {
+        if (activeId) renderCustomer(activeId, true);
+      });
+
+      document.getElementById('markDeliveredBtn').addEventListener('click', () => {
+        if (!activeId || !customers[activeId]) return;
+        const c = customers[activeId];
+        if (c.status !== 'Delivered') {
+          deliveredCount = Math.min(42, deliveredCount + 1);
+          summaryEl.textContent = `${deliveredCount} / 42 houses · 49¼ L`;
+        }
+        c.status = 'Delivered';
+        c.qty = activeQty;
+        c.time = '07:25 AM IST';
+
+        const badge = document.querySelector(`[data-badge="${activeId}"]`);
+        if (badge) {
+          badge.textContent = 'Delivered';
+          badge.className = 'px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0';
+        }
+        renderCustomer(activeId, false);
+      });
+
+      document.querySelectorAll('[data-session-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-session-btn]').forEach((b) => {
+            const active = b === btn;
+            b.className = active
+              ? 'min-h-[44px] px-gutter-md py-2 rounded-sm bg-primary text-on-primary font-label text-label-md flex items-center gap-1.5'
+              : 'min-h-[44px] px-gutter-md py-2 rounded-sm text-on-surface font-label text-label-md flex items-center gap-1.5';
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

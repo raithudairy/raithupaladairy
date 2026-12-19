@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile · Grazing App — RaithuPalaDairy</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'pasture-green': '#4F7942',
+        'milk-white': '#FAF8F3',
+        'cream': '#F1E9D6',
+        'deep-leaf': '#2F4F2F',
+        'earthy-brown': '#8B5E3C',
+        'warm-gold': '#E0A030',
+        'brick-red': '#B3402F',
+        'primary': '#4F7942',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#CEFEBA',
+        'on-primary-container': '#113809',
+        'secondary': '#8B5E3C',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#FFEDE3',
+        'on-secondary-container': '#4A280A',
+        'accent': '#E0A030',
+        'on-accent': '#281800',
+        'accent-container': '#FFEEDB',
+        'on-accent-container': '#442C00',
+        'background': '#FAF8F3',
+        'on-background': '#2F4F2F',
+        'surface': '#FAF8F3',
+        'on-surface': '#2F4F2F',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#FEFCF7',
+        'surface-container': '#F1E9D6',
+        'surface-container-high': '#E4E2DD',
+        'on-surface-variant': '#42493E',
+        'outline': '#73796D',
+        'outline-variant': '#C2C9BB',
+        'success': '#4F7942',
+        'on-success': '#FFFFFF',
+        'success-container': '#EDF3E4',
+        'on-success-container': '#113809',
+        'warning': '#E0A030',
+        'on-warning': '#281800',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442C00',
+        'error': '#B3402F',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#660601',
+        'muted': '#E4E2DD',
+        'on-muted': '#42493E',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[884px] flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <!-- Mobile Top Bar -->
+  <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant px-gutter-md h-16 flex items-center justify-between gap-gutter-sm">
+    <h1 class="font-headline text-title-lg text-on-surface truncate" data-design-text-token="title-lg">Grazing Photos</h1>
+    <span class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0" data-design-text-token="label-sm">Present</span>
+  </header>
+
+  <main class="flex-1 px-gutter-md py-gutter-md pb-24 flex flex-col gap-gutter-md">
+    <!-- Attendance & Salary -->
+    <section class="bg-surface-container rounded-lg p-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div>
+        <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">18 Dec 2026 · 4 / 4 uploaded</span>
+        <p class="font-headline text-headline-sm text-on-success-container tabular-nums" data-design-text-token="headline-sm">16 days · ₹7,200</p>
+      </div>
+      <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary font-headline text-label-lg shrink-0">
+        <span data-design-text-token="label-lg">RY</span>
+      </span>
+    </section>
+
+    <!-- 4 Photo Cards -->
+    <section class="flex flex-col gap-gutter-sm" aria-label="Daily grazing photos">
+      <article class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
+        <img src="images/image_1.png" alt="Buffaloes before starting grazing" class="w-full h-36 object-cover">
+        <div class="p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <div>
+            <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">1. Before starting</h2>
+            <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">06:15 AM IST</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Uploaded</span>
+        </div>
+      </article>
+
+      <article class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
+        <img src="images/image_2.png" alt="Buffaloes before lunch" class="w-full h-36 object-cover">
+        <div class="p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <div>
+            <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">2. Before lunch</h2>
+            <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">11:45 AM IST</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Uploaded</span>
+        </div>
+      </article>
+
+      <article class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
+        <img src="images/image_3.png" alt="Buffaloes after lunch" class="w-full h-36 object-cover">
+        <div class="p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <div>
+            <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">3. After lunch</h2>
+            <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">02:30 PM IST</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Uploaded</span>
+        </div>
+      </article>
+
+      <article class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
+        <img src="images/image_4.png" alt="Buffaloes after returning" class="w-full h-36 object-cover">
+        <div class="p-gutter-md flex items-center justify-between gap-gutter-sm">
+          <div>
+            <h2 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">4. After returning</h2>
+            <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">05:50 PM IST</p>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">Uploaded</span>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-surface-container-lowest border-t border-outline-variant grid grid-cols-3" aria-label="Grazing mobile navigation">
+    <a href="../mobile-grazing-app/MobileGrazingApp.html" class="flex flex-col items-center justify-center py-2 text-primary font-label text-label-sm" aria-current="page">
+      <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">photo_camera</span>
+      <span data-design-text-token="label-sm">Photos</span>
+    </a>
+    <a href="../grazing-dashboard/GrazingDashboard.html" class="flex flex-col items-center justify-center py-2 text-on-surface-variant font-label text-label-sm">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">calendar_month</span>
+      <span data-design-text-token="label-sm">Attendance</span>
+    </a>
+    <a href="../login/Login.html" class="flex flex-col items-center justify-center py-2 text-on-surface-variant font-label text-label-sm">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+      <span data-design-text-token="label-sm">Profile</span>
+    </a>
+  </nav>
+
+
+</body></html>

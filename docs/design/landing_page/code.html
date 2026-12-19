@@ -1,0 +1,403 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RaithuPalaDairy — Fresh milk, honest accounts</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'pasture-green': '#4F7942',
+        'milk-white': '#FAF8F3',
+        'cream': '#F1E9D6',
+        'deep-leaf': '#2F4F2F',
+        'earthy-brown': '#8B5E3C',
+        'warm-gold': '#E0A030',
+        'brick-red': '#B3402F',
+        'primary': '#4F7942',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#CEFEBA',
+        'on-primary-container': '#113809',
+        'secondary': '#8B5E3C',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#FFEDE3',
+        'on-secondary-container': '#4A280A',
+        'accent': '#E0A030',
+        'on-accent': '#281800',
+        'accent-container': '#FFEEDB',
+        'on-accent-container': '#442C00',
+        'background': '#FAF8F3',
+        'on-background': '#2F4F2F',
+        'surface': '#FAF8F3',
+        'on-surface': '#2F4F2F',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#FEFCF7',
+        'surface-container': '#F1E9D6',
+        'surface-container-high': '#E4E2DD',
+        'on-surface-variant': '#42493E',
+        'outline': '#73796D',
+        'outline-variant': '#C2C9BB',
+        'success': '#4F7942',
+        'on-success': '#FFFFFF',
+        'success-container': '#EDF3E4',
+        'on-success-container': '#113809',
+        'warning': '#E0A030',
+        'on-warning': '#281800',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442C00',
+        'error': '#B3402F',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#660601',
+        'muted': '#E4E2DD',
+        'on-muted': '#42493E',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    body.lang-te { font-family: "Noto Sans Telugu", "Inter", sans-serif; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-surface border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-20 flex items-center justify-between gap-gutter-md">
+      <a href="#hero" class="flex items-center gap-gutter-sm">
+        <span class="w-11 h-11 rounded-md bg-primary text-on-primary flex items-center justify-center shadow-sm">
+          <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">water_drop</span>
+        </span>
+        <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg" data-i18n="brand">RaithuPalaDairy</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-gutter-lg" aria-label="Primary navigation">
+        <a href="#about" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change" data-design-text-token="label-lg" data-i18n="navAbout">About us</a>
+        <a href="#features" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change" data-design-text-token="label-lg" data-i18n="navFeatures">Features</a>
+        <a href="#how-it-works" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change" data-design-text-token="label-lg" data-i18n="navHow">How it works</a>
+        <a href="#contact" class="font-label text-label-lg text-on-surface-variant hover:text-primary transition-colors duration-state-change" data-design-text-token="label-lg" data-i18n="navContact">Contact</a>
+      </nav>
+
+      <div class="flex items-center gap-gutter-sm">
+        <!-- COMPONENT: chip-action -->
+        <button id="langToggle" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface border border-outline-variant font-label text-label-md hover:border-primary transition-colors duration-state-change ease-state-change" aria-label="Switch language between English and Telugu">
+          <span class="material-symbols-outlined text-body-lg" aria-hidden="true">translate</span>
+          <span data-design-text-token="label-md">EN / తె</span>
+        </button>
+
+        <a href="../login/Login.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="hidden sm:inline-flex items-center justify-center min-h-[48px] px-gutter-lg py-3 rounded-md bg-surface-container-lowest text-primary border border-primary font-label text-label-lg hover:bg-success-container transition-colors duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg" data-i18n="login">Login</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <!-- Hero Section -->
+    <section id="hero" class="py-gutter-xl md:py-section">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+        <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+          <div class="inline-flex items-center gap-gutter-xs self-start px-3 py-1.5 rounded-full bg-surface-container text-on-surface">
+            <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">verified</span>
+            <span class="font-label text-label-md" data-design-text-token="label-md" data-i18n="locationTag">Andhra Pradesh Farm Dairy</span>
+          </div>
+
+          <h1 class="font-headline text-display-lg-mobile md:text-display-lg text-on-surface text-balance" data-design-text-token="display-lg" data-i18n="heroTitle">
+            RaithuPalaDairy
+          </h1>
+
+          <p class="font-headline text-headline-md text-secondary text-pretty" data-design-text-token="headline-md" data-i18n="heroPromise">
+            Fresh milk, honest accounts.
+          </p>
+
+          <p class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg" data-i18n="heroSub">
+            Daily morning and evening buffalo milk delivered to your doorstep, with clear rupee bills and payment records you can check anytime.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+            <!-- COMPONENT: button-primary -->
+            <a href="../customer-registration/CustomerRegistration.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center min-h-[48px] px-gutter-xl py-3 rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" data-i18n="register">Register</span>
+            </a>
+
+            <!-- COMPONENT: button-secondary -->
+            <a href="../login/Login.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center min-h-[48px] px-gutter-xl py-3 rounded-md bg-surface-container-lowest text-primary border border-primary font-label text-label-lg hover:bg-success-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg" data-i18n="login">Login</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6">
+          <div class="rounded-xl overflow-hidden border border-outline-variant shadow-md bg-surface-container">
+            <img src="images/image_1.png" alt="Water buffaloes grazing in a lush green field at sunrise in Andhra Pradesh" class="w-full h-72 md:h-96 object-cover">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- About Us Section -->
+    <section id="about" class="py-section bg-surface-container">
+      <div class="max-w-4xl mx-auto px-gutter-md md:px-gutter-lg text-center flex flex-col items-center gap-gutter-md">
+        <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg" data-i18n="aboutTitle">About us</h2>
+        <p class="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg" data-i18n="aboutText">
+          RaithuPalaDairy is a local dairy in Andhra Pradesh that cares for our own buffaloes and partners with nearby farmers to bring pure milk to households every morning and evening. We keep every litre and every rupee open and easy to check on your phone, so families and farmers always know where things stand.
+        </p>
+      </div>
+    </section>
+
+    <!-- Feature Cards -->
+    <section id="features" class="py-section">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg flex flex-col gap-gutter-xl">
+        <div class="text-center flex flex-col items-center gap-gutter-sm">
+          <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg" data-i18n="featuresTitle">Everything in one calm place</h2>
+          <p class="font-body text-body-lg text-on-surface-variant max-w-prose" data-design-text-token="body-lg" data-i18n="featuresSub">Simple records for households, farmers, and dairy workers.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest text-on-surface rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+            <div class="w-12 h-12 rounded-md bg-success-container text-on-success-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">wb_sunny</span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg" data-i18n="feat1Title">Daily milk records</h3>
+            </header>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md" data-i18n="feat1Body">
+              See morning and evening quantities in litres (¼ L, ½ L, ¾ L, 1 L) recorded right at delivery time.
+            </p>
+          </article>
+
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest text-on-surface rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+            <div class="w-12 h-12 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">receipt_long</span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg" data-i18n="feat2Title">Monthly bills</h3>
+            </header>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md" data-i18n="feat2Body">
+              Clear month-end summaries showing total litres, previous balance, any advance, and final rupee amount.
+            </p>
+          </article>
+
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest text-on-surface rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+            <div class="w-12 h-12 rounded-md bg-secondary-container text-on-secondary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-headline-sm" aria-hidden="true">currency_rupee</span>
+            </div>
+            <header class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg" data-i18n="feat3Title">Transparent payments</h3>
+            </header>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md" data-i18n="feat3Body">
+              Track every cash or UPI payment with date, reference, and instant digital receipts—no guesswork.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works (3 Steps) -->
+    <section id="how-it-works" class="py-section bg-surface-container">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg flex flex-col gap-gutter-xl">
+        <div class="text-center">
+          <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg" data-i18n="howTitle">How it works</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <div class="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant flex flex-col gap-gutter-sm">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary font-headline text-title-md tabular-nums" data-design-text-token="title-md">1</span>
+            <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg" data-i18n="step1Title">Create your account</h3>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md" data-i18n="step1Body">
+              Register with your name and 10-digit mobile number in under a minute.
+            </p>
+          </div>
+
+          <div class="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant flex flex-col gap-gutter-sm">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary font-headline text-title-md tabular-nums" data-design-text-token="title-md">2</span>
+            <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg" data-i18n="step2Title">Receive fresh milk daily</h3>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md" data-i18n="step2Body">
+              Our delivery team logs your morning and evening litres right after delivery.
+            </p>
+          </div>
+
+          <div class="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant flex flex-col gap-gutter-sm">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary font-headline text-title-md tabular-nums" data-design-text-token="title-md">3</span>
+            <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg" data-i18n="step3Title">Check bills &amp; pay easily</h3>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md" data-i18n="step3Body">
+              View your monthly bill on the 1st and see every rupee payment recorded clearly.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer id="contact" class="bg-surface-container-lowest border-t border-outline-variant py-gutter-xl">
+    <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-xs">
+        <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">RaithuPalaDairy</span>
+        <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md" data-i18n="footerAddress">
+          Main Road, Tadepalligudem, West Godavari District, Andhra Pradesh 534101
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-start sm:items-center gap-gutter-md">
+        <a href="tel:+919848012345" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary hover:underline tabular-nums">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">call</span>
+          <span data-design-text-token="label-lg">+91 98480 12345</span>
+        </a>
+        <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">© 2026 RaithuPalaDairy</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      const translations = {
+        en: {
+          brand: "RaithuPalaDairy",
+          navAbout: "About us",
+          navFeatures: "Features",
+          navHow: "How it works",
+          navContact: "Contact",
+          locationTag: "Andhra Pradesh Farm Dairy",
+          heroTitle: "RaithuPalaDairy",
+          heroPromise: "Fresh milk, honest accounts.",
+          heroSub: "Daily morning and evening buffalo milk delivered to your doorstep, with clear rupee bills and payment records you can check anytime.",
+          register: "Register",
+          login: "Login",
+          aboutTitle: "About us",
+          aboutText: "RaithuPalaDairy is a local dairy in Andhra Pradesh that cares for our own buffaloes and partners with nearby farmers to bring pure milk to households every morning and evening. We keep every litre and every rupee open and easy to check on your phone, so families and farmers always know where things stand.",
+          featuresTitle: "Everything in one calm place",
+          featuresSub: "Simple records for households, farmers, and dairy workers.",
+          feat1Title: "Daily milk records",
+          feat1Body: "See morning and evening quantities in litres (¼ L, ½ L, ¾ L, 1 L) recorded right at delivery time.",
+          feat2Title: "Monthly bills",
+          feat2Body: "Clear month-end summaries showing total litres, previous balance, any advance, and final rupee amount.",
+          feat3Title: "Transparent payments",
+          feat3Body: "Track every cash or UPI payment with date, reference, and instant digital receipts—no guesswork.",
+          howTitle: "How it works",
+          step1Title: "Create your account",
+          step1Body: "Register with your name and 10-digit mobile number in under a minute.",
+          step2Title: "Receive fresh milk daily",
+          step2Body: "Our delivery team logs your morning and evening litres right after delivery.",
+          step3Title: "Check bills & pay easily",
+          step3Body: "View your monthly bill on the 1st and see every rupee payment recorded clearly.",
+          footerAddress: "Main Road, Tadepalligudem, West Godavari District, Andhra Pradesh 534101"
+        },
+        te: {
+          brand: "రైతుపాలడైరీ",
+          navAbout: "మా గురించి",
+          navFeatures: "సదుపాయాలు",
+          navHow: "ఎలా పనిచేస్తుంది",
+          navContact: "సంప్రదించండి",
+          locationTag: "ఆంధ్రప్రదేశ్ ఫామ్ డైరీ",
+          heroTitle: "రైతుపాలడైరీ",
+          heroPromise: "తాజా పాలు, నిజాయితీ లెక్కలు.",
+          heroSub: "ప్రతి ఉదయం మరియు సాయంత్రం మీ ఇంటికి స్వచ్ఛమైన గేదె పాలు, మరియు మీరు ఎప్పుడైనా చూసుకోగల స్పష్టమైన బిల్లులు.",
+          register: "రిజిస్టర్",
+          login: "లాగిన్",
+          aboutTitle: "మా గురించి",
+          aboutText: "రైతుపాలడైరీ ఆంధ్రప్రదేశ్‌లోని ఒక స్థానిక డైరీ. మేము మా గేదెల పాలతో పాటు చుట్టుపక్కల రైతుల నుండి సేకరించిన స్వచ్ఛమైన పాలను ప్రతిరోజూ ఉదయం, సాయంత్రం మీ ఇంటికి అందిస్తాము. ప్రతి లీటరు మరియు ప్రతి రూపాయి లెక్కను మీ ఫోన్‌లోనే సులభంగా చూసుకోవచ్చు.",
+          featuresTitle: "అన్నీ ఒకే చోట సులభంగా",
+          featuresSub: "కుటుంబాలు, రైతులు మరియు సిబ్బంది కోసం సరళమైన లెక్కలు.",
+          feat1Title: "రోజువారీ పాల వివరాలు",
+          feat1Body: "ఉదయం, సాయంత్రం తీసుకున్న పాల లీటర్లను (¼, ½, ¾, 1 లీ.) ఎప్పటికప్పుడు చూడండి.",
+          feat2Title: "నెలవారీ బిల్లులు",
+          feat2Body: "మొత్తం లీటర్లు, పాత బకాయి, అడ్వాన్స్ మరియు చివరి మొత్తం స్పష్టంగా కనిపిస్తాయి.",
+          feat3Title: "పారదర్శక చెల్లింపులు",
+          feat3Body: "నగదు లేదా UPI ద్వారా చేసిన ప్రతి చెల్లింపుకు తేదీ, రిఫరెన్స్ మరియు రశీదు ఉంటాయి.",
+          howTitle: "ఎలా పనిచేస్తుంది",
+          step1Title: "ఖాతా తెరవండి",
+          step1Body: "మీ పేరు మరియు 10 అంకెల మొబైల్ నంబర్‌తో ఒక నిమిషంలో రిజిస్టర్ అవ్వండి.",
+          step2Title: "ప్రతిరోజూ తాజా పాలు",
+          step2Body: "డెలివరీ అయిన వెంటనే మా సిబ్బంది ఉదయం, సాయంత్రం లీటర్లను నమోదు చేస్తారు.",
+          step3Title: "బిల్లు చూసి చెల్లించండి",
+          step3Body: "ప్రతి నెల 1వ తేదీన మీ బిల్లును చూసి, చెల్లింపు వివరాలను సులభంగా తెలుసుకోండి.",
+          footerAddress: "మెయిన్ రోడ్, తాడేపల్లిగూడెం, పశ్చిమ గోదావరి జిల్లా, ఆంధ్రప్రదేశ్ 534101"
+        }
+      };
+
+      let currentLang = "en";
+      const toggle = document.getElementById("langToggle");
+      if (toggle) {
+        toggle.addEventListener("click", function () {
+          currentLang = currentLang === "en" ? "te" : "en";
+          document.body.classList.toggle("lang-te", currentLang === "te");
+          const dict = translations[currentLang];
+          document.querySelectorAll("[data-i18n]").forEach(function (el) {
+            const key = el.getAttribute("data-i18n");
+            if (dict[key]) el.textContent = dict[key];
+          });
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

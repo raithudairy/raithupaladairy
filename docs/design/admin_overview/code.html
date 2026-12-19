@@ -1,0 +1,509 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Overview — RaithuPalaDairy Admin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'pasture-green': '#4F7942',
+        'milk-white': '#FAF8F3',
+        'cream': '#F1E9D6',
+        'deep-leaf': '#2F4F2F',
+        'earthy-brown': '#8B5E3C',
+        'warm-gold': '#E0A030',
+        'brick-red': '#B3402F',
+        'primary': '#4F7942',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#CEFEBA',
+        'on-primary-container': '#113809',
+        'secondary': '#8B5E3C',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#FFEDE3',
+        'on-secondary-container': '#4A280A',
+        'accent': '#E0A030',
+        'on-accent': '#281800',
+        'accent-container': '#FFEEDB',
+        'on-accent-container': '#442C00',
+        'background': '#FAF8F3',
+        'on-background': '#2F4F2F',
+        'surface': '#FAF8F3',
+        'on-surface': '#2F4F2F',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#FEFCF7',
+        'surface-container': '#F1E9D6',
+        'surface-container-high': '#E4E2DD',
+        'on-surface-variant': '#42493E',
+        'outline': '#73796D',
+        'outline-variant': '#C2C9BB',
+        'success': '#4F7942',
+        'on-success': '#FFFFFF',
+        'success-container': '#EDF3E4',
+        'on-success-container': '#113809',
+        'warning': '#E0A030',
+        'on-warning': '#281800',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442C00',
+        'error': '#B3402F',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#660601',
+        'muted': '#E4E2DD',
+        'on-muted': '#42493E',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Left Sidebar (Desktop) -->
+  <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 bg-surface-container-lowest border-r border-outline-variant min-h-[1024px] p-gutter-md justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <a href="../landing-page/LandingPage.html" class="flex items-center gap-gutter-sm px-gutter-sm pt-gutter-xs">
+        <span class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shadow-sm">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">water_drop</span>
+        </span>
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">RaithuPalaDairy</span>
+          <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Admin Portal</span>
+        </div>
+      </a>
+
+      <nav class="flex flex-col gap-gutter-xs" aria-label="Admin navigation">
+        <a href="../admin-overview/AdminOverview.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm" aria-current="page">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dashboard</span>
+          <span data-design-text-token="label-lg">Overview</span>
+        </a>
+        <a href="../admin-people/AdminPeople.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md text-on-surface-variant hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">groups</span>
+          <span data-design-text-token="label-lg">People</span>
+        </a>
+        <a href="../admin-buffalo/AdminBuffalo.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md text-on-surface-variant hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">agriculture</span>
+          <span data-design-text-token="label-lg">Buffalo</span>
+        </a>
+        <a href="../admin-global/AdminGlobal.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md text-on-surface-variant hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">tune</span>
+          <span data-design-text-token="label-lg">Global</span>
+        </a>
+        <a href="../admin-profile/AdminProfile.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md text-on-surface-variant hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+          <span data-design-text-token="label-lg">Profile</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="p-gutter-sm rounded-md bg-surface-container text-on-surface flex flex-col gap-1">
+      <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Today · IST</span>
+      <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">18 Dec 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <div class="flex-1 flex flex-col min-w-0 pb-24 lg:pb-0">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant px-gutter-md lg:px-gutter-xl h-20 flex items-center justify-between gap-gutter-sm">
+      <h1 class="font-headline text-headline-md text-on-surface truncate" data-design-text-token="headline-md">Overview</h1>
+
+      <div class="flex items-center gap-gutter-xs sm:gap-gutter-md shrink-0">
+        <!-- Month selector -->
+        <div class="inline-flex items-center gap-0.5 min-h-[44px] px-1.5 rounded-full bg-surface-container border border-outline-variant">
+          <button type="button" aria-label="Previous month" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_left</span>
+          </button>
+          <span class="font-label text-label-md text-on-surface px-1 sm:px-2 tabular-nums whitespace-nowrap" data-design-text-token="label-md">Dec 2026</span>
+          <button type="button" aria-label="Next month" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">chevron_right</span>
+          </button>
+        </div>
+
+        <!-- Notification Bell -->
+        <a href="../admin-global/AdminGlobal.html#notifications" aria-label="Notifications, 3 unread" class="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary transition-colors shrink-0">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">notifications</span>
+          <span class="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-error text-on-error font-label text-label-sm flex items-center justify-center tabular-nums" data-design-text-token="label-sm">3</span>
+        </a>
+
+        <!-- Profile Avatar -->
+        <a href="../admin-profile/AdminProfile.html" aria-label="Admin profile" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-primary text-on-primary font-headline text-title-md shadow-sm shrink-0">
+          <span data-design-text-token="title-md">RN</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Content -->
+    <main class="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Top Summary Row -->
+      <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-gutter-md items-stretch" aria-label="Monthly and daily summary">
+        <!-- (1) Today's Milk Entries (Expandable) -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Today&#39;s Milk Entries</span>
+              <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">142½ L</span>
+            </div>
+            <span class="w-11 h-11 rounded-md bg-success-container text-on-success-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">water_drop</span>
+            </span>
+          </div>
+
+          <button id="toggleMilkBreakdown" type="button" aria-expanded="true" class="inline-flex items-center justify-between w-full min-h-[40px] px-3 py-1.5 rounded-md bg-surface-container text-on-surface font-label text-label-sm hover:border-primary border border-outline-variant">
+            <span data-design-text-token="label-sm">Breakdown by size &amp; session</span>
+            <span id="milkChevron" class="material-symbols-outlined text-title-md" aria-hidden="true">expand_less</span>
+          </button>
+
+          <div id="milkBreakdown" class="flex flex-col gap-gutter-xs pt-1 border-t border-outline-variant">
+            <div class="flex items-center justify-between text-body-md">
+              <span class="inline-flex items-center gap-1 text-on-surface-variant" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-body-lg text-accent" aria-hidden="true">wb_sunny</span> Morning
+              </span>
+              <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">84 L</span>
+            </div>
+            <div class="flex items-center justify-between text-body-md">
+              <span class="inline-flex items-center gap-1 text-on-surface-variant" data-design-text-token="body-md">
+                <span class="material-symbols-outlined text-body-lg text-secondary" aria-hidden="true">dark_mode</span> Evening
+              </span>
+              <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">58½ L</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1 pt-1 text-center">
+              <div class="rounded-sm bg-surface-container p-1.5">
+                <span class="block font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">¼ L</span>
+                <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">18</span>
+              </div>
+              <div class="rounded-sm bg-surface-container p-1.5">
+                <span class="block font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">½ L</span>
+                <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">64</span>
+              </div>
+              <div class="rounded-sm bg-surface-container p-1.5">
+                <span class="block font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">¾ L</span>
+                <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">22</span>
+              </div>
+              <div class="rounded-sm bg-surface-container p-1.5">
+                <span class="block font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">1 L</span>
+                <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">89</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- (2) Payments -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Payments (Dec 2026)</span>
+              <span class="font-headline text-headline-lg text-primary tabular-nums" data-design-text-token="headline-lg">₹1,84,500</span>
+              <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Received this month</span>
+            </div>
+            <span class="w-11 h-11 rounded-md bg-success-container text-on-success-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">payments</span>
+            </span>
+          </div>
+
+          <div class="rounded-md bg-warning-container p-3 flex items-center justify-between">
+            <span class="font-label text-label-md text-on-warning-container" data-design-text-token="label-md">Still to receive</span>
+            <span class="font-headline text-title-md text-on-warning-container tabular-nums" data-design-text-token="title-md">₹38,200</span>
+          </div>
+        </article>
+
+        <!-- (3) Bills Donut -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Monthly Bills</span>
+              <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">142</span>
+              <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Total generated</span>
+            </div>
+
+            <!-- Small Donut SVG (118 Paid / 24 Pending -> ~83%) -->
+            <div class="relative w-16 h-16 flex items-center justify-center">
+              <svg viewBox="0 0 36 36" class="w-16 h-16 -rotate-90" aria-label="83% bills paid">
+                <circle cx="18" cy="18" r="14" fill="none" stroke="#FFEEDB" stroke-width="4.5"></circle>
+                <circle cx="18" cy="18" r="14" fill="none" stroke="#4F7942" stroke-width="4.5" stroke-dasharray="73 88" stroke-linecap="round"></circle>
+              </svg>
+              <span class="absolute font-label text-label-sm text-on-surface tabular-nums" data-design-text-token="label-sm">83%</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm">
+            <div class="rounded-md bg-success-container px-3 py-2 flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-success-container" data-design-text-token="label-sm">Paid</span>
+              <span class="font-label text-label-lg text-on-success-container tabular-nums" data-design-text-token="label-lg">118</span>
+            </div>
+            <div class="rounded-md bg-warning-container px-3 py-2 flex items-center justify-between">
+              <span class="font-label text-label-sm text-on-warning-container" data-design-text-token="label-sm">Pending</span>
+              <span class="font-label text-label-lg text-on-warning-container tabular-nums" data-design-text-token="label-lg">24</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- (4) Monthly Revenue -->
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full bg-surface-container rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-1">
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Monthly Revenue</span>
+              <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">₹2,22,700</span>
+            </div>
+            <span class="w-11 h-11 rounded-md bg-surface-container-lowest text-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">trending_up</span>
+            </span>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-outline-variant">
+            <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Rate: ₹72 / L</span>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm" data-design-text-token="label-sm">+6.4% vs Nov</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- (5) Three Small Stat Tiles -->
+      <section class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md" aria-label="Active counts">
+        <a href="../admin-people/AdminPeople.html" class="bg-surface-container-lowest rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between hover:border-primary transition-colors">
+          <div class="flex items-center gap-gutter-md">
+            <span class="w-11 h-11 rounded-md bg-success-container text-on-success-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+            </span>
+            <div>
+              <span class="block font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Customers</span>
+              <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">142</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+
+        <a href="../admin-people/AdminPeople.html" class="bg-surface-container-lowest rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between hover:border-primary transition-colors">
+          <div class="flex items-center gap-gutter-md">
+            <span class="w-11 h-11 rounded-md bg-secondary-container text-on-secondary-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">badge</span>
+            </span>
+            <div>
+              <span class="block font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Workers &amp; Farmers</span>
+              <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">9</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+
+        <a href="../admin-buffalo/AdminBuffalo.html" class="bg-surface-container-lowest rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between hover:border-primary transition-colors">
+          <div class="flex items-center gap-gutter-md">
+            <span class="w-11 h-11 rounded-md bg-warning-container text-on-warning-container flex items-center justify-center">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">agriculture</span>
+            </span>
+            <div>
+              <span class="block font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Active Buffaloes</span>
+              <span class="font-headline text-headline-md text-on-surface tabular-nums" data-design-text-token="headline-md">28</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+      </section>
+
+      <!-- Bottom Grid: Needs Attention & Recent Activity -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg items-start">
+        <!-- Needs Attention -->
+        <article class="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Needs attention</h2>
+            <span class="px-3 py-1 rounded-full bg-error-container text-on-error-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">3 items</span>
+          </header>
+
+          <ul class="flex flex-col gap-gutter-sm">
+            <li class="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="w-10 h-10 rounded-full bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">photo_camera</span>
+                </span>
+                <div class="min-w-0">
+                  <p class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Raju K. (Grazing worker)</p>
+                  <p class="font-body text-body-md text-error" data-design-text-token="body-md">Absent today · No morning photo uploaded</p>
+                </div>
+              </div>
+              <a href="../admin-people/AdminPeople.html" class="font-label text-label-md text-primary hover:underline shrink-0" data-design-text-token="label-md">View</a>
+            </li>
+
+            <li class="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="w-10 h-10 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance_wallet</span>
+                </span>
+                <div class="min-w-0">
+                  <p class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Venkata Reddy</p>
+                  <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">High balance: ₹3,450 unpaid (Nov + Dec)</p>
+                </div>
+              </div>
+              <a href="../admin-people/AdminPeople.html" class="font-label text-label-md text-primary hover:underline shrink-0" data-design-text-token="label-md">View</a>
+            </li>
+
+            <li class="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm min-w-0">
+                <span class="w-10 h-10 rounded-full bg-warning-container text-on-warning-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance_wallet</span>
+                </span>
+                <div class="min-w-0">
+                  <p class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Padma Devi</p>
+                  <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">High balance: ₹2,800 unpaid</p>
+                </div>
+              </div>
+              <a href="../admin-people/AdminPeople.html" class="font-label text-label-md text-primary hover:underline shrink-0" data-design-text-token="label-md">View</a>
+            </li>
+          </ul>
+        </article>
+
+        <!-- Recent Activity -->
+        <article class="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Recent activity</h2>
+            <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Today · IST</span>
+          </header>
+
+          <ul class="flex flex-col gap-gutter-sm">
+            <li class="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-10 h-10 rounded-full bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">wb_sunny</span>
+                </span>
+                <div>
+                  <p class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Suresh delivered 1½ L to Srinivas Rao</p>
+                  <p class="font-body text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">18 Dec 2026 · 07:15 AM IST</p>
+                </div>
+              </div>
+            </li>
+
+            <li class="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-10 h-10 rounded-full bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">currency_rupee</span>
+                </span>
+                <div>
+                  <p class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Anitha Kumari paid ₹1,500 via UPI</p>
+                  <p class="font-body text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">18 Dec 2026 · 06:50 AM IST</p>
+                </div>
+              </div>
+            </li>
+
+            <li class="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">science</span>
+                </span>
+                <div>
+                  <p class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Farmer Narayana supplied 18 L (Lacto: 29)</p>
+                  <p class="font-body text-label-sm text-on-surface-variant tabular-nums" data-design-text-token="label-sm">18 Dec 2026 · 06:20 AM IST</p>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-container-lowest border-t border-outline-variant grid grid-cols-5" aria-label="Admin mobile navigation">
+    <a href="../admin-overview/AdminOverview.html" class="flex flex-col items-center justify-center py-2 text-primary font-label text-label-sm" aria-current="page">
+      <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">dashboard</span>
+      <span data-design-text-token="label-sm">Overview</span>
+    </a>
+    <a href="../admin-people/AdminPeople.html" class="flex flex-col items-center justify-center py-2 text-on-surface-variant font-label text-label-sm">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">groups</span>
+      <span data-design-text-token="label-sm">People</span>
+    </a>
+    <a href="../admin-buffalo/AdminBuffalo.html" class="flex flex-col items-center justify-center py-2 text-on-surface-variant font-label text-label-sm">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">agriculture</span>
+      <span data-design-text-token="label-sm">Buffalo</span>
+    </a>
+    <a href="../admin-global/AdminGlobal.html" class="flex flex-col items-center justify-center py-2 text-on-surface-variant font-label text-label-sm">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">tune</span>
+      <span data-design-text-token="label-sm">Global</span>
+    </a>
+    <a href="../admin-profile/AdminProfile.html" class="flex flex-col items-center justify-center py-2 text-on-surface-variant font-label text-label-sm">
+      <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+      <span data-design-text-token="label-sm">Profile</span>
+    </a>
+  </nav>
+
+  <script>
+    (function () {
+      const btn = document.getElementById("toggleMilkBreakdown");
+      const panel = document.getElementById("milkBreakdown");
+      const chevron = document.getElementById("milkChevron");
+      if (btn && panel && chevron) {
+        btn.addEventListener("click", function () {
+          const isHidden = panel.hidden;
+          panel.hidden = !isHidden;
+          btn.setAttribute("aria-expanded", String(isHidden));
+          chevron.textContent = isHidden ? "expand_less" : "expand_more";
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

@@ -1,0 +1,85 @@
+You are a senior full-stack engineer and UI engineer. Build RaithuPalaDairy, a dairy business management system that runs as a responsive website and an Android app, both using the same backend, accounts and data. A change made on one platform must appear on the other.
+
+=== 1. DESIGN: FOLLOW THE UPLOADED STITCH SCREENS EXACTLY ===
+I have attached screens generated in Google Stitch. They are the single source of truth for the visual design. You must:
+1. Study every attached image before writing any code. Match each screen to its feature using the file name (for example admin-overview.png, customer-bills.png, grazing-today.png).
+2. Extract and write down a design-token file first: exact colors (hex), font families, sizes and weights, spacing scale, corner radius, shadows, button styles, chip styles, card styles, table styles, input styles, icons, navigation layout (bottom bar on mobile, sidebar on desktop) and animation style.
+3. Recreate every screen faithfully: same layout, hierarchy, spacing, colors, typography, icons and component shapes. Do not invent a different look. Do not use default framework styling. Do not simplify or reduce the design.
+4. Use only the extracted tokens. Never hard-code colors, sizes or fonts outside the token file. Web and Android must share the same tokens.
+5. If a screen I need is not attached, build it by extending the same style with the same components, and tell me which screens you extended.
+6. If an image is unclear or unreadable, ask me before guessing.
+7. After building each screen, compare it with its reference image, list every difference, and fix them.
+Fallback palette only if a token is not visible in the images: milk white #FAF8F3, cream #F1E9D6, pasture green #4F7942, deep leaf #2F4F2F, earthy brown #8B5E3C, gold #E0A030, error red #B3402F. Fonts: Poppins or Inter, and Noto Sans Telugu.
+
+=== 2. THE BUSINESS ===
+A dairy in Andhra Pradesh, India. The owner (admin) sells milk to customers, buys milk from farmers, keeps buffaloes, and pays workers. Money is in rupees with Indian grouping (₹1,25,000). Milk is in litres (1/4, 1/2, 3/4, 1, 2). Use IST for all dates, sessions and attendance. Session cut-off is configurable (default: Morning before 12:00, Evening from 12:00).
+Roles: Admin, Customer, Delivery person, Grazing worker, Farmer, Buffalo worker. Everyone logs in with phone number and password on one login page and goes to their role's dashboard. Deactivated users cannot log in, and their open sessions stop working.
+
+=== 3. TECH STACK (fixed by me; do not replace it) ===
+- Web: React + Vite + TypeScript + Tailwind CSS, installable as a PWA, deployed on Firebase Hosting (single-page-app rewrite to index.html, cache headers for assets).
+- Android: React Native with Expo and TypeScript, reusing shared packages and tokens. It calls the same REST API.
+- Backend: Node.js + TypeScript + Express with Mongoose, deployed as a Render web service (free plan). Config through environment variables. Provide a /health endpoint, graceful shutdown, CORS limited to my Firebase Hosting domain and the Android app, and a render.yaml or clear Render setup steps (root directory, build command, start command, health check path, region closest to India).
+- Database: MongoDB Atlas free cluster. Use Mongoose schemas, unique compound indexes for duplicate protection, and MongoDB multi-document transactions (the Atlas replica set supports them) for multi-day milk entries, bill generation, regeneration, and payments. Use a connection pool sized for the free cluster's connection limit and reuse one connection.
+- Email: Brevo transactional API (bill PDFs as attachments, receipts, OTP, new-registration alert to admin). Free plan is 300 emails per day, so keep an email_queue collection with retry, send in batches, and show the admin a failed-email count. Never send more than the daily limit in one run.
+- Photos (grazing): store images outside the Render disk, because Render's disk is erased on restart. Use Cloudinary free tier with private or signed delivery, or Firebase Storage if I confirm my project is on the Blaze plan. Ask me which before Phase 4. Compress images on the device before upload.
+- PDF: server-side generation with a font supporting the rupee sign and Telugu (for example pdf-lib or PDFKit with Noto fonts).
+- Auth: JWT access tokens plus refresh tokens, passwords hashed with Argon2id or bcrypt, tokens in secure storage on Android and secure cookies or memory on web.
+- Scheduling: the Render free plan sleeps after inactivity, so (a) add a lightweight keep-awake endpoint and tell me how to set up an external pinger to call /health every 10 minutes, (b) run in-process jobs with node-cron, and (c) make attendance and other time-based results also calculate lazily when read, so correctness never depends on a cron job having run.
+- Store money as integer paise and milk as integer millilitres. Store times in UTC and show IST. Normalise phone numbers to +91XXXXXXXXXX.
+- English and Telugu from the start using translation files.
+- Monorepo: apps/web, apps/android, apps/api, packages/shared (types, Zod schemas, money and litre helpers), packages/ui-tokens (tokens from section 1), docs, infra, scripts.
+- Backups: provide a scripts/backup script using mongodump and a scheduled GitHub Actions workflow that runs weekly and stores the dump privately, plus tested restore steps. Do not assume Atlas free backups exist.
+- Tell me where free-plan limits could be hit (Render instance hours and spin-down, Atlas storage, operations and connections, Brevo daily emails, photo storage) and how to react.
+
+=== 4. SCREENS BY ROLE ===
+Public: Landing, Customer registration (name, phone, password; email optional later), Login.
+
+Admin (sidebar on desktop, bottom bar on mobile): Overview, People, Buffalo, Global, Profile, plus a notification bell.
+- Overview: today's milk entries (expandable by quantity and session), payments (received and still to receive), bills (paid and pending counts), monthly revenue, counts of customers, workers and active buffaloes, needs-attention list.
+- People: tabs Customers, Delivery, Grazing, Farmers, Buffalo. Each has a searchable list (name or phone), Active/Deactivated/All filter, Add, edit, deactivate, reactivate, reset password. No account deletion.
+- Person page: header (name, phone, status chip, menu), month selector, summary cards, records table, action buttons.
+  - Customer: milk consumed, bill, paid, balance or advance, status chip. Buttons: Add Milk, Generate Bill (becomes Regenerate Bill), Add Payment, Download Bill. Milk table with edit and delete per entry (confirmation dialog, permanent delete). Payments list with receipt download.
+  - Farmer: milk supplied, amount earned, paid, remaining. Buttons: Add Milk Supply (date, session, quantity, thermometer, lactometer, price per litre) and Add Payment. Supply table with edit and delete.
+  - Grazing worker: present days, daily wage, salary earned, paid, remaining. Calendar of Present and Absent days, four photos per day, delete wrong photo, Change Wage (applies from the next day), Add Payment.
+  - Delivery person: entries added, amount received, payments list, Add Payment.
+  - Buffalo worker: entries added, monthly salary, paid, remaining, Add Payment, Edit Salary.
+- Buffalo: active list and sold or deceased history. Detail: seller-reported versus actual average milk, daily production (morning and evening, automatic daily total), current calf, grown-calf history, add a grown female calf to the main list, mark sold or deceased.
+- Global: Generate Bills for all eligible customers (month picker, preview, confirm), customer milk price, session timings, notifications, CSV or Excel export and backup status.
+- Profile: details, email OTP verification, password change, language, sign out.
+
+Customer (bottom bar): Overview, Milk, Bills, Payments, Profile. Month selector with all previous months. Bills download as PDF. Receipts are view-only. The customer cannot change name or phone. Email is added and verified by OTP, then password change unlocks.
+Delivery person: Customers (search, select, add today's milk for Morning or Evening; duplicates blocked; no past or future dates; no edit or delete), read-only customer bills and balance, Payments month by month. Entries made offline are queued and synced later. Because the Render free plan can take about a minute to wake, show a friendly 'Connecting...' state and retry automatically instead of an error.
+Grazing worker: Today (four photo stages that unlock in order and reset daily: Before starting, Before lunch, After lunch, After returning), camera-only capture with front and rear switch and a preview before submit, History (month attendance and photos), Salary (total, paid, remaining, history).
+Farmer (read-only): Overview, Milk Supply (daily entries with session, quantity, thermometer, lactometer, price, month history), Payments (total, received, remaining, history).
+Buffalo worker: list of active buffaloes, add today's morning or evening production only (no edit, delete or other dates), Salary view.
+
+=== 5. KEY BUSINESS RULES ===
+Milk entries: one entry per customer, date and session (unique compound index). Admin may add for today and past dates; delivery person for today only. Admin Add Milk lets me build a quantity (1 L + 1/2 L = 1 1/2 L), select several days on a calendar where taken days are disabled and future days blocked, and saves all days in one transaction.
+Milk price: one system-wide price per month. Changing it affects the current month only. A bill stores a snapshot of the price used.
+Bills: Milk charges = total litres x price. Final amount = milk charges + previous balance - advance. Use an append-only customer ledger of charges and credits: balance above zero is due, below zero is advance. Bills are generated only when the admin chooses, for one customer or all eligible customers for a chosen month. Eligible means active customers with entries or a carried balance or advance. Generation is idempotent. Regenerating keeps all recorded payments and re-applies them. Email the bill if the customer has an email. PDF file name: CustomerName-December-2026.pdf, containing business name, a two-sentence overview, customer name and phone, month, day-wise entries, totals, previous balance, advance and final amount.
+Payments: admin only, only after the month's bill exists, multiple partial payments, status Unpaid, Partially paid or Paid, overpayment becomes advance, payments can be edited or deleted. Receipt shows total paid so far, remaining balance and advance. Admin can download it; the customer can only view it. Email the receipt when a payment is recorded if an email exists.
+Farmers: one supply entry per session per day. Amount = quantity x price per litre (price set per entry). Monthly amount is the sum. Payments are partial and editable.
+Grazing: attendance is automatic. Present only if all four photo stages are done, otherwise Absent. The server decides the time. Wage changes apply from the next day and past days keep their wage. Salary = present days x the wage that applied on each day. If the admin deletes a wrong photo, that stage reopens and the day is re-evaluated.
+Buffaloes: one status at a time (Dry, Milk-giving, Pregnant), one current calf. Sold or deceased buffaloes leave the active list and the active count.
+Notifications: admin (new customer registration with email, delivery entries, grazing absences); customer (milk recorded, bill generated, payment received); worker (payment recorded); farmer (supply recorded). No customer notification when an entry is edited or deleted.
+Passwords: Only the admin resets worker and farmer passwords. The admin cannot deactivate themselves or the last admin. The first admin is created by a seed script.
+
+=== 6. SECURITY AND QUALITY ===
+Enforce role and ownership checks on the server for every endpoint, not only in the UI. Validate input on the server with shared Zod schemas. Rate-limit login, registration, OTP and password reset. Keep photos private and serve them through short-lived signed links. No secrets in the repo; use Render environment variables and a .env.example. Write tests for the money, bill, ledger, attendance and wage logic.
+
+=== 7. HOW YOU WORK ===
+Work in phases and stop after each one for my review:
+Phase 0: project structure, design tokens extracted from my screens, a screen inventory table (screen name, role, matching image file, status), MongoDB collections and indexes, API list, environment variable list, and a step-by-step setup guide for Atlas, Render and Firebase Hosting with a first deployed health-check page.
+Phase 1: accounts, login, roles, People management, milk price.
+Phase 2: milk entries, bills, PDF, payments, advances, receipts, customer dashboard.
+Phase 3: notifications, Brevo email queue, OTP.
+Phase 4: delivery, grazing, farmer and buffalo worker features, photo storage.
+Phase 5: buffaloes and calves.
+Phase 6: Android polish, offline queue for delivery, Telugu, animations.
+Phase 7: backups, keep-awake setup, security review, deployment guide.
+For each phase give full file contents with file paths, setup and run commands, and a short test checklist. Never skip files or write placeholders such as 'rest of code here'. If an answer would be too long, split it into parts and tell me which part comes next. At the end of each phase, run a self-check: list any screen that differs from its reference image and any business rule not yet implemented.
+
+=== YOUR FIRST TASK ===
+1. Confirm in a few lines that you understood the project, and ask at most 5 questions if something is unclear.
+2. Analyse every attached screen and output the design-token file and the screen inventory table.
+3. Then start Phase 0 only.

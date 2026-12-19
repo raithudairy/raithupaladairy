@@ -1,0 +1,274 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Farmer Supplier Dashboard — RaithuPalaDairy</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'pasture-green': '#4F7942',
+        'milk-white': '#FAF8F3',
+        'cream': '#F1E9D6',
+        'deep-leaf': '#2F4F2F',
+        'earthy-brown': '#8B5E3C',
+        'warm-gold': '#E0A030',
+        'brick-red': '#B3402F',
+        'primary': '#4F7942',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#CEFEBA',
+        'on-primary-container': '#113809',
+        'secondary': '#8B5E3C',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#FFEDE3',
+        'on-secondary-container': '#4A280A',
+        'accent': '#E0A030',
+        'on-accent': '#281800',
+        'accent-container': '#FFEEDB',
+        'on-accent-container': '#442C00',
+        'background': '#FAF8F3',
+        'on-background': '#2F4F2F',
+        'surface': '#FAF8F3',
+        'on-surface': '#2F4F2F',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#FEFCF7',
+        'surface-container': '#F1E9D6',
+        'surface-container-high': '#E4E2DD',
+        'on-surface-variant': '#42493E',
+        'outline': '#73796D',
+        'outline-variant': '#C2C9BB',
+        'success': '#4F7942',
+        'on-success': '#FFFFFF',
+        'success-container': '#EDF3E4',
+        'on-success-container': '#113809',
+        'warning': '#E0A030',
+        'on-warning': '#281800',
+        'warning-container': '#FFEEDB',
+        'on-warning-container': '#442C00',
+        'error': '#B3402F',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#660601',
+        'muted': '#E4E2DD',
+        'on-muted': '#42493E',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '52px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Left Sidebar (Desktop) -->
+  <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 bg-surface-container-lowest border-r border-outline-variant min-h-[1024px] p-gutter-md justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <a href="../landing-page/LandingPage.html" class="flex items-center gap-gutter-sm px-gutter-sm pt-gutter-xs">
+        <span class="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shadow-sm">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">water_drop</span>
+        </span>
+        <div class="flex flex-col">
+          <span class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">RaithuPalaDairy</span>
+          <span class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Farmer Portal</span>
+        </div>
+      </a>
+
+      <nav class="flex flex-col gap-gutter-xs" aria-label="Farmer navigation">
+        <a href="../farmer-dashboard/FarmerDashboard.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm" aria-current="page">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">agriculture</span>
+          <span data-design-text-token="label-lg">My Supply</span>
+        </a>
+        <a href="../login/Login.html" class="flex items-center gap-gutter-sm min-h-[48px] px-gutter-md rounded-md text-on-surface-variant hover:bg-surface-container font-label text-label-lg transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">logout</span>
+          <span data-design-text-token="label-lg">Sign out</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="p-gutter-sm rounded-md bg-surface-container text-on-surface flex flex-col gap-1">
+      <span class="font-label text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Today · IST</span>
+      <span class="font-label text-label-md text-on-surface tabular-nums" data-design-text-token="label-md">18 Dec 2026</span>
+    </div>
+  </aside>
+
+  <!-- Main Column -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-surface border-b border-outline-variant px-gutter-md lg:px-gutter-xl h-20 flex items-center justify-between gap-gutter-sm">
+      <h1 class="font-headline text-headline-md text-on-surface truncate" data-design-text-token="headline-md">My Milk Supply</h1>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <span class="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums" data-design-text-token="label-sm">Rate: ₹58 / L</span>
+        <span class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-secondary text-on-secondary font-headline text-title-md shadow-sm">
+          <span data-design-text-token="title-md">VR</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
+      <!-- Summary Cards -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+        <article class="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Supplied this month (Dec 2026)</span>
+          <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">312 L</span>
+          <span class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Today: 15 L Morning · 28 CLR · 37.2°C</span>
+        </article>
+
+        <article class="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Total earned (Dec 2026)</span>
+          <span class="font-headline text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">₹18,096</span>
+          <span class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">₹12,000 received · ₹6,096 pending</span>
+        </article>
+
+        <article class="h-full bg-surface-container rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-xs">
+          <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Balance to receive</span>
+          <div class="flex items-baseline justify-between gap-gutter-sm">
+            <span class="font-headline text-headline-lg text-on-success-container tabular-nums" data-design-text-token="headline-lg">₹6,096</span>
+            <span class="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm whitespace-nowrap" data-design-text-token="label-sm">Partially paid</span>
+          </div>
+          <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Sri Venkata Rao · Kankipadu</span>
+        </article>
+      </section>
+
+      <!-- Recent Supply Readings & Payouts -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-gutter-lg items-start">
+        <section class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
+          <header class="px-gutter-lg py-gutter-md border-b border-outline-variant">
+            <h2 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Recent Milk Supply &amp; Readings</h2>
+          </header>
+
+          <div class="divide-y divide-outline-variant">
+            <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-10 h-10 rounded-md bg-accent-container text-on-accent-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-lg" aria-hidden="true">wb_sunny</span>
+                </span>
+                <div>
+                  <p class="font-headline text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">18 Dec 2026 · Morning</p>
+                  <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Temp 37.2°C · Lactometer 28 CLR</p>
+                </div>
+              </div>
+              <span class="font-headline text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">15 L · ₹870</span>
+            </div>
+
+            <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-10 h-10 rounded-md bg-surface-container text-on-surface flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-lg" aria-hidden="true">dark_mode</span>
+                </span>
+                <div>
+                  <p class="font-headline text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">17 Dec 2026 · Evening</p>
+                  <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Temp 36.9°C · Lactometer 29 CLR</p>
+                </div>
+              </div>
+              <span class="font-headline text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">12 L · ₹696</span>
+            </div>
+
+            <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="w-10 h-10 rounded-md bg-accent-container text-on-accent-container flex items-center justify-center shrink-0">
+                  <span class="material-symbols-outlined text-title-lg" aria-hidden="true">wb_sunny</span>
+                </span>
+                <div>
+                  <p class="font-headline text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">17 Dec 2026 · Morning</p>
+                  <p class="font-body text-body-md text-on-surface-variant tabular-nums" data-design-text-token="body-md">Temp 37.0°C · Lactometer 27 CLR</p>
+                </div>
+              </div>
+              <span class="font-headline text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">14½ L · ₹841</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
+          <header class="px-gutter-lg py-gutter-md border-b border-outline-variant">
+            <h2 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Payments Received</h2>
+          </header>
+
+          <div class="divide-y divide-outline-variant">
+            <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+              <div>
+                <p class="font-headline text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">10 Dec 2026 · UPI Transfer</p>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">December advance</p>
+              </div>
+              <span class="font-headline text-title-md text-on-success-container tabular-nums" data-design-text-token="title-md">₹12,000</span>
+            </div>
+
+            <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+              <div>
+                <p class="font-headline text-title-md text-on-surface tabular-nums" data-design-text-token="title-md">01 Dec 2026 · Bank Transfer</p>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">November full settlement</p>
+              </div>
+              <span class="font-headline text-title-md text-on-success-container tabular-nums" data-design-text-token="title-md">₹24,360</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+
+</body></html>
