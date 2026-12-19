@@ -10,8 +10,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   const isDevBuild =
     process.env.APP_VARIANT === 'development' ||
-    process.env.EAS_BUILD_PROFILE === 'development' ||
-    process.env.NODE_ENV === 'development';
+    process.env.EAS_BUILD_PROFILE === 'development';
 
   return {
     ...config,

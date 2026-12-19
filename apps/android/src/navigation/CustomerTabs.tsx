@@ -1,5 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '../i18n/LanguageContext';
 import CustomerHomeScreen from '../screens/customer/CustomerHomeScreen';
 import CustomerDailyMilkScreen from '../screens/customer/CustomerDailyMilkScreen';
@@ -18,6 +19,8 @@ const Tab = createBottomTabNavigator<CustomerTabParamList>();
 
 export default function CustomerTabs() {
   const { lang, t } = useLanguage();
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 8);
 
   return (
     <Tab.Navigator
@@ -29,8 +32,8 @@ export default function CustomerTabs() {
           backgroundColor: colors['surface-container-lowest'],
           borderTopColor: colors['outline-variant'],
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
+          height: 56 + bottomPad,
+          paddingBottom: bottomPad,
           paddingTop: 6,
         },
         tabBarLabelStyle: {
