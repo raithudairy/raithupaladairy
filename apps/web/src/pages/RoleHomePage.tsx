@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { formatIndianPhone, type UserRole } from '@raithupaladairy/shared';
+import NotificationBell from '../components/NotificationBell';
 import { useAuth } from '../context/AuthContext';
 
 const ROLE_LABELS: Record<UserRole, { title: string; note: string }> = {
@@ -43,16 +44,19 @@ export default function RoleHomePage({ role }: { role: UserRole }) {
           <span className="font-headline text-title-md text-on-surface">RaithuPalaDairy</span>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void logout().then(() => navigate('/login', { replace: true }))}
-          className="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded-md bg-surface-container-lowest text-primary border border-primary font-label text-label-md hover:bg-success-container"
-        >
-          <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
-            logout
-          </span>
-          <span>Sign out</span>
-        </button>
+        <div className="flex items-center gap-gutter-sm">
+          <NotificationBell compact />
+          <button
+            type="button"
+            onClick={() => void logout().then(() => navigate('/login', { replace: true }))}
+            className="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded-md bg-surface-container-lowest text-primary border border-primary font-label text-label-md hover:bg-success-container"
+          >
+            <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+              logout
+            </span>
+            <span>Sign out</span>
+          </button>
+        </div>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-gutter-md">

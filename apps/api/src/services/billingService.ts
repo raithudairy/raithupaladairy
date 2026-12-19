@@ -275,7 +275,7 @@ export async function generateSingleBill(params: {
       if (price === null) {
         throw new HttpError(
           400,
-          'Set the milk price in Global before generating bills.',
+          `No milk price is set for ${params.month}. Open Global, select ${params.month}, and set its initial price before generating bills.`,
           { code: 'MILK_PRICE_NOT_SET' },
         );
       }
@@ -407,9 +407,11 @@ export async function regenerateBill(params: {
 
       const price = await getEffectiveMilkPrice(params.month, session);
       if (price === null) {
-        throw new HttpError(400, 'Set the milk price in Global before regenerating bills.', {
-          code: 'MILK_PRICE_NOT_SET',
-        });
+        throw new HttpError(
+          400,
+          `No milk price is set for ${params.month}. Open Global, select ${params.month}, and set its initial price before regenerating bills.`,
+          { code: 'MILK_PRICE_NOT_SET' },
+        );
       }
 
       const beforeSnapshot = serializeBillForAudit(existing.toObject());

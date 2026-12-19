@@ -9,12 +9,20 @@ import {
   type AuthResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import EmailVerificationCard from '../components/EmailVerificationCard';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'AD';
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+}
+
 export default function AdminProfilePage() {
-  const { user, logout, setSession, updateLanguagePreference } = useAuth();
+  const { user, logout, setSession, updateUser, updateLanguagePreference } = useAuth();
   const { lang, setLang } = useLanguage();
   const navigate = useNavigate();
   const [month, setMonth] = useState(getIstMonth());
@@ -74,35 +82,40 @@ export default function AdminProfilePage() {
   return (
     <AdminLayout title="Profile" month={month} onMonthChange={setMonth}>
       <main className="max-w-3xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
-        {/* Account Info */}
-        <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
-          <h2 className="font-headline text-title-lg text-on-surface">Admin account</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        {/* Admin Identity & Email OTP (matches docs/design/admin_profile/code.html) */}
+        <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-lg">
+          <div className="flex items-center gap-gutter-md">
+            <span className="w-16 h-16 rounded-full bg-primary text-on-primary font-headline text-headline-md flex items-center justify-center shrink-0">
+              {getInitials(user?.name ?? 'Admin')}
+            </span>
             <div>
-              <span className="font-label text-label-sm text-on-surface-variant">Name</span>
-              <p className="font-headline text-title-md text-on-surface mt-1">{user?.name}</p>
-            </div>
-            <div>
-              <span className="font-label text-label-sm text-on-surface-variant">Phone</span>
-              <p className="font-body text-body-lg text-on-surface tabular-nums mt-1">
-                {user ? formatIndianPhone(user.phone) : ''}
+              <h2 className="font-headline text-headline-sm text-on-surface">{user?.name}</h2>
+              <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                Admin · {user ? formatIndianPhone(user.phone) : ''}
               </p>
             </div>
           </div>
-          <p className="font-body text-body-md text-on-surface-variant bg-surface-container rounded-md p-gutter-sm">
-            Email verification (OTP) will be available in Phase 3.
-          </p>
+
+          <div className="pt-gutter-md border-t border-outline-variant">
+            <EmailVerificationCard
+              user={user}
+              onUserUpdated={updateUser}
+              label="Email address"
+              placeholder="admin@raithupaladairy.in"
+              helperNote="Verify your email to receive new customer registration alerts and enable OTP password recovery."
+            />
+          </div>
         </article>
 
         {/* Language */}
-        <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex items-center justify-between gap-gutter-md">
+        <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
           <div>
             <h2 className="font-headline text-title-lg text-on-surface">Language</h2>
             <p className="font-body text-body-md text-on-surface-variant">
               Switch interface text between English and Telugu.
             </p>
           </div>
-          <div className="flex items-center gap-gutter-xs">
+          <div className="flex items-center gap-gutter-xs shrink-0">
             <button
               type="button"
               onClick={() => void handleLanguage('en')}

@@ -174,6 +174,18 @@ describe('Phase 2 Stage A — Unit Tests (money, litres, ledger, bill math)', ()
     expect(te.filename).toBe('శ్రీనివాస్రావు-December-2026.pdf');
     expect(te.asciiFallback).toBe('Customer-December-2026.pdf');
   });
+
+  it('computes IST month boundaries with zero UTC off-by-one shift', () => {
+    // 2026-11-30 23:30 IST = 2026-11-30T18:00:00.000Z
+    const novEnd = new Date('2026-11-30T18:00:00.000Z');
+    expect(getIstDate(novEnd)).toBe('2026-11-30');
+    expect(getIstMonth(novEnd)).toBe('2026-11');
+
+    // 2026-12-01 00:30 IST = 2026-11-30T19:00:00.000Z
+    const decStart = new Date('2026-11-30T19:00:00.000Z');
+    expect(getIstDate(decStart)).toBe('2026-12-01');
+    expect(getIstMonth(decStart)).toBe('2026-12');
+  });
 });
 
 describe('Phase 2 Stage A — API Integration Tests', () => {
@@ -645,5 +657,162 @@ describe('Phase 2 Stage A — API Integration Tests', () => {
     expect(overview.body.bills.totalCount).toBe(2);
     expect(overview.body.counts.customers).toBe(2);
     expect(overview.body.counts.workers).toBe(1);
+  });
+
+  it('supports admin past-month milk entries without altering issued bills until regenerated, keeps delivery today-only, respects IST month boundaries, and skips zero-activity customers in bulk billing', async () => {
+    const { user: admin, token: adminToken } = await createAndLogin(app, {
+      name: 'Admin',
+      phone: '+919848400001',
+      role: 'admin',
+    });
+    const { user: cust, token: custToken } = await createAndLogin(app, {
+      name: 'Praveen',
+      phone: '+919848400002',
+      role: 'customer',
+    });
+    const { user: emptyCust, token: emptyCustToken } = await createAndLogin(app, {
+      name: 'Empty Customer',
+      phone: '+919848400003',
+      role: 'customer',
+    });
+    const { token: deliveryToken } = await createAndLogin(app, {
+      name: 'Delivery Boy',
+      phone: '+919848400004',
+      role: 'delivery',
+    });
+
+    const curMonth = getIstMonth();
+    const prevMonth = shiftMonth(curMonth, -1);
+    const prevDate1 = `${prevMonth}-10`;
+    const prevDate2 = `${prevMonth}-15`;
+    const prevLastDay = `${prevMonth}-28`;
+    const curFirstDay = `${curMonth}-01`;
+
+    await MilkPriceModel.create({
+      month: prevMonth,
+      pricePaisePerLitre: 7000,
+      setBy: admin._id,
+      setAt: new Date(),
+    });
+
+    // Admin adds entries in previous month (multi-day transaction)
+    const addPrev = await request(app)
+      .post(`/customers/${cust._id.toString()}/milk-entries/bulk`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ session: 'morning', quantityMl: 1000, dates: [prevDate1, prevLastDay] });
+    expect(addPrev.status).toBe(201);
+    expect(addPrev.body.createdCount).toBe(2);
+
+    // Duplicate session on a past date is rejected
+    const dupPrev = await request(app)
+      .post(`/customers/${cust._id.toString()}/milk-entries/bulk`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ session: 'morning', quantityMl: 500, dates: [prevDate1] });
+    expect(dupPrev.status).toBe(409);
+    expect(dupPrev.body.error.conflictingDates).toEqual([prevDate1]);
+
+    // Future date is still rejected
+    const futureRes = await request(app)
+      .post(`/customers/${cust._id.toString()}/milk-entries/bulk`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ session: 'morning', quantityMl: 500, dates: [daysAheadIst(1)] });
+    expect(futureRes.status).toBe(400);
+    expect(futureRes.body.error.code).toBe('FUTURE_DATE_FORBIDDEN');
+
+    // Delivery person passing a past `date` field still writes ONLY today IST
+    const delivTryPast = await request(app)
+      .post('/delivery/milk-entries')
+      .set('Authorization', `Bearer ${deliveryToken}`)
+      .send({
+        customerId: cust._id.toString(),
+        session: 'morning',
+        quantityMl: 500,
+        date: prevDate2,
+      });
+    expect(delivTryPast.status).toBe(201);
+    expect(delivTryPast.body.entry.date).toBe(getIstDate());
+    expect(delivTryPast.body.entry.month).toBe(curMonth);
+
+    // Add entry on 1st of current month if not already taken (boundary isolation)
+    const existingFirst = await CustomerMilkEntryModel.findOne({
+      customerId: cust._id,
+      date: curFirstDay,
+      session: 'morning',
+    }).lean();
+    if (!existingFirst) {
+      await request(app)
+        .post(`/customers/${cust._id.toString()}/milk-entries/bulk`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ session: 'morning', quantityMl: 750, dates: [curFirstDay] });
+    }
+
+    // Generate bill for prevMonth (2 L @ ₹70 = ₹140)
+    const billPrev = await request(app)
+      .post(`/customers/${cust._id.toString()}/bills/generate`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ month: prevMonth });
+    expect(billPrev.status).toBe(201);
+    expect(billPrev.body.bill.totalMl).toBe(2000);
+    expect(billPrev.body.bill.finalAmountPaise).toBe(14000);
+
+    // Admin adds another past-month entry; existing bill MUST remain unchanged until regenerated
+    const addMorePrev = await request(app)
+      .post(`/customers/${cust._id.toString()}/milk-entries/bulk`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ session: 'morning', quantityMl: 1000, dates: [prevDate2] });
+    expect(addMorePrev.status).toBe(201);
+
+    const billBeforeRegen = await request(app)
+      .get(`/customers/${cust._id.toString()}/bills?month=${prevMonth}`)
+      .set('Authorization', `Bearer ${custToken}`);
+    expect(billBeforeRegen.status).toBe(200);
+    expect(billBeforeRegen.body.bill.totalMl).toBe(2000);
+    expect(billBeforeRegen.body.bill.finalAmountPaise).toBe(14000);
+
+    // Regenerating updates the bill to 3 L @ ₹70 = ₹210
+    const regen = await request(app)
+      .post(`/customers/${cust._id.toString()}/bills/${prevMonth}/regenerate`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(regen.status).toBe(200);
+    expect(regen.body.bill.totalMl).toBe(3000);
+    expect(regen.body.bill.finalAmountPaise).toBe(21000);
+
+    // Month boundary query isolation: prevMonth entries never leak into curMonth
+    const prevList = await request(app)
+      .get(`/customers/${cust._id.toString()}/milk-entries?month=${prevMonth}`)
+      .set('Authorization', `Bearer ${custToken}`);
+    expect(prevList.status).toBe(200);
+    expect(prevList.body.entries.every((e: { month: string }) => e.month === prevMonth)).toBe(true);
+
+    const curList = await request(app)
+      .get(`/customers/${cust._id.toString()}/milk-entries?month=${curMonth}`)
+      .set('Authorization', `Bearer ${custToken}`);
+    expect(curList.status).toBe(200);
+    expect(curList.body.entries.every((e: { month: string }) => e.month === curMonth)).toBe(true);
+
+    // Bulk billing does NOT generate a bill for zero-entry, zero-balance customer
+    const preview = await request(app)
+      .get(`/admin/bills/preview?month=${curMonth}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(
+      preview.body.items.some((i: { customerId: string }) => i.customerId === emptyCust._id.toString()),
+    ).toBe(false);
+
+    // If a 0 L / ₹0 bill exists directly, API returns it normally (never hidden)
+    const zeroBill = await request(app)
+      .post(`/customers/${emptyCust._id.toString()}/bills/generate`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ month: prevMonth });
+    expect(zeroBill.status).toBe(201);
+    expect(zeroBill.body.bill.totalMl).toBe(0);
+    expect(zeroBill.body.bill.finalAmountPaise).toBe(0);
+
+    const emptyCustGet = await request(app)
+      .get(`/customers/${emptyCust._id.toString()}/bills?month=${prevMonth}`)
+      .set('Authorization', `Bearer ${emptyCustToken}`);
+    expect(emptyCustGet.status).toBe(200);
+    expect(emptyCustGet.body.bill).not.toBeNull();
+    expect(emptyCustGet.body.bill.totalMl).toBe(0);
+    expect(emptyCustGet.body.bill.finalAmountPaise).toBe(0);
   });
 });

@@ -55,10 +55,12 @@ export default function CustomerHomePage() {
   }, [load]);
 
   const todayIst = getIstDate();
+  const isCurrentMonth = month === getIstMonth();
   const todayEntries = (milkData?.entries ?? []).filter((e) => e.date === todayIst);
   const todayMorning = todayEntries.find((e) => e.session === 'morning')?.quantityMl ?? 0;
   const todayEvening = todayEntries.find((e) => e.session === 'evening')?.quantityMl ?? 0;
   const todayTotal = todayMorning + todayEvening;
+  const distinctDaysCount = new Set((milkData?.entries ?? []).map((e) => e.date)).size;
   const monthLabel = formatMonthLabel(month);
 
   return (
@@ -94,33 +96,49 @@ export default function CustomerHomePage() {
           aria-label="Customer summary"
         >
           <article className="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-sm">
-            <div className="flex items-center justify-between gap-gutter-sm">
-              <span className="font-label text-label-md text-on-surface-variant">
-                Today&apos;s milk
-              </span>
-              {todayTotal > 0 && (
-                <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
-                  Delivered
+            {isCurrentMonth ? (
+              <>
+                <div className="flex items-center justify-between gap-gutter-sm">
+                  <span className="font-label text-label-md text-on-surface-variant">
+                    Today&apos;s milk
+                  </span>
+                  {todayTotal > 0 && (
+                    <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                      Delivered
+                    </span>
+                  )}
+                </div>
+                <span className="font-headline text-headline-lg text-on-surface tabular-nums">
+                  {loading ? '—' : formatLitres(todayTotal)}
                 </span>
-              )}
-            </div>
-            <span className="font-headline text-headline-lg text-on-surface tabular-nums">
-              {loading ? '—' : formatLitres(todayTotal)}
-            </span>
-            <div className="flex items-center gap-gutter-md font-body text-body-md text-on-surface-variant tabular-nums">
-              <span className="inline-flex items-center gap-1">
-                <span className="material-symbols-outlined text-title-md text-accent" aria-hidden="true">
-                  wb_sunny
+                <div className="flex items-center gap-gutter-md font-body text-body-md text-on-surface-variant tabular-nums">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="material-symbols-outlined text-title-md text-accent" aria-hidden="true">
+                      wb_sunny
+                    </span>
+                    {formatLitres(todayMorning)} Morning
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">
+                      dark_mode
+                    </span>
+                    {formatLitres(todayEvening)} Evening
+                  </span>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="font-label text-label-md text-on-surface-variant">
+                  Days delivered ({monthLabel})
                 </span>
-                {formatLitres(todayMorning)} Morning
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">
-                  dark_mode
+                <span className="font-headline text-headline-lg text-on-surface tabular-nums">
+                  {loading ? '—' : `${distinctDaysCount} day${distinctDaysCount === 1 ? '' : 's'}`}
                 </span>
-                {formatLitres(todayEvening)} Evening
-              </span>
-            </div>
+                <span className="font-body text-body-md text-on-surface-variant tabular-nums">
+                  {milkData?.entries.length ?? 0} total session entries in {monthLabel}
+                </span>
+              </>
+            )}
           </article>
 
           <article className="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-sm">
@@ -157,9 +175,7 @@ export default function CustomerHomePage() {
             <span className="font-body text-body-md text-on-surface-variant tabular-nums">
               {bill
                 ? `Total ${formatInr(bill.finalAmountPaise)} · Paid ${formatInr(bill.paidForMonthPaise)}`
-                : payData && payData.ledger.advancePaise > 0
-                  ? `Advance available: ${formatInr(payData.ledger.advancePaise)}`
-                  : 'Bill will appear once generated by admin.'}
+                : `No bill generated yet for ${monthLabel}.`}
             </span>
           </article>
         </section>
@@ -169,7 +185,7 @@ export default function CustomerHomePage() {
           <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
             <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-sm">
               <h2 className="font-headline text-title-lg text-on-surface">
-                Recent Milk Deliveries
+                Milk Deliveries · {monthLabel}
               </h2>
               <Link to="/customer/milk" className="font-label text-label-md text-primary hover:underline">
                 See all
@@ -221,7 +237,9 @@ export default function CustomerHomePage() {
 
           <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-sm">
             <div className="flex items-center justify-between">
-              <h2 className="font-headline text-title-lg text-on-surface">Account Balance</h2>
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Overall Account Balance
+              </h2>
               <Link to="/customer/bills" className="font-label text-label-md text-primary hover:underline">
                 Bills &amp; Receipts
               </Link>

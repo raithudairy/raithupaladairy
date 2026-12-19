@@ -163,7 +163,20 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
   // 1. Email OTP Service: hashing, expiry, attempts, resend limits
   // ---------------------------------------------------------------------------
   describe('OTP service rules', () => {
-    it('stores hashed OTP (never plaintext), enforces 10-min expiry', async () => {
+    function captureOtpCodes() {
+      const codesByEmail = new Map<string, string>();
+      setEmailSenderForTests(async (mail) => {
+        const match = mail.textContent.match(/OTP Code:\s*(\d{6})/);
+        if (match?.[1]) {
+          codesByEmail.set(mail.to.toLowerCase(), match[1]);
+        }
+        return { provider: 'console', messageId: `cap-${Date.now()}` };
+      });
+      return codesByEmail;
+    }
+
+    it('sends OTP immediately, stores hashed OTP (never plaintext), scrubs queue payload, and enforces 10-min expiry', async () => {
+      const captured = captureOtpCodes();
       const user = await createAccount({
         name: 'OTP Customer',
         phone: '+919800000001',
@@ -181,13 +194,18 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       });
       expect(issued.sent).toBe(true);
 
-      const queueDoc = await EmailQueueModel.findOne({ template: 'email_otp' }).lean().exec();
-      const plainCode = String(queueDoc!.payload.code);
+      // Sent immediately without waiting for any background worker tick
+      const plainCode = captured.get('otp1@example.com') ?? '';
       expect(plainCode).toMatch(/^\d{6}$/);
+
+      const queueDoc = await EmailQueueModel.findOne({ template: 'email_otp' }).lean().exec();
+      expect(queueDoc!.status).toBe('sent');
+      expect(queueDoc!.payload.code).toBeUndefined();
 
       const otpDoc = await OtpCodeModel.findOne({ userId: user._id }).lean().exec();
       expect(otpDoc!.codeHash).not.toBe(plainCode);
       expect(otpDoc!.codeHash.length).toBe(64);
+      expect(otpDoc!.sentAt).not.toBeNull();
 
       // Expired after 10 min + 1s
       const afterExpiry = new Date(baseNow.getTime() + OTP_EXPIRY_MINUTES * 60_000 + 1000);
@@ -205,6 +223,7 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
     });
 
     it('locks out OTP after max invalid attempts', async () => {
+      const captured = captureOtpCodes();
       const user = await createAccount({
         name: 'Attempt Customer',
         phone: '+919800000002',
@@ -219,8 +238,7 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
         now,
       });
 
-      const queueDoc = await EmailQueueModel.findOne({ template: 'email_otp' }).lean().exec();
-      const realCode = String(queueDoc!.payload.code);
+      const realCode = captured.get('attempts@example.com')!;
       const wrongCode = realCode === '000000' ? '111111' : '000000';
 
       for (let i = 1; i < OTP_MAX_ATTEMPTS; i++) {
@@ -258,7 +276,8 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       if (!afterLock.ok) expect(afterLock.code).toBe('OTP_MISSING');
     });
 
-    it('enforces resend cooldown (60s) and max 3 sends per rolling 15-min window', async () => {
+    it('enforces resend cooldown (60s) and max 3 sent OTPs per rolling 15-min window with minutes remaining', async () => {
+      captureOtpCodes();
       const user = await createAccount({
         name: 'Resend Customer',
         phone: '+919800000003',
@@ -266,7 +285,6 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       });
       const t0 = new Date('2026-12-19T06:00:00.000Z');
 
-      // Manually insert timestamps so createdAt reflects simulated times
       const first = await issueOtpForUser({
         userId: user._id,
         recipientName: user.name,
@@ -287,7 +305,7 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
           now: new Date(t0.getTime() + (OTP_RESEND_COOLDOWN_SECONDS - 10) * 1000),
           throwOnRateLimit: true,
         }),
-      ).rejects.toThrow(/wait/i);
+      ).rejects.toThrow(/wait 10 seconds/i);
 
       // 2nd send after 65s -> ok
       const t1 = new Date(t0.getTime() + 65_000);
@@ -313,7 +331,7 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       });
       expect(third.sent).toBe(true);
 
-      // 4th send within 15-min window -> rejected
+      // 4th send at 200s (11 min 40 sec remaining -> rounds up to 12 minutes) -> rejected with minutes remaining
       const t3 = new Date(t0.getTime() + 200_000);
       await expect(
         issueOtpForUser({
@@ -324,7 +342,112 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
           now: t3,
           throwOnRateLimit: true,
         }),
-      ).rejects.toThrow(/maximum/i);
+      ).rejects.toThrow(/try again in 12 minutes\./i);
+    });
+
+    it('does NOT count failed OTP sends toward cooldown or 3-per-15-min limit and surfaces clear error', async () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const user = await createAccount({
+        name: 'Retry Customer',
+        phone: '+919800000004',
+        role: 'customer',
+      });
+      const token = await loginAs(TEST_APP, user.phone);
+
+      // Simulate Brevo failure on first 4 attempts
+      setEmailSenderForTests(async () => {
+        throw new Error('Brevo API error (401): Unauthorized sender');
+      });
+
+      for (let i = 0; i < 4; i++) {
+        const res = await request(TEST_APP)
+          .post('/me/email/request-otp')
+          .set('Authorization', `Bearer ${token}`)
+          .send({ email: 'retry@example.com' });
+        expect(res.status).toBe(502);
+        expect(res.body.error.code).toBe('OTP_SEND_FAILED');
+        expect(res.body.error.message).toBe(
+          'We could not send the code. Please try again in a few minutes or contact the admin.',
+        );
+      }
+
+      // Failed sends were logged to terminal and recorded on email_queue
+      expect(errorSpy).toHaveBeenCalled();
+      const failedJobs = await EmailQueueModel.find({
+        to: 'retry@example.com',
+        status: 'failed',
+      })
+        .lean()
+        .exec();
+      expect(failedJobs).toHaveLength(4);
+      expect(failedJobs[0]!.attempts).toBe(1);
+      expect(failedJobs[0]!.lastError).toContain('Brevo API error (401)');
+      expect(failedJobs[0]!.payload.code).toBeUndefined();
+
+      // NONE of those failed sends got sentAt or remain verifiable
+      const sentOtps = await OtpCodeModel.countDocuments({
+        userId: user._id,
+        sentAt: { $ne: null },
+      });
+      expect(sentOtps).toBe(0);
+
+      // Immediately after 4 failures, when Brevo recovers, user can send & verify without lockout!
+      const captured = captureOtpCodes();
+      const okRes = await request(TEST_APP)
+        .post('/me/email/request-otp')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ email: 'retry@example.com' });
+      expect(okRes.status).toBe(200);
+
+      const verifyRes = await request(TEST_APP)
+        .post('/me/email/verify-otp')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ code: captured.get('retry@example.com') });
+      expect(verifyRes.status).toBe(200);
+      expect(verifyRes.body.user.emailVerified).toBe(true);
+    });
+
+    it('treats daily limit reached during immediate OTP send as failed without locking out user', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      setEmailSenderForTests(async () => ({ provider: 'console', messageId: 'should-not-run' }));
+      const user = await createAccount({
+        name: 'Daily Limit OTP',
+        phone: '+919800000005',
+        role: 'customer',
+      });
+      const now = new Date('2026-12-19T06:00:00.000Z');
+      // Exhaust daily limit with 1 sent email when dailyLimit=1
+      await EmailQueueModel.create({
+        to: 'other@example.com',
+        template: 'new_registration',
+        subject: 'Used quota',
+        payload: {},
+        status: 'sent',
+        priority: 2,
+        attempts: 1,
+        maxAttempts: 5,
+        nextAttemptAt: now,
+        sentAt: now,
+        sentDateIst: getIstDate(now),
+      });
+
+      await expect(
+        issueOtpForUser({
+          userId: user._id,
+          recipientName: user.name,
+          email: 'blocked-otp@example.com',
+          purpose: 'verify_email',
+          now,
+          dailyLimit: 1,
+          throwOnSendFailure: true,
+        }),
+      ).rejects.toThrow(
+        'We could not send the code. Please try again in a few minutes or contact the admin.',
+      );
+
+      expect(
+        await OtpCodeModel.countDocuments({ userId: user._id, sentAt: { $ne: null } }),
+      ).toBe(0);
     });
   });
 
@@ -370,7 +493,14 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       expect(dupReq.status).toBe(409);
       expect(dupReq.body.error.code).toBe('EMAIL_EXISTS');
 
-      // Customer requests OTP for fresh email
+      const capturedCodes = new Map<string, string>();
+      setEmailSenderForTests(async (mail) => {
+        const match = mail.textContent.match(/OTP Code:\s*(\d{6})/);
+        if (match?.[1]) capturedCodes.set(mail.to.toLowerCase(), match[1]);
+        return { provider: 'console', messageId: 'ok-1' };
+      });
+
+      // Customer requests OTP for fresh email -> sent immediately
       const okReq = await request(TEST_APP)
         .post('/me/email/request-otp')
         .set('Authorization', `Bearer ${custToken}`)
@@ -383,14 +513,9 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       expect(beforeVerify!.emailVerified).toBe(false);
 
       const otpJob = await EmailQueueModel.findOne({ to: 'fresh@example.com' }).lean().exec();
-      const otpCode = String(otpJob!.payload.code);
-
-      // Process email queue and confirm OTP plaintext is scrubbed after send
-      setEmailSenderForTests(async () => ({ provider: 'console', messageId: 'ok-1' }));
-      await processEmailQueueBatch();
-      const afterSendJob = await EmailQueueModel.findById(otpJob!._id).lean().exec();
-      expect(afterSendJob!.status).toBe('sent');
-      expect(afterSendJob!.payload.code).toBeUndefined();
+      expect(otpJob!.status).toBe('sent');
+      expect(otpJob!.payload.code).toBeUndefined();
+      const otpCode = capturedCodes.get('fresh@example.com')!;
 
       // Verify OTP
       const verifyRes = await request(TEST_APP)
@@ -415,11 +540,10 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
         .set('Authorization', `Bearer ${adminToken}`)
         .send({ email: 'admin@example.com' });
       expect(adminOtpReq.status).toBe(200);
-      const adminOtpJob = await EmailQueueModel.findOne({ to: 'admin@example.com' }).lean().exec();
       const adminVerify = await request(TEST_APP)
         .post('/me/email/verify-otp')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ code: String(adminOtpJob!.payload.code) });
+        .send({ code: capturedCodes.get('admin@example.com')! });
       expect(adminVerify.status).toBe(200);
       expect(adminVerify.body.user.emailVerified).toBe(true);
     });
@@ -466,6 +590,13 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
         eligible.phone, // eligible
       ];
 
+      const capturedCodes = new Map<string, string>();
+      setEmailSenderForTests(async (mail) => {
+        const match = mail.textContent.match(/OTP Code:\s*(\d{6})/);
+        if (match?.[1]) capturedCodes.set(mail.to.toLowerCase(), match[1]);
+        return { provider: 'console', messageId: 'reset-ok' };
+      });
+
       const bodies = [];
       for (const phone of phones) {
         const res = await request(TEST_APP)
@@ -480,12 +611,13 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
         expect(body).toEqual(bodies[0]);
       }
 
-      // ONLY the eligible customer should have received a queued reset OTP
+      // ONLY the eligible customer should have received a sent reset OTP
       const queued = await EmailQueueModel.find({ template: 'email_otp' }).lean().exec();
       expect(queued).toHaveLength(1);
       expect(queued[0]!.to).toBe('recover@example.com');
+      expect(queued[0]!.status).toBe('sent');
 
-      const resetCode = String(queued[0]!.payload.code);
+      const resetCode = capturedCodes.get('recover@example.com')!;
       const oldToken = await loginAs(TEST_APP, eligible.phone);
 
       // Step 2: verify endpoint succeeds without consuming the OTP
@@ -535,6 +667,13 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       });
       const oldToken = await loginAs(TEST_APP, admin.phone);
 
+      const capturedCodes = new Map<string, string>();
+      setEmailSenderForTests(async (mail) => {
+        const match = mail.textContent.match(/OTP Code:\s*(\d{6})/);
+        if (match?.[1]) capturedCodes.set(mail.to.toLowerCase(), match[1]);
+        return { provider: 'console', messageId: 'admin-reset-ok' };
+      });
+
       const reqRes = await request(TEST_APP)
         .post('/auth/forgot-password/request')
         .send({ phone: admin.phone });
@@ -547,7 +686,8 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
         .lean()
         .exec();
       expect(otpJob).not.toBeNull();
-      const resetCode = String(otpJob!.payload.code);
+      expect(otpJob!.status).toBe('sent');
+      const resetCode = capturedCodes.get('admin-recover@example.com')!;
 
       const verifyRes = await request(TEST_APP)
         .post('/auth/forgot-password/verify')
@@ -624,14 +764,32 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
         throw new Error('Simulated Brevo outage');
       });
 
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
       // Attempt 1 -> requeued with 30s backoff
       const t0 = new Date('2026-12-19T06:00:00.000Z');
       const r1 = await processEmailQueueBatch({ now: t0 });
       expect(r1.requeued).toBe(1);
+      expect(errSpy).toHaveBeenCalled();
       let doc = await EmailQueueModel.findById(job._id).lean().exec();
       expect(doc!.status).toBe('pending');
       expect(doc!.attempts).toBe(1);
       expect(doc!.nextAttemptAt.getTime()).toBe(t0.getTime() + 30_000);
+
+      // Admin sees retrying item with lastError, attempts & nextAttemptAt immediately
+      const midSummary = await request(TEST_APP)
+        .get('/admin/email-queue/summary')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(midSummary.status).toBe(200);
+      expect(midSummary.body.retryingCount).toBe(1);
+      expect(midSummary.body.failedCount).toBe(0);
+      expect(midSummary.body.recentFailed[0].status).toBe('pending');
+      expect(midSummary.body.recentFailed[0].attempts).toBe(1);
+      expect(midSummary.body.recentFailed[0].maxAttempts).toBe(3);
+      expect(midSummary.body.recentFailed[0].lastError).toContain('Simulated Brevo outage');
+      expect(midSummary.body.recentFailed[0].nextAttemptAt).toBe(
+        new Date(t0.getTime() + 30_000).toISOString(),
+      );
 
       // Attempt 2 after 31s -> requeued with 2m backoff
       const t1 = new Date(t0.getTime() + 31_000);
@@ -649,13 +807,17 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       expect(doc!.status).toBe('failed');
       expect(doc!.lastError).toContain('Simulated Brevo outage');
 
-      // Admin sees failedCount = 1 in summary
+      // Admin sees failedCount = 1 in summary with status='failed', attempts=3, nextAttemptAt=null
       const summary = await request(TEST_APP)
         .get('/admin/email-queue/summary')
         .set('Authorization', `Bearer ${adminToken}`);
       expect(summary.status).toBe(200);
       expect(summary.body.failedCount).toBe(1);
+      expect(summary.body.retryingCount).toBe(0);
       expect(summary.body.recentFailed[0].id).toBe(job._id.toString());
+      expect(summary.body.recentFailed[0].status).toBe('failed');
+      expect(summary.body.recentFailed[0].attempts).toBe(3);
+      expect(summary.body.recentFailed[0].nextAttemptAt).toBeNull();
 
       // Admin clicks Retry -> resets to pending & succeeds
       const retryRes = await request(TEST_APP)
@@ -751,28 +913,68 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
     });
 
     it('logs emails to console in dev/test when BREVO_API_KEY is unset and suppresses OTP codes outside development', async () => {
+      const { env } = await import('../config/env.js');
+      const prevKey = env.BREVO_API_KEY;
+      (env as { BREVO_API_KEY?: string }).BREVO_API_KEY = undefined;
       const spy = vi.spyOn(console, 'info').mockImplementation(() => {});
-      const result = await sendTransactionalEmail({
-        to: 'dev@example.com',
-        subject: 'Console fallback test',
-        htmlContent: '<p>Hello</p>',
-        textContent: 'Hello from test',
-      });
-      expect(result.provider).toBe('console');
-      expect(spy).toHaveBeenCalled();
-      expect(spy.mock.calls[0]?.[0]).toContain('[email:console]');
+      try {
+        const result = await sendTransactionalEmail({
+          to: 'dev@example.com',
+          subject: 'Console fallback test',
+          htmlContent: '<p>Hello</p>',
+          textContent: 'Hello from test',
+        });
+        expect(result.provider).toBe('console');
+        expect(spy).toHaveBeenCalled();
+        expect(spy.mock.calls[0]?.[0]).toContain('[email:console]');
 
-      spy.mockClear();
-      await sendTransactionalEmail({
-        to: 'otp@example.com',
-        subject: 'Verify your email',
-        htmlContent: '<p>654321</p>',
-        textContent: 'OTP Code: 654321',
-        isOtp: true,
-      });
-      const logged = String(spy.mock.calls[0]?.[0] ?? '');
-      expect(logged).toContain('[OTP body suppressed outside development]');
-      expect(logged).not.toContain('654321');
+        spy.mockClear();
+        await sendTransactionalEmail({
+          to: 'otp@example.com',
+          subject: 'Verify your email',
+          htmlContent: '<p>654321</p>',
+          textContent: 'OTP Code: 654321',
+          isOtp: true,
+        });
+        const logged = String(spy.mock.calls[0]?.[0] ?? '');
+        expect(logged).toContain('[OTP body suppressed outside development]');
+        expect(logged).not.toContain('654321');
+      } finally {
+        (env as { BREVO_API_KEY?: string }).BREVO_API_KEY = prevKey;
+      }
+    });
+
+    it('logs Brevo HTTP status and error message while redacting API key secrets', async () => {
+      const { env } = await import('../config/env.js');
+      const prevKey = env.BREVO_API_KEY;
+      (env as { BREVO_API_KEY?: string }).BREVO_API_KEY = 'fake-test-secret-key-999';
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response('{"message":"Invalid sender fake-test-secret-key-999"}', {
+          status: 400,
+          statusText: 'Bad Request',
+        }),
+      );
+      try {
+        await expect(
+          sendTransactionalEmail({
+            to: 'bad@example.com',
+            subject: 'Brevo fail test',
+            htmlContent: '<p>Hi</p>',
+            textContent: 'Hi',
+          }),
+        ).rejects.toThrow(/Brevo API error \(400\)/);
+
+        const logged = String(errSpy.mock.calls[0]?.[0] ?? '');
+        expect(logged).toContain('HTTP 400');
+        expect(logged).toContain('Invalid sender');
+        expect(logged).toContain('[REDACTED]');
+        expect(logged).not.toContain('fake-test-secret-key-999');
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        (env as { BREVO_API_KEY?: string }).BREVO_API_KEY = prevKey;
+        fetchSpy.mockRestore();
+      }
     });
 
     it('configures TTL indexes on notifications (90d read), email_queue (30d sent/failed), and otp_codes (1d)', async () => {

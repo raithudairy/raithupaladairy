@@ -161,34 +161,40 @@ describe('Phase 4A — Farmers, Delivery Person & Buffalo Worker API', () => {
     const prevMonthDate = `${prevMonth}-15`;
     const tomorrow = addDaysIst(today, 1);
 
-    // Out-of-range thermometer & lactometer rejected (defaults: thermo 30-45, lacto 15-40)
-    const badThermo = await request(TEST_APP)
+    // Valid supply accepts unrestricted thermometer/lactometer numeric readings (e.g. 25°C, 22 CLR)
+    const customReading = await request(TEST_APP)
+      .post(`/admin/farmers/${farmer._id.toString()}/supply`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        date: addDaysIst(today, -2),
+        session: 'morning',
+        quantityMl: 1000,
+        thermometer: 25,
+        lactometer: 22,
+        pricePaisePerLitre: 6000,
+      });
+    expect(customReading.status).toBe(201);
+    expect(customReading.body.entry.thermometer).toBe(25);
+    expect(customReading.body.entry.lactometer).toBe(22);
+    // Clean up so month totals & notification counts below remain exact
+    await Promise.all([
+      FarmerSupplyModel.findByIdAndDelete(customReading.body.entry.id).exec(),
+      NotificationModel.deleteMany({ userId: farmer._id }).exec(),
+    ]);
+
+    // Non-numeric readings are still rejected by schema validation
+    const badReading = await request(TEST_APP)
       .post(`/admin/farmers/${farmer._id.toString()}/supply`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         date: today,
         session: 'morning',
         quantityMl: 10000,
-        thermometer: 55,
+        thermometer: 'hot',
         lactometer: 28,
         pricePaisePerLitre: 5800,
       });
-    expect(badThermo.status).toBe(400);
-    expect(badThermo.body.error.code).toBe('READING_OUT_OF_RANGE');
-
-    const badLacto = await request(TEST_APP)
-      .post(`/admin/farmers/${farmer._id.toString()}/supply`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        date: today,
-        session: 'morning',
-        quantityMl: 10000,
-        thermometer: 37,
-        lactometer: 5,
-        pricePaisePerLitre: 5800,
-      });
-    expect(badLacto.status).toBe(400);
-    expect(badLacto.body.error.code).toBe('READING_OUT_OF_RANGE');
+    expect(badReading.status).toBe(400);
 
     // Future date blocked
     const futureRes = await request(TEST_APP)

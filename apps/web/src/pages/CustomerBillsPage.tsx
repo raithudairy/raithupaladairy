@@ -6,6 +6,7 @@ import {
   formatMonthLabel,
   getIstMonth,
   type BillDTO,
+  type CustomerMilkEntriesResponse,
   type CustomerPaymentsResponse,
   type PaymentMethod,
   type ReceiptDTO,
@@ -28,6 +29,7 @@ export default function CustomerBillsPage() {
   const [month, setMonth] = useState(getIstMonth());
   const [bills, setBills] = useState<BillDTO[]>([]);
   const [selectedBill, setSelectedBill] = useState<BillDTO | null>(null);
+  const [monthMilk, setMonthMilk] = useState<CustomerMilkEntriesResponse | null>(null);
   const [payData, setPayData] = useState<CustomerPaymentsResponse | null>(null);
   const [receipt, setReceipt] = useState<ReceiptDTO | null>(null);
   const [loading, setLoading] = useState(true);
@@ -38,17 +40,21 @@ export default function CustomerBillsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [billRes, payRes] = await Promise.all([
+      const [billRes, payRes, milkRes] = await Promise.all([
         apiFetch<{ bill: BillDTO | null; bills: BillDTO[] }>(
           `/customers/${user.id}/bills?month=${encodeURIComponent(month)}`,
         ),
         apiFetch<CustomerPaymentsResponse>(
           `/customers/${user.id}/payments?month=${encodeURIComponent(month)}`,
         ),
+        apiFetch<CustomerMilkEntriesResponse>(
+          `/customers/${user.id}/milk-entries?month=${encodeURIComponent(month)}`,
+        ),
       ]);
       setBills(billRes.bills);
       setSelectedBill(billRes.bill);
       setPayData(payRes);
+      setMonthMilk(milkRes);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to load bills and payments');
     } finally {
@@ -83,15 +89,18 @@ export default function CustomerBillsPage() {
   };
 
   const ledger = payData?.ledger;
+  const monthLabel = formatMonthLabel(month);
 
   return (
     <CustomerLayout title="Bills & Payments" month={month} onMonthChange={setMonth}>
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
-        {/* Current Balance Banner */}
+        {/* Overall Account Balance Banner */}
         <section className="bg-surface-container rounded-lg p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
           <div className="flex flex-col gap-1">
             <span className="font-label text-label-md text-on-surface-variant">
-              {ledger && ledger.advancePaise > 0 ? 'Advance available' : 'Total balance due'}
+              {ledger && ledger.advancePaise > 0
+                ? 'Overall advance available'
+                : 'Overall account balance due'}
             </span>
             <span
               className={`font-headline text-headline-lg tabular-nums ${
@@ -117,7 +126,7 @@ export default function CustomerBillsPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 download
               </span>
-              <span>Download {formatMonthLabel(selectedBill.month)} PDF</span>
+              <span>Download {monthLabel} PDF</span>
             </button>
           )}
         </section>
@@ -128,20 +137,35 @@ export default function CustomerBillsPage() {
           </div>
         )}
 
-        {/* Selected Month Bill Breakdown */}
-        {selectedBill && (
+        {/* Selected Month Bill Breakdown (always reflects selected top-bar month) */}
+        {loading ? (
+          <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm font-body text-body-md text-on-surface-variant">
+            Loading {monthLabel}...
+          </section>
+        ) : selectedBill ? (
           <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-              <h2 className="font-headline text-title-lg text-on-surface">
-                {formatMonthLabel(selectedBill.month, true)} Bill Summary
-              </h2>
+              <div className="flex flex-col gap-0.5">
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  {monthLabel} Bill Summary
+                </h2>
+                <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
+                  Rate: {formatInr(selectedBill.priceSnapshotPaise)} / L
+                </span>
+              </div>
               <PaymentStatusChip status={selectedBill.paymentStatus} />
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-gutter-md text-body-md tabular-nums">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-md text-body-md tabular-nums">
               <div>
                 <span className="block text-on-surface-variant text-label-sm">Total Milk</span>
                 <span className="font-headline text-title-md text-on-surface">
                   {formatLitres(selectedBill.totalMl)}
+                </span>
+              </div>
+              <div>
+                <span className="block text-on-surface-variant text-label-sm">Price / L</span>
+                <span className="font-headline text-title-md text-on-surface">
+                  {formatInr(selectedBill.priceSnapshotPaise)}
                 </span>
               </div>
               <div>
@@ -151,7 +175,7 @@ export default function CustomerBillsPage() {
                 </span>
               </div>
               <div>
-                <span className="block text-on-surface-variant text-label-sm">Previous Due</span>
+                <span className="block text-on-surface-variant text-label-sm">Previous Balance</span>
                 <span className="font-headline text-title-md text-on-surface">
                   {formatInr(selectedBill.previousDuePaise)}
                 </span>
@@ -170,13 +194,58 @@ export default function CustomerBillsPage() {
               </div>
             </div>
           </section>
+        ) : (
+          <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div>
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  No bill generated yet for {monthLabel}
+                </h2>
+                <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                  Milk recorded in {monthLabel}: {formatLitres(monthMilk?.totalMl ?? 0)} (
+                  {formatLitres(monthMilk?.morningMl ?? 0)} Morning ·{' '}
+                  {formatLitres(monthMilk?.eveningMl ?? 0)} Evening)
+                  {monthMilk?.pricePaisePerLitre != null
+                    ? ` · Rate ${formatInr(monthMilk.pricePaisePerLitre)} / L`
+                    : ''}
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-muted text-on-muted font-label text-label-sm whitespace-nowrap">
+                No bill yet
+              </span>
+            </div>
+
+            {(monthMilk?.entries.length ?? 0) === 0 ? (
+              <p className="font-body text-body-md text-on-surface-variant">
+                No milk entries recorded for {monthLabel}.
+              </p>
+            ) : (
+              <div className="border border-outline-variant rounded-md divide-y divide-outline-variant">
+                {monthMilk!.entries.map((e) => (
+                  <div
+                    key={e.id}
+                    className="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm text-body-md tabular-nums"
+                  >
+                    <span className="text-on-surface">
+                      {formatBusinessDate(e.date)} ·{' '}
+                      {e.session === 'morning' ? 'Morning' : 'Evening'}
+                    </span>
+                    <span className="font-label text-label-md text-on-surface">
+                      {formatLitres(e.quantityMl)}
+                      {e.amountPaise !== null ? ` · ${formatInr(e.amountPaise)}` : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         )}
 
-        {/* Monthly Bills & Payment Receipts */}
+        {/* All Bills & Selected Month Payment Receipts */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-gutter-lg items-start">
           <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
             <header className="px-gutter-lg py-gutter-md border-b border-outline-variant">
-              <h2 className="font-headline text-title-lg text-on-surface">Monthly Bills</h2>
+              <h2 className="font-headline text-title-lg text-on-surface">All bills</h2>
             </header>
 
             {loading ? (
@@ -189,42 +258,54 @@ export default function CustomerBillsPage() {
               </p>
             ) : (
               <div className="divide-y divide-outline-variant">
-                {bills.map((b) => (
-                  <div
-                    key={b.id}
-                    className="p-gutter-lg flex items-center justify-between gap-gutter-md"
-                  >
-                    <div className="flex flex-col gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setMonth(b.month)}
-                        className="text-left font-headline text-title-md text-on-surface hover:text-primary tabular-nums"
-                      >
-                        {formatMonthLabel(b.month)}
-                      </button>
-                      <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-                        {formatLitres(b.totalMl)} · Paid {formatInr(b.paidForMonthPaise)} · Due{' '}
-                        {formatInr(b.remainingForMonthPaise)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => void handleDownloadBillPdf(b)}
-                        className="self-start inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline pt-1"
-                      >
-                        <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
-                          download
+                {bills.map((b) => {
+                  const isSelected = b.month === month;
+                  return (
+                    <div
+                      key={b.id}
+                      className={`p-gutter-lg flex items-center justify-between gap-gutter-md ${
+                        isSelected ? 'bg-success-container/40 border-l-4 border-primary' : ''
+                      }`}
+                    >
+                      <div className="flex flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-gutter-xs">
+                          <button
+                            type="button"
+                            onClick={() => setMonth(b.month)}
+                            className="text-left font-headline text-title-md text-on-surface hover:text-primary tabular-nums"
+                          >
+                            {formatMonthLabel(b.month)}
+                          </button>
+                          {isSelected && (
+                            <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm">
+                              Selected
+                            </span>
+                          )}
+                        </div>
+                        <span className="font-body text-body-md text-on-surface-variant tabular-nums">
+                          {formatLitres(b.totalMl)} · Paid {formatInr(b.paidForMonthPaise)} · Due{' '}
+                          {formatInr(b.remainingForMonthPaise)}
                         </span>
-                        <span>Download PDF</span>
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadBillPdf(b)}
+                          className="self-start inline-flex items-center gap-1 font-label text-label-sm text-primary hover:underline pt-1"
+                        >
+                          <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                            download
+                          </span>
+                          <span>Download PDF</span>
+                        </button>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="font-headline text-title-md text-on-surface tabular-nums">
+                          {formatInr(b.finalAmountPaise)}
+                        </span>
+                        <PaymentStatusChip status={b.paymentStatus} />
+                      </div>
                     </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0">
-                      <span className="font-headline text-title-md text-on-surface tabular-nums">
-                        {formatInr(b.finalAmountPaise)}
-                      </span>
-                      <PaymentStatusChip status={b.paymentStatus} />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
@@ -232,7 +313,7 @@ export default function CustomerBillsPage() {
           <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
             <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
               <h2 className="font-headline text-title-lg text-on-surface">
-                Payment Receipts · {formatMonthLabel(month)}
+                Payment Receipts · {monthLabel}
               </h2>
               <span className="font-body text-label-sm text-on-surface-variant">View only</span>
             </header>
@@ -243,7 +324,7 @@ export default function CustomerBillsPage() {
               </p>
             ) : (payData?.payments.length ?? 0) === 0 ? (
               <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                No payments recorded for {formatMonthLabel(month, true)}.
+                No payments recorded for {monthLabel}.
               </p>
             ) : (
               <div className="divide-y divide-outline-variant">

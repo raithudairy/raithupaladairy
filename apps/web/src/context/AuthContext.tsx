@@ -31,6 +31,7 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   refreshMe: () => Promise<PublicUser | null>;
   setSession: (session: AuthResponse) => void;
+  updateUser: (user: PublicUser) => void;
   updateLanguagePreference: (lang: PreferredLanguage) => Promise<void>;
 }
 
@@ -61,6 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(session.accessToken);
     setSessionFlag();
     setUser(session.user);
+  }, []);
+
+  const updateUser = useCallback((nextUser: PublicUser) => {
+    setUser(nextUser);
   }, []);
 
   useEffect(() => {
@@ -171,9 +176,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       refreshMe,
       setSession,
+      updateUser,
       updateLanguagePreference,
     }),
-    [user, isLoading, login, register, logout, refreshMe, setSession, updateLanguagePreference],
+    [user, isLoading, login, register, logout, refreshMe, setSession, updateUser, updateLanguagePreference],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

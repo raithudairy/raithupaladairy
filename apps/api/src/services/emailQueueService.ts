@@ -315,6 +315,124 @@ async function renderQueuedEmail(job: EmailQueueLean): Promise<OutgoingEmail> {
   }
 }
 
+export interface ImmediateSendResult {
+  sent: boolean;
+  error?: string;
+}
+
+/**
+ * Sends a single queued email immediately (used for time-sensitive OTP emails).
+ * Checks the daily quota, updates email_queue status/attempts/lastError, and scrubs OTP payloads.
+ */
+export async function sendEmailQueueJobNow(
+  jobId: Types.ObjectId,
+  options: {
+    sender?: EmailSenderFn;
+    now?: Date;
+    dailyLimit?: number;
+  } = {},
+): Promise<ImmediateSendResult> {
+  const now = options.now ?? new Date();
+  const dailyLimit = options.dailyLimit ?? env.EMAIL_DAILY_LIMIT;
+  const sender = options.sender ?? sendTransactionalEmail;
+  const todayIst = getIstDate(now);
+
+  const claimed = await EmailQueueModel.findOneAndUpdate(
+    { _id: jobId, status: 'pending' },
+    { $set: { status: 'processing' } },
+    { new: true },
+  )
+    .lean<EmailQueueLean>()
+    .exec();
+
+  if (!claimed) {
+    return { sent: false, error: 'Email job could not be claimed.' };
+  }
+
+  const remaining = await getRemainingDailyQuota(now, dailyLimit);
+  if (remaining <= 0) {
+    const limitError = `Daily email limit reached (${dailyLimit}/day).`;
+    console.error(
+      `[email-queue] Immediate send blocked job=${claimed._id.toString()} to=${claimed.to} template=${claimed.template}: ${limitError}`,
+    );
+    await EmailQueueModel.updateOne(
+      { _id: claimed._id },
+      {
+        $set: {
+          status: 'failed',
+          attempts: claimed.attempts + 1,
+          lastError: limitError,
+          ...(claimed.template === 'email_otp'
+            ? { payload: { purpose: claimed.payload.purpose, redacted: true } }
+            : {}),
+        },
+      },
+    ).exec();
+    return { sent: false, error: limitError };
+  }
+
+  try {
+    const outgoing = await renderQueuedEmail(claimed);
+    await sender(outgoing);
+    await EmailQueueModel.updateOne(
+      { _id: claimed._id },
+      {
+        $set: {
+          status: 'sent',
+          sentAt: now,
+          sentDateIst: todayIst,
+          lastError: null,
+          ...(claimed.template === 'email_otp'
+            ? { payload: { purpose: claimed.payload.purpose, redacted: true } }
+            : {}),
+        },
+        $inc: { attempts: 1 },
+      },
+    ).exec();
+    return { sent: true };
+  } catch (err) {
+    const nextAttempts = claimed.attempts + 1;
+    const safeError = redactEmailSecrets(
+      err instanceof Error ? err.message : String(err),
+    ).slice(0, 950);
+
+    console.error(
+      `[email-queue] Immediate send failed job=${claimed._id.toString()} to=${claimed.to} template=${claimed.template} attempt=${nextAttempts}/${claimed.maxAttempts}: ${safeError}`,
+    );
+
+    if (claimed.template === 'email_otp' || nextAttempts >= claimed.maxAttempts) {
+      await EmailQueueModel.updateOne(
+        { _id: claimed._id },
+        {
+          $set: {
+            status: 'failed',
+            attempts: nextAttempts,
+            lastError: safeError,
+            ...(claimed.template === 'email_otp'
+              ? { payload: { purpose: claimed.payload.purpose, redacted: true } }
+              : {}),
+          },
+        },
+      ).exec();
+    } else {
+      const delayMs = getRetryDelayMs(nextAttempts);
+      await EmailQueueModel.updateOne(
+        { _id: claimed._id },
+        {
+          $set: {
+            status: 'pending',
+            attempts: nextAttempts,
+            nextAttemptAt: new Date(now.getTime() + delayMs),
+            lastError: safeError,
+          },
+        },
+      ).exec();
+    }
+
+    return { sent: false, error: safeError };
+  }
+}
+
 export interface ProcessQueueResult {
   sent: number;
   failed: number;
@@ -408,6 +526,9 @@ export async function processEmailQueueBatch(options: {
       ).slice(0, 950);
 
       if (nextAttempts >= claimed.maxAttempts) {
+        console.error(
+          `[email-queue] Job failed permanently job=${claimed._id.toString()} to=${claimed.to} template=${claimed.template} attempts=${nextAttempts}/${claimed.maxAttempts}: ${safeError}`,
+        );
         await EmailQueueModel.updateOne(
           { _id: claimed._id },
           {
@@ -424,13 +545,17 @@ export async function processEmailQueueBatch(options: {
         result.failed += 1;
       } else {
         const delayMs = getRetryDelayMs(nextAttempts);
+        const nextRetryAt = new Date(now.getTime() + delayMs);
+        console.error(
+          `[email-queue] Job send failed; retrying job=${claimed._id.toString()} to=${claimed.to} template=${claimed.template} attempts=${nextAttempts}/${claimed.maxAttempts} nextRetry=${nextRetryAt.toISOString()}: ${safeError}`,
+        );
         await EmailQueueModel.updateOne(
           { _id: claimed._id },
           {
             $set: {
               status: 'pending',
               attempts: nextAttempts,
-              nextAttemptAt: new Date(now.getTime() + delayMs),
+              nextAttemptAt: nextRetryAt,
               lastError: safeError,
             },
           },
@@ -479,27 +604,49 @@ export function stopEmailWorker(): void {
 
 export async function getEmailQueueSummary(): Promise<EmailQueueSummaryDTO> {
   const todayIst = getIstDate();
-  const [pendingCount, processingCount, sentTodayCount, sentTotalCount, failedCount, failedDocs] =
-    await Promise.all([
-      EmailQueueModel.countDocuments({ status: 'pending' }).exec(),
-      EmailQueueModel.countDocuments({ status: 'processing' }).exec(),
-      EmailQueueModel.countDocuments({ status: 'sent', sentDateIst: todayIst }).exec(),
-      EmailQueueModel.countDocuments({ status: 'sent' }).exec(),
-      EmailQueueModel.countDocuments({ status: 'failed' }).exec(),
-      EmailQueueModel.find({ status: 'failed' })
-        .sort({ updatedAt: -1 })
-        .limit(20)
-        .lean<EmailQueueLean[]>()
-        .exec(),
-    ]);
+  const [
+    pendingCount,
+    processingCount,
+    retryingCount,
+    sentTodayCount,
+    sentTotalCount,
+    failedCount,
+    problemDocs,
+  ] = await Promise.all([
+    EmailQueueModel.countDocuments({ status: 'pending' }).exec(),
+    EmailQueueModel.countDocuments({ status: 'processing' }).exec(),
+    EmailQueueModel.countDocuments({
+      status: 'pending',
+      attempts: { $gt: 0 },
+      lastError: { $ne: null },
+    }).exec(),
+    EmailQueueModel.countDocuments({ status: 'sent', sentDateIst: todayIst }).exec(),
+    EmailQueueModel.countDocuments({ status: 'sent' }).exec(),
+    EmailQueueModel.countDocuments({ status: 'failed' }).exec(),
+    EmailQueueModel.find({
+      $or: [
+        { status: 'failed' },
+        { status: 'pending', attempts: { $gt: 0 }, lastError: { $ne: null } },
+      ],
+    })
+      .sort({ status: 1, updatedAt: -1 })
+      .limit(30)
+      .lean<EmailQueueLean[]>()
+      .exec(),
+  ]);
 
-  const recentFailed: EmailQueueFailedItemDTO[] = failedDocs.map((doc) => ({
+  const recentFailed: EmailQueueFailedItemDTO[] = problemDocs.map((doc) => ({
     id: doc._id.toString(),
     to: doc.to,
     template: doc.template,
     subject: doc.subject,
+    status: doc.status,
     attempts: doc.attempts,
     maxAttempts: doc.maxAttempts,
+    nextAttemptAt:
+      doc.status === 'pending' && doc.nextAttemptAt
+        ? new Date(doc.nextAttemptAt).toISOString()
+        : null,
     lastError: doc.lastError ?? null,
     updatedAt: new Date(doc.updatedAt).toISOString(),
   }));
@@ -507,6 +654,7 @@ export async function getEmailQueueSummary(): Promise<EmailQueueSummaryDTO> {
   return {
     pendingCount,
     processingCount,
+    retryingCount,
     sentTodayCount,
     sentTotalCount,
     dailyLimit: env.EMAIL_DAILY_LIMIT,

@@ -561,6 +561,12 @@ export default function AdminPeoplePage() {
                       onClick={() => {
                         if (person.role === 'customer') {
                           navigate(`/admin/people/customers/${person.id}`);
+                        } else if (person.role === 'farmer') {
+                          navigate(`/admin/people/farmers/${person.id}`);
+                        } else if (person.role === 'delivery') {
+                          navigate(`/admin/people/delivery/${person.id}`);
+                        } else if (person.role === 'buffalo') {
+                          navigate(`/admin/people/buffalo/${person.id}`);
                         } else {
                           setDetailPerson(person);
                         }
@@ -715,6 +721,12 @@ export default function AdminPeoplePage() {
                     onClick={() => {
                       if (person.role === 'customer') {
                         navigate(`/admin/people/customers/${person.id}`);
+                      } else if (person.role === 'farmer') {
+                        navigate(`/admin/people/farmers/${person.id}`);
+                      } else if (person.role === 'delivery') {
+                        navigate(`/admin/people/delivery/${person.id}`);
+                      } else if (person.role === 'buffalo') {
+                        navigate(`/admin/people/buffalo/${person.id}`);
                       } else {
                         setDetailPerson(person);
                       }

@@ -11,8 +11,12 @@ import {
 import { env } from '../config/env.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { OtpCodeModel } from '../models/OtpCode.js';
-import { enqueueEmail } from './emailQueueService.js';
+import type { EmailSenderFn } from './emailClient.js';
+import { enqueueEmail, sendEmailQueueJobNow } from './emailQueueService.js';
 import { buildOtpEmail } from './emailTemplates.js';
+
+export const OTP_SEND_FAILED_MESSAGE =
+  'We could not send the code. Please try again in a few minutes or contact the admin.';
 
 export function generateOtpCode(): string {
   return String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
@@ -39,14 +43,16 @@ export function timingSafeHexEqual(a: string, b: string): boolean {
 
 export interface IssueOtpResult {
   sent: boolean;
-  reason?: 'cooldown' | 'window_limit';
+  reason?: 'cooldown' | 'window_limit' | 'send_failed';
   retryAfterSeconds?: number;
   expiresAt?: Date;
+  error?: string;
 }
 
 /**
- * Generates, hashes, stores, and queues a 6-digit OTP email.
- * Enforces 60s resend cooldown and max 3 sends per 15-minute rolling window.
+ * Generates, hashes, stores, and IMMEDIATELY sends a 6-digit OTP email.
+ * Enforces 60s resend cooldown and max 3 sends per 15-minute rolling window,
+ * counting ONLY OTPs whose email was actually sent (`sentAt != null`).
  */
 export async function issueOtpForUser(params: {
   userId: Types.ObjectId;
@@ -55,23 +61,27 @@ export async function issueOtpForUser(params: {
   purpose: OtpPurpose;
   now?: Date;
   throwOnRateLimit?: boolean;
+  throwOnSendFailure?: boolean;
+  sender?: EmailSenderFn;
+  dailyLimit?: number;
 }): Promise<IssueOtpResult> {
   const now = params.now ?? new Date();
   const normalizedEmail = params.email.trim().toLowerCase();
   const windowStart = new Date(now.getTime() - OTP_WINDOW_MINUTES * 60_000);
 
-  const recentOtps = await OtpCodeModel.find({
+  // Count ONLY OTPs that were actually delivered (`sentAt != null`)
+  const recentSentOtps = await OtpCodeModel.find({
     userId: params.userId,
     purpose: params.purpose,
-    createdAt: { $gte: windowStart },
+    sentAt: { $ne: null, $gte: windowStart },
   })
-    .sort({ createdAt: -1 })
-    .lean<{ createdAt: Date }[]>()
+    .sort({ sentAt: -1 })
+    .lean<{ sentAt: Date }[]>()
     .exec();
 
-  if (recentOtps.length > 0) {
-    const lastCreated = new Date(recentOtps[0]!.createdAt);
-    const elapsedSec = Math.floor((now.getTime() - lastCreated.getTime()) / 1000);
+  if (recentSentOtps.length > 0) {
+    const lastSentAt = new Date(recentSentOtps[0]!.sentAt);
+    const elapsedSec = Math.floor((now.getTime() - lastSentAt.getTime()) / 1000);
     if (elapsedSec < OTP_RESEND_COOLDOWN_SECONDS) {
       const retryAfterSeconds = OTP_RESEND_COOLDOWN_SECONDS - elapsedSec;
       if (params.throwOnRateLimit) {
@@ -85,29 +95,24 @@ export async function issueOtpForUser(params: {
     }
   }
 
-  if (recentOtps.length >= OTP_MAX_SENDS_PER_WINDOW) {
-    const oldestInWindow = new Date(recentOtps[recentOtps.length - 1]!.createdAt);
+  if (recentSentOtps.length >= OTP_MAX_SENDS_PER_WINDOW) {
+    const oldestInWindow = new Date(recentSentOtps[recentSentOtps.length - 1]!.sentAt);
     const retryAfterSeconds = Math.max(
       1,
       Math.ceil(
         (oldestInWindow.getTime() + OTP_WINDOW_MINUTES * 60_000 - now.getTime()) / 1000,
       ),
     );
+    const minutesRemaining = Math.max(1, Math.ceil(retryAfterSeconds / 60));
     if (params.throwOnRateLimit) {
       throw new HttpError(
         429,
-        'Maximum OTP requests reached. Please try again later.',
+        `Maximum OTP requests reached. Please try again in ${minutesRemaining} minute${minutesRemaining === 1 ? '' : 's'}.`,
         { code: 'OTP_RESEND_LIMIT', retryAfterSeconds },
       );
     }
     return { sent: false, reason: 'window_limit', retryAfterSeconds };
   }
-
-  // Invalidate any previously unconsumed OTPs for the same user & purpose
-  await OtpCodeModel.updateMany(
-    { userId: params.userId, purpose: params.purpose, consumedAt: null },
-    { $set: { consumedAt: now } },
-  ).exec();
 
   const code = generateOtpCode();
   const codeHash = hashOtpCode({
@@ -118,13 +123,14 @@ export async function issueOtpForUser(params: {
   });
   const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MINUTES * 60_000);
 
-  await OtpCodeModel.create({
+  const otpDoc = await OtpCodeModel.create({
     userId: params.userId,
     email: normalizedEmail,
     purpose: params.purpose,
     codeHash,
     attempts: 0,
     maxAttempts: OTP_MAX_ATTEMPTS,
+    sentAt: null,
     expiresAt,
     consumedAt: null,
     createdAt: now,
@@ -138,13 +144,14 @@ export async function issueOtpForUser(params: {
     expiryMinutes: OTP_EXPIRY_MINUTES,
   });
 
-  // Priority 1 so time-sensitive OTPs always jump ahead of bulk bill emails
-  await enqueueEmail({
+  // Priority 1 in email_queue, sent immediately below instead of waiting for worker tick
+  const job = await enqueueEmail({
     to: normalizedEmail,
     template: 'email_otp',
     subject: tpl.subject,
     priority: 1,
     maxAttempts: 3,
+    nextAttemptAt: now,
     payload: {
       recipientName: params.recipientName,
       code,
@@ -152,6 +159,39 @@ export async function issueOtpForUser(params: {
       expiryMinutes: OTP_EXPIRY_MINUTES,
     },
   });
+
+  const sendResult = await sendEmailQueueJobNow(job._id, {
+    now,
+    sender: params.sender,
+    dailyLimit: params.dailyLimit,
+  });
+
+  if (!sendResult.sent) {
+    // Invalidate unsent OTP and keep sentAt = null so failed sends NEVER count toward limits
+    await OtpCodeModel.updateOne(
+      { _id: otpDoc._id },
+      { $set: { consumedAt: now, sentAt: null } },
+    ).exec();
+
+    if (params.throwOnSendFailure) {
+      throw new HttpError(502, OTP_SEND_FAILED_MESSAGE, { code: 'OTP_SEND_FAILED' });
+    }
+    return { sent: false, reason: 'send_failed', error: sendResult.error };
+  }
+
+  // Email delivered — stamp sentAt and invalidate any earlier unconsumed OTPs
+  await Promise.all([
+    OtpCodeModel.updateOne({ _id: otpDoc._id }, { $set: { sentAt: now } }).exec(),
+    OtpCodeModel.updateMany(
+      {
+        userId: params.userId,
+        purpose: params.purpose,
+        consumedAt: null,
+        _id: { $ne: otpDoc._id },
+      },
+      { $set: { consumedAt: now } },
+    ).exec(),
+  ]);
 
   return { sent: true, expiresAt };
 }
@@ -180,9 +220,10 @@ export async function verifyOtpForUser(params: {
   const record = await OtpCodeModel.findOne({
     userId: params.userId,
     purpose: params.purpose,
+    sentAt: { $ne: null },
     consumedAt: null,
   })
-    .sort({ createdAt: -1 })
+    .sort({ sentAt: -1 })
     .exec();
 
   if (!record) {

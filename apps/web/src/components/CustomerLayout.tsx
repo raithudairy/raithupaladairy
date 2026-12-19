@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { formatIstShortDate, formatMonthLabel, shiftMonth } from '@raithupaladairy/shared';
 import { useAuth } from '../context/AuthContext';
+import NotificationBell from './NotificationBell';
 
 const NAV_ITEMS = [
   { to: '/customer', label: 'Home', mobileLabel: 'Home', icon: 'home', end: true },
@@ -121,6 +122,8 @@ export default function CustomerLayout({
                 </button>
               </div>
             )}
+
+            <NotificationBell compact />
 
             <Link
               to="/customer/profile"

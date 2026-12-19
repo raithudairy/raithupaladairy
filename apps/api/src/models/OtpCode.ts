@@ -12,6 +12,7 @@ export interface IOtpCode {
   codeHash: string;
   attempts: number;
   maxAttempts: number;
+  sentAt: Date | null;
   expiresAt: Date;
   consumedAt: Date | null;
   createdAt: Date;
@@ -28,6 +29,7 @@ const otpCodeSchema = new mongoose.Schema<IOtpCode>(
     codeHash: { type: String, required: true },
     attempts: { type: Number, default: 0, min: 0 },
     maxAttempts: { type: Number, default: OTP_MAX_ATTEMPTS, min: 1 },
+    sentAt: { type: Date, default: null },
     expiresAt: { type: Date, required: true },
     consumedAt: { type: Date, default: null },
   },
@@ -40,6 +42,7 @@ const otpCodeSchema = new mongoose.Schema<IOtpCode>(
 const OTP_RETENTION_TTL_SECONDS = 24 * 60 * 60; // 1 day
 
 otpCodeSchema.index({ userId: 1, purpose: 1, consumedAt: 1, createdAt: -1 });
+otpCodeSchema.index({ userId: 1, purpose: 1, sentAt: -1 });
 otpCodeSchema.index(
   { consumedAt: 1 },
   {

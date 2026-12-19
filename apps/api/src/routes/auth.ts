@@ -339,13 +339,14 @@ export function createAuthRouter(rateLimitConfig: RateLimitConfig): Router {
           Boolean(user.email);
 
         if (eligible && user.email) {
-          // Do NOT throw on cooldown/window limit so responses stay identical (anti-enumeration)
+          // Do NOT throw on cooldown/window limit or send failure so responses stay identical (anti-enumeration)
           await issueOtpForUser({
             userId: user._id,
             recipientName: user.name,
             email: user.email,
             purpose: 'reset_password',
             throwOnRateLimit: false,
+            throwOnSendFailure: false,
           });
         }
 

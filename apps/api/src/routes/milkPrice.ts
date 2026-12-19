@@ -87,19 +87,35 @@ milkPriceRouter.put(
     try {
       const currentIstMonth = getIstMonth();
       const { pricePaisePerLitre, month } = req.body as UpdateMilkPriceInput;
+      const targetMonth = month ?? currentIstMonth;
 
-      // Spec rule: changing the milk price affects the CURRENT month only. Past months are immutable.
-      if (month && month !== currentIstMonth) {
+      if (targetMonth > currentIstMonth) {
         throw new HttpError(
           400,
-          `Milk price can only be updated for the current month (${currentIstMonth}). Past months cannot be changed.`,
-          { code: 'PAST_MONTH_IMMUTABLE' },
+          `Milk price cannot be set for a future month (${targetMonth}).`,
+          { code: 'FUTURE_MONTH_FORBIDDEN' },
         );
+      }
+
+      // Spec rule: past months that already have a saved price are immutable.
+      // Only allow setting the initial price for a past month that has no row yet (e.g. backfilling before first bill).
+      if (targetMonth < currentIstMonth) {
+        const existing = await MilkPriceModel.findOne({ month: targetMonth })
+          .select('_id')
+          .lean()
+          .exec();
+        if (existing) {
+          throw new HttpError(
+            400,
+            `Milk price can only be updated for the current month (${currentIstMonth}). Past months cannot be changed.`,
+            { code: 'PAST_MONTH_IMMUTABLE' },
+          );
+        }
       }
 
       const now = new Date();
       const updated = await MilkPriceModel.findOneAndUpdate(
-        { month: currentIstMonth },
+        { month: targetMonth },
         {
           $set: {
             pricePaisePerLitre,
@@ -129,7 +145,7 @@ milkPriceRouter.put(
       const actorMap = new Map(actors.map((a) => [a._id.toString(), a.name]));
 
       const response: MilkPriceResponse = {
-        month: currentIstMonth,
+        month: targetMonth,
         currentIstMonth,
         pricePaisePerLitre: updated.pricePaisePerLitre,
         isInherited: false,

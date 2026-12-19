@@ -14,6 +14,7 @@ import {
   isFutureIstDate,
   paiseToRupees,
   rupeesToPaise,
+  shiftMonth,
   type BillDTO,
   type CustomerMilkEntriesResponse,
   type CustomerPaymentDTO,
@@ -37,6 +38,7 @@ function getInitials(name: string): string {
   return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
 }
 
+const MIN_MILK_MONTH = '2020-01';
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 const METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: 'Cash',
@@ -57,16 +59,20 @@ export default function AdminCustomerDetailPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; isError?: boolean } | null>(null);
   const [busyAction, setBusyAction] = useState(false);
 
   // Add Milk Dialog (multi-day calendar + additive quantity builder)
   const [addMilkOpen, setAddMilkOpen] = useState(false);
+  const [addMilkMonth, setAddMilkMonth] = useState(getIstMonth());
+  const [addMilkEntries, setAddMilkEntries] = useState<MilkEntryDTO[]>([]);
+  const [addMilkEntriesLoading, setAddMilkEntriesLoading] = useState(false);
   const [milkSession, setMilkSession] = useState<MilkSession>('morning');
   const [quantityMl, setQuantityMl] = useState<number>(1000);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [addMilkError, setAddMilkError] = useState<string | null>(null);
   const [savingMilk, setSavingMilk] = useState(false);
+  const [billRegenNote, setBillRegenNote] = useState<string | null>(null);
 
   // Edit / Delete Milk Entry
   const [editEntry, setEditEntry] = useState<MilkEntryDTO | null>(null);
@@ -91,9 +97,12 @@ export default function AdminCustomerDetailPage() {
   // Receipt modal
   const [receipt, setReceipt] = useState<ReceiptDTO | null>(null);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 4000);
+  const showToast = useCallback((text: string, isError = false) => {
+    setToast({ text, isError });
+    window.setTimeout(
+      () => setToast((prev) => (prev?.text === text ? null : prev)),
+      isError ? 6000 : 4000,
+    );
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -129,15 +138,39 @@ export default function AdminCustomerDetailPage() {
     void loadAll();
   }, [loadAll]);
 
+  const currentIstMonth = getIstMonth();
+
+  // Load taken entries whenever the dialog month changes
+  const loadDialogMonthEntries = useCallback(
+    async (targetMonth: string) => {
+      if (!customerId) return;
+      setAddMilkEntriesLoading(true);
+      try {
+        const res = await apiFetch<CustomerMilkEntriesResponse>(
+          `/customers/${customerId}/milk-entries?month=${encodeURIComponent(targetMonth)}`,
+        );
+        setAddMilkEntries(res.entries);
+      } catch (err) {
+        setAddMilkError(
+          err instanceof ApiError ? err.message : 'Failed to load entries for selected month',
+        );
+        setAddMilkEntries([]);
+      } finally {
+        setAddMilkEntriesLoading(false);
+      }
+    },
+    [customerId],
+  );
+
   const takenDatesForSession = useMemo(() => {
     const set = new Set<string>();
-    for (const e of milkData?.entries ?? []) {
+    for (const e of addMilkEntries) {
       if (e.session === milkSession) set.add(e.date);
     }
     return set;
-  }, [milkData, milkSession]);
+  }, [addMilkEntries, milkSession]);
 
-  const calendarDays = useMemo(() => getDaysInMonth(month), [month]);
+  const calendarDays = useMemo(() => getDaysInMonth(addMilkMonth), [addMilkMonth]);
   const leadingBlankCount = useMemo(() => {
     const first = calendarDays[0];
     if (!first) return 0;
@@ -151,11 +184,28 @@ export default function AdminCustomerDetailPage() {
     );
   };
 
+  const changeDialogMonth = (delta: number) => {
+    const next = shiftMonth(addMilkMonth, delta);
+    if (next < MIN_MILK_MONTH || next > currentIstMonth) return;
+    setAddMilkMonth(next);
+    setSelectedDates([]);
+    setAddMilkError(null);
+    void loadDialogMonthEntries(next);
+  };
+
   const openAddMilk = () => {
+    const startMonth = month > currentIstMonth ? currentIstMonth : month < MIN_MILK_MONTH ? MIN_MILK_MONTH : month;
     setMilkSession('morning');
     setQuantityMl(1000);
     setSelectedDates([]);
     setAddMilkError(null);
+    setAddMilkMonth(startMonth);
+    if (startMonth === month && milkData) {
+      setAddMilkEntries(milkData.entries);
+    } else {
+      setAddMilkEntries([]);
+      void loadDialogMonthEntries(startMonth);
+    }
     setAddMilkOpen(true);
   };
 
@@ -183,11 +233,21 @@ export default function AdminCustomerDetailPage() {
           dates: selectedDates,
         }),
       });
+      const savedMonthHasBill = allBills.some((b) => b.month === addMilkMonth);
       setAddMilkOpen(false);
+      if (savedMonthHasBill) {
+        setBillRegenNote('A bill exists for this month. Regenerate it to include this entry.');
+      } else {
+        setBillRegenNote(null);
+      }
       showToast(
-        `Added ${formatLitres(quantityMl)} (${milkSession}) for ${selectedDates.length} day${selectedDates.length === 1 ? '' : 's'}.`,
+        `Added ${formatLitres(quantityMl)} (${milkSession}) for ${selectedDates.length} day${selectedDates.length === 1 ? '' : 's'} in ${formatMonthLabel(addMilkMonth)}.`,
       );
-      await loadAll();
+      if (addMilkMonth !== month) {
+        setMonth(addMilkMonth);
+      } else {
+        await loadAll();
+      }
     } catch (err) {
       setAddMilkError(err instanceof ApiError ? err.message : 'Could not save milk entries');
     } finally {
@@ -207,7 +267,7 @@ export default function AdminCustomerDetailPage() {
       showToast('Milk entry updated.');
       await loadAll();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Could not update entry');
+      showToast(err instanceof ApiError ? err.message : 'Could not update entry', true);
     }
   };
 
@@ -219,7 +279,7 @@ export default function AdminCustomerDetailPage() {
       showToast('Milk entry permanently deleted.');
       await loadAll();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Could not delete entry');
+      showToast(err instanceof ApiError ? err.message : 'Could not delete entry', true);
       setDeleteEntryTarget(null);
     }
   };
@@ -240,13 +300,14 @@ export default function AdminCustomerDetailPage() {
           { method: 'POST' },
         );
         showToast(`Bill regenerated for ${formatMonthLabel(month, true)}.`);
+        setBillRegenNote(null);
         if (res.affectedLaterMonths.length > 0) {
           setRegenWarning(res.affectedLaterMonths);
         }
       }
       await loadAll();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Could not generate bill');
+      showToast(err instanceof ApiError ? err.message : 'Could not generate bill', true);
     } finally {
       setBusyAction(false);
     }
@@ -259,7 +320,7 @@ export default function AdminCustomerDetailPage() {
         `${person?.name ?? 'Customer'}-${targetBill.month}.pdf`,
       );
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Could not download PDF');
+      showToast(err instanceof ApiError ? err.message : 'Could not download PDF', true);
     }
   };
 
@@ -339,7 +400,7 @@ export default function AdminCustomerDetailPage() {
       showToast('Payment deleted and reversed on ledger.');
       await loadAll();
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Could not delete payment');
+      showToast(err instanceof ApiError ? err.message : 'Could not delete payment', true);
       setDeletePayTarget(null);
     }
   };
@@ -351,7 +412,7 @@ export default function AdminCustomerDetailPage() {
       );
       setReceipt(res.receipt);
     } catch (err) {
-      showToast(err instanceof ApiError ? err.message : 'Could not load receipt');
+      showToast(err instanceof ApiError ? err.message : 'Could not load receipt', true);
     }
   };
 
@@ -377,12 +438,40 @@ export default function AdminCustomerDetailPage() {
           </Link>
         </div>
 
-        {toast && (
+        {billRegenNote && (
           <div
             role="status"
-            className="rounded-md bg-success-container text-on-success-container border border-primary/20 px-gutter-md py-3 flex items-center justify-between gap-gutter-sm font-label text-label-md"
+            className="rounded-md bg-warning-container text-on-warning-container border border-accent/40 px-gutter-md py-3 flex items-center justify-between gap-gutter-sm font-label text-label-md"
           >
-            <span>{toast}</span>
+            <div className="flex items-center gap-gutter-xs">
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                info
+              </span>
+              <span>{billRegenNote}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBillRegenNote(null)}
+              aria-label="Dismiss note"
+              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container-lowest/60"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                close
+              </span>
+            </button>
+          </div>
+        )}
+
+        {toast && (
+          <div
+            role={toast.isError ? 'alert' : 'status'}
+            className={
+              toast.isError
+                ? 'rounded-md bg-error-container text-on-error-container border border-error/30 px-gutter-md py-3 flex items-center justify-between gap-gutter-sm font-label text-label-md'
+                : 'rounded-md bg-success-container text-on-success-container border border-primary/20 px-gutter-md py-3 flex items-center justify-between gap-gutter-sm font-label text-label-md'
+            }
+          >
+            <span>{toast.text}</span>
             <button
               type="button"
               onClick={() => setToast(null)}
@@ -535,13 +624,21 @@ export default function AdminCustomerDetailPage() {
                   )}
                 </div>
                 <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-                  {bill
-                    ? `${formatInr(bill.paidForMonthPaise)} paid · ${formatInr(bill.remainingForMonthPaise)} pending`
-                    : `Est. milk charges: ${
-                        milkData?.estimatedChargesPaise != null
-                          ? formatInr(milkData.estimatedChargesPaise)
-                          : 'Set milk price'
-                      }`}
+                  {bill ? (
+                    `${formatInr(bill.paidForMonthPaise)} paid · ${formatInr(bill.remainingForMonthPaise)} pending`
+                  ) : milkData?.estimatedChargesPaise != null ? (
+                    `Est. milk charges: ${formatInr(milkData.estimatedChargesPaise)}`
+                  ) : (
+                    <>
+                      Est. milk charges:{' '}
+                      <Link
+                        to={`/admin/global?month=${month}`}
+                        className="font-label text-label-md text-primary hover:underline"
+                      >
+                        Set milk price for {monthLabel}
+                      </Link>
+                    </>
+                  )}
                 </span>
               </article>
 
@@ -776,14 +873,40 @@ export default function AdminCustomerDetailPage() {
             className="w-full max-w-lg bg-surface-container-lowest rounded-lg border border-outline-variant shadow-lg p-gutter-lg flex flex-col gap-gutter-md my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <header className="flex items-center justify-between gap-gutter-sm">
-              <div>
+            <header className="flex items-start justify-between gap-gutter-sm">
+              <div className="flex flex-col gap-gutter-xs min-w-0">
                 <h2 id="addMilkTitle" className="font-headline text-headline-sm text-on-surface">
                   Add Milk Entry
                 </h2>
-                <p className="font-body text-label-sm text-on-surface-variant">
-                  {person?.name} · {formatMonthLabel(month, true)}
-                </p>
+                <div className="flex flex-wrap items-center gap-gutter-xs">
+                  <span className="font-body text-label-md text-on-surface-variant">
+                    {person?.name} · {formatMonthLabel(addMilkMonth, true)}
+                  </span>
+                  <div className="inline-flex items-center gap-0.5 min-h-[36px] px-1 rounded-full bg-surface-container border border-outline-variant">
+                    <button
+                      type="button"
+                      disabled={addMilkMonth <= MIN_MILK_MONTH || addMilkEntriesLoading}
+                      aria-label="Previous month in dialog"
+                      onClick={() => changeDialogMonth(-1)}
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        chevron_left
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={addMilkMonth >= currentIstMonth || addMilkEntriesLoading}
+                      aria-label="Next month in dialog"
+                      onClick={() => changeDialogMonth(1)}
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        chevron_right
+                      </span>
+                    </button>
+                  </div>
+                </div>
               </div>
               <button
                 type="button"
@@ -869,7 +992,9 @@ export default function AdminCustomerDetailPage() {
                     Pick days ({selectedDates.length} selected)
                   </span>
                   <span className="font-body text-label-sm text-on-surface-variant">
-                    Taken &amp; future days disabled
+                    {addMilkEntriesLoading
+                      ? 'Loading taken days...'
+                      : 'Taken & future days disabled'}
                   </span>
                 </div>
                 <div className="grid grid-cols-7 gap-1 text-center">

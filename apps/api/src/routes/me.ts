@@ -130,6 +130,7 @@ export function createMeRouter(rateLimitConfig: RateLimitConfig): Router {
           email,
           purpose: 'verify_email',
           throwOnRateLimit: true,
+          throwOnSendFailure: true,
         });
 
         const payload: OtpRequestResponse = {

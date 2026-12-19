@@ -723,6 +723,32 @@ describe('Phase 1 API', () => {
         .get(`/settings/milk-price?month=${prevMonth}`)
         .set('Authorization', `Bearer ${token}`);
       expect(pastAfter.body.pricePaisePerLitre).toBe(7000);
+
+      // Unconfigured earlier month can receive its initial price ONCE, then becomes immutable
+      const twoMonthsAgo = shiftMonth(currentMonth, -2);
+      const initialPast = await request(app)
+        .put('/settings/milk-price')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ month: twoMonthsAgo, pricePaisePerLitre: 6800 });
+      expect(initialPast.status).toBe(200);
+      expect(initialPast.body.month).toBe(twoMonthsAgo);
+      expect(initialPast.body.pricePaisePerLitre).toBe(6800);
+
+      const editLockedPast = await request(app)
+        .put('/settings/milk-price')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ month: twoMonthsAgo, pricePaisePerLitre: 7500 });
+      expect(editLockedPast.status).toBe(400);
+      expect(editLockedPast.body.error.code).toBe('PAST_MONTH_IMMUTABLE');
+
+      // Future month is always rejected
+      const futureMonth = shiftMonth(currentMonth, 1);
+      const futurePut = await request(app)
+        .put('/settings/milk-price')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ month: futureMonth, pricePaisePerLitre: 9000 });
+      expect(futurePut.status).toBe(400);
+      expect(futurePut.body.error.code).toBe('FUTURE_MONTH_FORBIDDEN');
     });
 
     it('seeds first admin idempotently and supports --reset-password recovery clearing lockouts', async () => {

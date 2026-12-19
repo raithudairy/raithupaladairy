@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
+  MONTH_REGEX,
   formatInr,
+  formatIstDateTime,
+  formatIstTime,
   formatLitres,
   formatMonthLabel,
   getIstMonth,
@@ -9,16 +13,26 @@ import {
   shiftMonth,
   type BulkBillGenerateResponse,
   type BulkBillPreviewResponse,
+  type EmailQueueSummaryDTO,
   type MilkPriceResponse,
+  type NotificationDTO,
+  type NotificationsListResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
 import { ApiError, apiFetch } from '../lib/api';
+import { getNotificationVisual } from '../lib/notifications';
 
 export default function AdminGlobalPage() {
-  const [month, setMonth] = useState(getIstMonth());
+  const [searchParams] = useSearchParams();
+  const initialMonthParam = searchParams.get('month');
+  const initialMonth =
+    initialMonthParam && MONTH_REGEX.test(initialMonthParam)
+      ? initialMonthParam
+      : getIstMonth();
+  const [month, setMonth] = useState(initialMonth);
 
   // Bulk Generate Bills state
-  const [billMonth, setBillMonth] = useState(getIstMonth());
+  const [billMonth, setBillMonth] = useState(initialMonth);
   const [preview, setPreview] = useState<BulkBillPreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -31,6 +45,19 @@ export default function AdminGlobalPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Notifications state (Phase 3)
+  const [notifications, setNotifications] = useState<NotificationDTO[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [notifLoading, setNotifLoading] = useState(true);
+  const [markingAll, setMarkingAll] = useState(false);
+
+  // Email Queue state (Phase 3)
+  const [emailSummary, setEmailSummary] = useState<EmailQueueSummaryDTO | null>(null);
+  const [emailLoading, setEmailLoading] = useState(true);
+  const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const monthOptions = [0, -1, -2, -3, -4, -5].map((d) => shiftMonth(getIstMonth(), d));
 
@@ -69,6 +96,33 @@ export default function AdminGlobalPage() {
     }
   }, [month]);
 
+  const loadNotifications = useCallback(async () => {
+    setNotifLoading(true);
+    try {
+      const data = await apiFetch<NotificationsListResponse>(
+        `/notifications?unreadOnly=${unreadOnly ? 'true' : 'false'}&limit=50`,
+      );
+      setNotifications(data.items);
+      setUnreadCount(data.unreadCount);
+    } catch {
+      // Keep previous list on transient error
+    } finally {
+      setNotifLoading(false);
+    }
+  }, [unreadOnly]);
+
+  const loadEmailSummary = useCallback(async () => {
+    setEmailLoading(true);
+    try {
+      const data = await apiFetch<EmailQueueSummaryDTO>('/admin/email-queue/summary');
+      setEmailSummary(data);
+    } catch {
+      // Keep previous summary on transient error
+    } finally {
+      setEmailLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadPreview();
   }, [loadPreview]);
@@ -76,6 +130,55 @@ export default function AdminGlobalPage() {
   useEffect(() => {
     void loadMilkPrice();
   }, [loadMilkPrice]);
+
+  useEffect(() => {
+    void loadNotifications();
+  }, [loadNotifications]);
+
+  useEffect(() => {
+    void loadEmailSummary();
+  }, [loadEmailSummary]);
+
+  const handleMarkRead = async (item: NotificationDTO) => {
+    if (item.isRead) return;
+    try {
+      await apiFetch(`/notifications/${item.id}/read`, { method: 'PATCH' });
+      await loadNotifications();
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0) return;
+    setMarkingAll(true);
+    try {
+      await apiFetch('/notifications/read-all', { method: 'POST' });
+      await loadNotifications();
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  const handleRetryEmail = async (id: string) => {
+    setEmailMsg(null);
+    setRetryingId(id);
+    try {
+      const res = await apiFetch<{ ok: boolean; summary: EmailQueueSummaryDTO }>(
+        `/admin/email-queue/${id}/retry`,
+        { method: 'POST' },
+      );
+      setEmailSummary(res.summary);
+      setEmailMsg({ ok: true, text: 'Email re-queued for sending.' });
+    } catch (err) {
+      setEmailMsg({
+        ok: false,
+        text: err instanceof ApiError ? err.message : 'Could not retry email.',
+      });
+    } finally {
+      setRetryingId(null);
+    }
+  };
 
   const handleConfirmBulkBills = async () => {
     setBillMsg(null);
@@ -90,6 +193,7 @@ export default function AdminGlobalPage() {
         text: `Generated ${res.createdCount} bill${res.createdCount === 1 ? '' : 's'} for ${formatMonthLabel(res.month, true)} (${res.skippedCount} already existed and were skipped).`,
       });
       await loadPreview();
+      await loadEmailSummary();
     } catch (err) {
       setBillMsg({
         ok: false,
@@ -102,6 +206,11 @@ export default function AdminGlobalPage() {
 
   const currentIstMonth = priceData?.currentIstMonth ?? getIstMonth();
   const isCurrentMonth = month === currentIstMonth;
+  const isPastMonth = month < currentIstMonth;
+  const hasExactSavedRow = Boolean(
+    priceData && !priceData.isInherited && priceData.effectiveMonth === month,
+  );
+  const canEditPrice = isCurrentMonth || (isPastMonth && !hasExactSavedRow);
 
   const handleUpdate = async (e: FormEvent) => {
     e.preventDefault();
@@ -119,7 +228,7 @@ export default function AdminGlobalPage() {
       const updated = await apiFetch<MilkPriceResponse>('/settings/milk-price', {
         method: 'PUT',
         body: JSON.stringify({
-          month: currentIstMonth,
+          month,
           pricePaisePerLitre: rupeesToPaise(parsed),
         }),
       });
@@ -130,9 +239,12 @@ export default function AdminGlobalPage() {
           : '',
       );
       setSuccess(
-        `Updated ${formatMonthLabel(currentIstMonth)} milk price to ${formatInr(updated.pricePaisePerLitre ?? 0)} / L. Past months remain unchanged.`,
+        isCurrentMonth
+          ? `Updated ${formatMonthLabel(month)} milk price to ${formatInr(updated.pricePaisePerLitre ?? 0)} / L. Past months remain unchanged.`
+          : `Saved initial ${formatMonthLabel(month)} milk price as ${formatInr(updated.pricePaisePerLitre ?? 0)} / L. Past months cannot be edited again once saved.`,
       );
       await loadPreview();
+      await loadEmailSummary();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update milk price');
     } finally {
@@ -289,8 +401,9 @@ export default function AdminGlobalPage() {
               <div>
                 <h2 className="font-headline text-title-lg text-on-surface">Milk price</h2>
                 <p className="font-body text-body-md text-on-surface-variant">
-                  One customer price per month. Changing it affects the current month only (
-                  {formatMonthLabel(currentIstMonth, true)}).
+                  {isPastMonth && !hasExactSavedRow
+                    ? `No price is saved for ${formatMonthLabel(month, true)} yet. Set its initial price once to generate bills — after saving, it cannot be changed.`
+                    : `One customer price per month. Changing it affects the current month only (${formatMonthLabel(currentIstMonth, true)}).`}
                 </p>
               </div>
               {priceData?.isInherited && priceData.effectiveMonth && (
@@ -325,14 +438,16 @@ export default function AdminGlobalPage() {
                 <span className="font-label text-label-md text-on-surface-variant">
                   {isCurrentMonth
                     ? `Current price per litre (₹) · ${formatMonthLabel(month)}`
-                    : `Price per litre (₹) · ${formatMonthLabel(month)} (read-only)`}
+                    : canEditPrice
+                      ? `Initial price per litre (₹) · ${formatMonthLabel(month)} (not set yet)`
+                      : `Price per litre (₹) · ${formatMonthLabel(month)} (read-only)`}
                 </span>
                 <input
                   type="number"
                   step="0.5"
                   min="1"
                   autoComplete="off"
-                  disabled={loading || !isCurrentMonth}
+                  disabled={loading || !canEditPrice}
                   value={rupeeInput}
                   onChange={(e) => {
                     setRupeeInput(e.target.value);
@@ -344,10 +459,12 @@ export default function AdminGlobalPage() {
               </label>
               <button
                 type="submit"
-                disabled={loading || saving || !isCurrentMonth}
+                disabled={loading || saving || !canEditPrice}
                 className="min-h-[48px] px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
               >
-                <span>{saving ? 'Updating...' : 'Update'}</span>
+                <span>
+                  {saving ? 'Saving...' : isCurrentMonth ? 'Update' : 'Save price'}
+                </span>
               </button>
             </form>
           </div>
@@ -369,13 +486,263 @@ export default function AdminGlobalPage() {
           </div>
         </article>
 
+        {/* (4) Notifications (matches docs/design/admin_global/code.html) */}
+        <article
+          id="notifications"
+          className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md"
+        >
+          <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <h2 className="font-headline text-title-lg text-on-surface">Notifications</h2>
+              {unreadCount > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-error text-on-error font-label text-label-sm tabular-nums">
+                  {unreadCount} unread
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-gutter-sm">
+              <button
+                type="button"
+                aria-pressed={unreadOnly}
+                onClick={() => setUnreadOnly((prev) => !prev)}
+                className={
+                  unreadOnly
+                    ? 'min-h-[40px] px-3 rounded-full bg-primary text-on-primary border border-primary font-label text-label-sm'
+                    : 'min-h-[40px] px-3 rounded-full bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm'
+                }
+              >
+                Unread only
+              </button>
+              <button
+                type="button"
+                disabled={unreadCount === 0 || markingAll}
+                onClick={() => void handleMarkAllRead()}
+                className="min-h-[40px] px-3 rounded-md text-primary font-label text-label-md hover:bg-success-container disabled:opacity-50"
+              >
+                {markingAll ? 'Marking...' : 'Mark all as read'}
+              </button>
+            </div>
+          </header>
+
+          {notifLoading ? (
+            <p className="font-body text-body-md text-on-surface-variant py-gutter-sm">
+              Loading notifications...
+            </p>
+          ) : notifications.length === 0 ? (
+            <p className="font-body text-body-md text-on-surface-variant py-gutter-sm">
+              {unreadOnly ? 'No unread notifications.' : 'No notifications yet.'}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-gutter-sm">
+              {notifications.map((item) => {
+                const visual = getNotificationVisual(item.type);
+                return (
+                  <li
+                    key={item.id}
+                    className={`p-gutter-md rounded-md border border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm ${
+                      item.isRead ? 'bg-surface-container-lowest' : 'bg-surface-container-low'
+                    }`}
+                  >
+                    <div className="flex items-start sm:items-center gap-gutter-sm min-w-0">
+                      <span
+                        className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${visual.iconWrapClass}`}
+                      >
+                        <span
+                          className="material-symbols-outlined text-title-md"
+                          aria-hidden="true"
+                        >
+                          {visual.icon}
+                        </span>
+                      </span>
+                      <div className="flex flex-col min-w-0">
+                        <span className="font-body text-body-md text-on-surface">
+                          {item.message}
+                        </span>
+                        <span className="font-label text-label-sm text-on-surface-variant">
+                          {visual.label}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-gutter-sm shrink-0 pl-11 sm:pl-0">
+                      <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                        {formatIstTime(item.createdAt)}
+                      </span>
+                      {!item.isRead && (
+                        <button
+                          type="button"
+                          onClick={() => void handleMarkRead(item)}
+                          className="min-h-[36px] px-2.5 rounded-full bg-surface-container text-primary font-label text-label-sm hover:bg-success-container"
+                        >
+                          Mark read
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </article>
+
+        {/* (5) Email Queue & Failed Emails Count */}
+        <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+          <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div>
+              <h2 className="font-headline text-title-lg text-on-surface">Email delivery status</h2>
+              <p className="font-body text-body-md text-on-surface-variant">
+                Brevo queue summary for bills, receipts, registration alerts, and OTPs.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadEmailSummary()}
+              className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm hover:border-primary"
+            >
+              <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                refresh
+              </span>
+              <span>Refresh</span>
+            </button>
+          </header>
+
+          {emailMsg && (
+            <div
+              role="status"
+              className={
+                emailMsg.ok
+                  ? 'rounded-md bg-success-container text-on-success-container p-gutter-sm font-body text-body-md'
+                  : 'rounded-md bg-error-container text-on-error-container p-gutter-sm font-body text-body-md'
+              }
+            >
+              {emailMsg.text}
+            </div>
+          )}
+
+          {emailLoading && !emailSummary ? (
+            <p className="font-body text-body-md text-on-surface-variant">
+              Loading email queue status...
+            </p>
+          ) : emailSummary ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+                <div className="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Sent today (IST)
+                  </span>
+                  <p className="font-headline text-headline-sm text-on-surface tabular-nums mt-1">
+                    {emailSummary.sentTodayCount} / {emailSummary.dailyLimit}
+                  </p>
+                </div>
+                <div className="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant">
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    Pending in queue
+                  </span>
+                  <p className="font-headline text-headline-sm text-on-surface tabular-nums mt-1">
+                    {emailSummary.pendingCount + emailSummary.processingCount}
+                    {emailSummary.retryingCount > 0 && (
+                      <span className="font-label text-label-sm text-secondary ml-2">
+                        ({emailSummary.retryingCount} retrying)
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <div
+                  className={`p-gutter-md rounded-md border ${
+                    emailSummary.failedCount > 0
+                      ? 'bg-error-container border-error text-on-error-container'
+                      : 'bg-success-container border-outline-variant text-on-success-container'
+                  }`}
+                >
+                  <span className="font-label text-label-sm">Failed emails</span>
+                  <p className="font-headline text-headline-sm tabular-nums mt-1">
+                    {emailSummary.failedCount}
+                  </p>
+                </div>
+              </div>
+
+              {emailSummary.recentFailed.length > 0 && (
+                <div className="overflow-x-auto border border-outline-variant rounded-md">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-surface-container text-on-surface">
+                      <tr>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Recipient</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Subject</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Status</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm tabular-nums">
+                          Attempts
+                        </th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Last error</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Next retry</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm text-right">
+                          Action
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-outline-variant">
+                      {emailSummary.recentFailed.map((f) => (
+                        <tr key={f.id}>
+                          <td className="px-gutter-md py-2.5 font-body text-body-md text-on-surface">
+                            {f.to}
+                          </td>
+                          <td className="px-gutter-md py-2.5 font-body text-body-md text-on-surface">
+                            {f.subject}
+                          </td>
+                          <td className="px-gutter-md py-2.5">
+                            <span
+                              className={
+                                f.status === 'failed'
+                                  ? 'px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm'
+                                  : 'px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm'
+                              }
+                            >
+                              {f.status === 'failed' ? 'Failed' : 'Retrying'}
+                            </span>
+                          </td>
+                          <td className="px-gutter-md py-2.5 font-label text-label-sm text-on-surface tabular-nums whitespace-nowrap">
+                            {f.attempts} / {f.maxAttempts}
+                          </td>
+                          <td
+                            title={f.lastError ?? undefined}
+                            className="px-gutter-md py-2.5 font-body text-label-sm text-error max-w-xs break-words"
+                          >
+                            {f.lastError ?? 'Delivery failed'}
+                          </td>
+                          <td className="px-gutter-md py-2.5 font-label text-label-sm text-on-surface-variant tabular-nums whitespace-nowrap">
+                            {f.nextAttemptAt ? `${formatIstDateTime(f.nextAttemptAt)} IST` : '—'}
+                          </td>
+                          <td className="px-gutter-md py-2.5 text-right">
+                            {f.status === 'failed' ? (
+                              <button
+                                type="button"
+                                disabled={retryingId === f.id}
+                                onClick={() => void handleRetryEmail(f.id)}
+                                className="min-h-[36px] px-3 rounded-md bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+                              >
+                                {retryingId === f.id ? 'Retrying...' : 'Retry'}
+                              </button>
+                            ) : (
+                              <span className="font-label text-label-sm text-on-surface-variant">
+                                Scheduled
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          ) : null}
+        </article>
+
         {/* Deferred Global sections */}
-        <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-xs">
+        <article className="bg-surface-container rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-xs">
           <h2 className="font-headline text-title-lg text-on-surface">
-            Session timings, notifications &amp; exports
+            Session timings, export &amp; backup
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            Notifications &amp; Brevo emails arrive in Phase 3; exports in Phase 7.
+            CSV/Excel exports and backup status arrive in Phase 7.
           </p>
         </article>
       </main>

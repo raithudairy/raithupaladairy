@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { formatIstShortDate, formatMonthLabel, shiftMonth } from '@raithupaladairy/shared';
 import { useAuth } from '../context/AuthContext';
+import NotificationBell from './NotificationBell';
 
 const NAV_ITEMS = [
   { to: '/admin/overview', label: 'Overview', icon: 'dashboard' },
@@ -89,9 +90,38 @@ export default function AdminLayout({
 
           {/* Mobile compact controls */}
           <div className="flex lg:hidden items-center gap-gutter-xs shrink-0">
-            <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label text-label-sm tabular-nums">
-              {monthLabel}
-            </span>
+            {onMonthChange ? (
+              <div className="inline-flex items-center gap-0.5 min-h-[36px] px-1 rounded-full bg-surface-container border border-outline-variant">
+                <button
+                  type="button"
+                  aria-label="Previous month"
+                  onClick={() => onMonthChange(shiftMonth(month, -1))}
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest"
+                >
+                  <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                    chevron_left
+                  </span>
+                </button>
+                <span className="font-label text-label-sm text-on-surface px-0.5 tabular-nums whitespace-nowrap">
+                  {monthLabel}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Next month"
+                  onClick={() => onMonthChange(shiftMonth(month, 1))}
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest"
+                >
+                  <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                    chevron_right
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-label text-label-sm tabular-nums">
+                {monthLabel}
+              </span>
+            )}
+            <NotificationBell viewAllTo="/admin/global#notifications" compact />
             <Link
               to="/admin/profile"
               aria-label="Admin profile"
@@ -129,15 +159,7 @@ export default function AdminLayout({
               </button>
             </div>
 
-            <Link
-              to="/admin/global#notifications"
-              aria-label="Notifications"
-              className="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:border-primary transition-colors shrink-0"
-            >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                notifications
-              </span>
-            </Link>
+            <NotificationBell viewAllTo="/admin/global#notifications" />
 
             <Link
               to="/admin/profile"

@@ -16,7 +16,6 @@ import {
   type FarmerMonthSummary,
   type FarmerPaymentDTO,
   type FarmerPaymentsResponse,
-  type FarmerReadingBounds,
   type FarmerSupplyDTO,
   type FarmerSupplyResponse,
   type UpdateFarmerPaymentInput,
@@ -58,27 +57,6 @@ function assertCanReadFarmer(
   throw new HttpError(403, 'You do not have permission to view these records', {
     code: 'FORBIDDEN',
   });
-}
-
-function validateReadingBounds(
-  thermometer: number,
-  lactometer: number,
-  bounds: FarmerReadingBounds,
-) {
-  if (thermometer < bounds.thermometerMin || thermometer > bounds.thermometerMax) {
-    throw new HttpError(
-      400,
-      `Thermometer reading must be between ${bounds.thermometerMin} and ${bounds.thermometerMax} °C`,
-      { code: 'READING_OUT_OF_RANGE' },
-    );
-  }
-  if (lactometer < bounds.lactometerMin || lactometer > bounds.lactometerMax) {
-    throw new HttpError(
-      400,
-      `Lactometer reading must be between ${bounds.lactometerMin} and ${bounds.lactometerMax} CLR`,
-      { code: 'READING_OUT_OF_RANGE' },
-    );
-  }
 }
 
 function serializePaymentForAudit(p: IFarmerPayment): Record<string, unknown> {
@@ -241,15 +219,13 @@ farmersRouter.post(
         });
       }
 
-      const [farmer, bounds] = await Promise.all([
-        UserModel.findOne({ _id: farmerId, role: 'farmer' }).select('_id').lean().exec(),
-        getFarmerReadingBounds(),
-      ]);
+      const farmer = await UserModel.findOne({ _id: farmerId, role: 'farmer' })
+        .select('_id')
+        .lean()
+        .exec();
       if (!farmer) {
         throw new HttpError(404, 'Farmer not found', { code: 'NOT_FOUND' });
       }
-
-      validateReadingBounds(input.thermometer, input.lactometer, bounds);
 
       const dup = await FarmerSupplyModel.findOne({
         farmerId,
@@ -321,10 +297,7 @@ farmersRouter.patch(
       const supplyId = parseObjectId(req.params.supplyId, 'supply ID');
       const updates = req.body as UpdateFarmerSupplyInput;
 
-      const [doc, bounds] = await Promise.all([
-        FarmerSupplyModel.findById(supplyId).exec(),
-        getFarmerReadingBounds(),
-      ]);
+      const doc = await FarmerSupplyModel.findById(supplyId).exec();
       if (!doc) {
         throw new HttpError(404, 'Farmer supply entry not found', { code: 'NOT_FOUND' });
       }
@@ -341,8 +314,6 @@ farmersRouter.patch(
           code: 'FUTURE_DATE_FORBIDDEN',
         });
       }
-
-      validateReadingBounds(nextThermo, nextLacto, bounds);
 
       if (nextDate !== doc.date || nextSession !== doc.session) {
         const dup = await FarmerSupplyModel.findOne({

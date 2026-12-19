@@ -113,14 +113,37 @@ export async function sendTransactionalEmail(email: OutgoingEmail): Promise<Emai
     if (!response.ok) {
       const rawText = await response.text().catch(() => '');
       const safeDetail = redactEmailSecrets(rawText.slice(0, 400));
-      throw new Error(`Brevo API error (${response.status}): ${safeDetail || response.statusText}`);
+      const detailText = safeDetail || response.statusText;
+      const errMsg = `Brevo API error (${response.status}): ${detailText}`;
+      console.error(
+        `[email:brevo] Send failed (HTTP ${response.status}) to=${email.to} subject="${redactEmailSecrets(email.subject)}": ${detailText}`,
+      );
+      const httpErr = new Error(errMsg) as Error & { brevoLogged?: boolean };
+      httpErr.brevoLogged = true;
+      throw httpErr;
     }
 
     const data = (await response.json().catch(() => ({}))) as { messageId?: string };
     return { provider: 'brevo', messageId: data.messageId };
   } catch (err) {
     const rawMsg = err instanceof Error ? err.message : String(err);
-    throw new Error(redactEmailSecrets(rawMsg));
+    const cause =
+      err instanceof Error && err.cause && typeof err.cause === 'object'
+        ? (err.cause as { code?: unknown; message?: unknown; errno?: unknown })
+        : null;
+    const causeParts: string[] = [];
+    if (cause?.code) causeParts.push(String(cause.code));
+    if (cause?.message && String(cause.message) !== rawMsg) {
+      causeParts.push(String(cause.message));
+    }
+    const detail = causeParts.length > 0 ? `${rawMsg} (${causeParts.join(': ')})` : rawMsg;
+    const safeMsg = redactEmailSecrets(detail);
+    if (!(err instanceof Error && (err as { brevoLogged?: boolean }).brevoLogged)) {
+      console.error(
+        `[email:brevo] Send failed (network/timeout) to=${email.to} subject="${redactEmailSecrets(email.subject)}": ${safeMsg}`,
+      );
+    }
+    throw new Error(safeMsg);
   } finally {
     clearTimeout(timeout);
   }
