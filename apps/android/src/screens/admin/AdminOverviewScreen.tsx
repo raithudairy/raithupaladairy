@@ -1,0 +1,310 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  formatBusinessDate,
+  formatInr,
+  formatLitres,
+  formatMonthLabel,
+  getIstMonth,
+  type AdminOverviewResponse,
+} from '@raithupaladairy/shared';
+import AppHeader from '../../components/AppHeader';
+import {
+  Card,
+  EmptyState,
+  MonthSelector,
+  ScrollScreen,
+  StatusChip,
+} from '../../components/UIPrimitives';
+import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { ApiError, apiFetch } from '../../lib/api';
+import { colors, spacing, textStyle } from '../../theme/tokens';
+import type { AdminStackParamList } from '../../navigation/AdminNavigator';
+
+export default function AdminOverviewScreen() {
+  const { user } = useAuth();
+  const { lang } = useLanguage();
+  const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
+  const [month, setMonth] = useState(getIstMonth());
+  const [data, setData] = useState<AdminOverviewResponse | null>(null);
+  const [milkExpanded, setMilkExpanded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const res = await apiFetch<AdminOverviewResponse>(
+        `/admin/overview?month=${encodeURIComponent(month)}`,
+      );
+      setData(res);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load overview.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [month]);
+
+  useEffect(() => {
+    setLoading(true);
+    void load();
+  }, [load]);
+
+  const monthLabel = formatMonthLabel(month);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <AppHeader title="Admin Overview" userName={user?.name} showBell />
+      <ScrollScreen
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void load();
+            }}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        <View style={{ alignSelf: 'flex-start' }}>
+          <MonthSelector month={month} onChange={setMonth} />
+        </View>
+
+        {error ? (
+          <Card>
+            <Text style={textStyle('body-md', lang, colors.error)}>{error}</Text>
+          </Card>
+        ) : null}
+
+        {/* Today's Milk Entries (Expandable by size & session) */}
+        <Pressable onPress={() => setMilkExpanded((prev) => !prev)}>
+          <Card>
+            <View style={styles.rowBetween}>
+              <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
+                Today&apos;s milk entries ({data ? formatBusinessDate(data.todayIst) : '—'})
+              </Text>
+              <MaterialIcons
+                name={milkExpanded ? 'expand-less' : 'expand-more'}
+                size={22}
+                color={colors['on-surface-variant']}
+              />
+            </View>
+            <Text style={textStyle('headline-lg', lang, colors['on-surface'])}>
+              {loading ? '—' : formatLitres(data?.todayMilk.totalMl ?? 0)}
+            </Text>
+            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+              {formatLitres(data?.todayMilk.morningMl ?? 0)} Morning ·{' '}
+              {formatLitres(data?.todayMilk.eveningMl ?? 0)} Evening (
+              {data?.todayMilk.entryCount ?? 0} entries)
+            </Text>
+
+            {milkExpanded && data ? (
+              <View style={styles.breakdown}>
+                <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                  Breakdown by quantity
+                </Text>
+                <View style={styles.sizeGrid}>
+                  <SizePill label="¼ L" count={data.todayMilk.bySize.ml250} lang={lang} />
+                  <SizePill label="½ L" count={data.todayMilk.bySize.ml500} lang={lang} />
+                  <SizePill label="¾ L" count={data.todayMilk.bySize.ml750} lang={lang} />
+                  <SizePill label="1 L" count={data.todayMilk.bySize.ml1000} lang={lang} />
+                  <SizePill label="Other" count={data.todayMilk.bySize.other} lang={lang} />
+                </View>
+              </View>
+            ) : null}
+          </Card>
+        </Pressable>
+
+        {/* Payments & Revenue */}
+        <View style={styles.twoCol}>
+          <Card style={styles.flexCard}>
+            <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+              Received ({monthLabel})
+            </Text>
+            <Text style={textStyle('title-lg', lang, colors['on-success-container'])}>
+              {loading ? '—' : formatInr(data?.payments.receivedThisMonthPaise ?? 0)}
+            </Text>
+          </Card>
+          <Card style={styles.flexCard}>
+            <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+              Still to receive
+            </Text>
+            <Text style={textStyle('title-lg', lang, colors['on-accent-container'])}>
+              {loading ? '—' : formatInr(data?.payments.stillToReceivePaise ?? 0)}
+            </Text>
+          </Card>
+        </View>
+
+        {/* Bills Summary */}
+        <Card>
+          <View style={styles.rowBetween}>
+            <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+              Bills ({monthLabel})
+            </Text>
+            <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
+              Total {data?.bills.totalCount ?? 0}
+            </Text>
+          </View>
+          <View style={styles.billsGrid}>
+            <StatusChip status="Paid" label={`Paid: ${data?.bills.paidCount ?? 0}`} />
+            <StatusChip
+              status="Partially paid"
+              label={`Partial: ${data?.bills.partiallyPaidCount ?? 0}`}
+            />
+            <StatusChip status="Unpaid" label={`Unpaid: ${data?.bills.unpaidCount ?? 0}`} />
+          </View>
+        </Card>
+
+        {/* Quick Counts */}
+        <Card variant="cream">
+          <View style={styles.countsGrid}>
+            <View style={styles.countCell}>
+              <Text style={textStyle('headline-sm', lang, colors['on-surface'])}>
+                {data?.counts.customers ?? 0}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                Customers
+              </Text>
+            </View>
+            <View style={styles.countCell}>
+              <Text style={textStyle('headline-sm', lang, colors['on-surface'])}>
+                {data?.counts.workers ?? 0}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                Workers
+              </Text>
+            </View>
+            <View style={styles.countCell}>
+              <Text style={textStyle('headline-sm', lang, colors['on-surface'])}>
+                {data?.counts.activeBuffaloes ?? 0}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                Buffaloes
+              </Text>
+            </View>
+          </View>
+        </Card>
+
+        {/* Needs Attention (high-balance customers; grazing deferred -> 0) */}
+        <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
+          <View style={styles.sectionHeader}>
+            <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+              Needs Attention
+            </Text>
+          </View>
+          {(data?.needsAttention.highBalanceCustomers.length ?? 0) === 0 ? (
+            <EmptyState
+              icon="check-circle-outline"
+              title="All caught up"
+              body="No high-balance alerts. Grazing attendance alerts are deferred."
+            />
+          ) : (
+            data!.needsAttention.highBalanceCustomers.map((c, idx) => (
+              <Pressable
+                key={c.customerId}
+                onPress={() =>
+                  navigation.navigate('AdminCustomerDetail', {
+                    customerId: c.customerId,
+                    initialName: c.name,
+                  })
+                }
+                style={[styles.alertRow, idx > 0 && styles.borderTop]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={textStyle('label-lg', lang, colors['on-surface'])}>
+                    {c.name}
+                  </Text>
+                  <Text style={textStyle('body-md', lang, colors.error)}>
+                    {formatInr(c.balancePaise)} due
+                  </Text>
+                </View>
+                <MaterialIcons name="chevron-right" size={22} color={colors['on-surface-variant']} />
+              </Pressable>
+            ))
+          )}
+        </Card>
+      </ScrollScreen>
+    </View>
+  );
+}
+
+function SizePill({ label, count, lang }: { label: string; count: number; lang: 'en' | 'te' }) {
+  return (
+    <View style={styles.sizePill}>
+      <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>{label}</Text>
+      <Text style={textStyle('label-md', lang, colors['on-surface'])}>{count}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing['gutter-sm'],
+  },
+  twoCol: {
+    flexDirection: 'row',
+    gap: spacing['gutter-sm'],
+  },
+  flexCard: {
+    flex: 1,
+    gap: 2,
+  },
+  breakdown: {
+    marginTop: spacing['gutter-xs'],
+    paddingTop: spacing['gutter-sm'],
+    borderTopWidth: 1,
+    borderTopColor: colors['outline-variant'],
+    gap: spacing['gutter-xs'],
+  },
+  sizeGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  sizePill: {
+    backgroundColor: colors['surface-container'],
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+  },
+  billsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing['gutter-sm'],
+  },
+  countsGrid: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+  },
+  countCell: {
+    alignItems: 'center',
+  },
+  sectionHeader: {
+    padding: spacing['gutter-md'],
+    borderBottomWidth: 1,
+    borderBottomColor: colors['outline-variant'],
+  },
+  alertRow: {
+    padding: spacing['gutter-md'],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  borderTop: {
+    borderTopWidth: 1,
+    borderTopColor: colors['outline-variant'],
+  },
+});

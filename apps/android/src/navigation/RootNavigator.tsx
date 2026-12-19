@@ -13,6 +13,7 @@ import CustomerTabs from './CustomerTabs';
 import DeliveryTabs from './DeliveryTabs';
 import FarmerTabs from './FarmerTabs';
 import BuffaloTabs from './BuffaloTabs';
+import AdminNavigator from './AdminNavigator';
 
 export default function RootNavigator() {
   const { user, isLoading, isWakingUp, retryBootstrap } = useAuth();
@@ -63,7 +64,7 @@ export default function RootNavigator() {
     case 'buffalo':
       return <BuffaloTabs />;
     case 'admin':
-      return <StagePlaceholderScreen title="Admin" stageLabel="Stage C1" />;
+      return <AdminNavigator />;
   }
 }
 

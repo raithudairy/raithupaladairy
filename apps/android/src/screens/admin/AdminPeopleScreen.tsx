@@ -1,0 +1,475 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import {
+  adminCreatePersonSchema,
+  formatIndianPhone,
+  formatInr,
+  type AdminPeopleListResponse,
+  type ManageableRole,
+  type PersonSummary,
+} from '@raithupaladairy/shared';
+import AppHeader from '../../components/AppHeader';
+import {
+  Banner,
+  Card,
+  EmptyState,
+  PrimaryButton,
+  ScrollScreen,
+  StatusChip,
+  TextField,
+} from '../../components/UIPrimitives';
+import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { ApiError, apiFetch } from '../../lib/api';
+import { formatRupeeInputToPaise } from '../../lib/calendar';
+import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
+import type { AdminStackParamList } from '../../navigation/AdminNavigator';
+
+const ROLE_TABS: Array<{ role: ManageableRole; label: string }> = [
+  { role: 'customer', label: 'Customers' },
+  { role: 'delivery', label: 'Delivery' },
+  { role: 'grazing', label: 'Grazing' },
+  { role: 'farmer', label: 'Farmers' },
+  { role: 'buffalo', label: 'Buffalo' },
+];
+
+type StatusFilter = 'active' | 'deactivated' | 'all';
+
+export default function AdminPeopleScreen() {
+  const { user } = useAuth();
+  const { lang } = useLanguage();
+  const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
+
+  const [role, setRole] = useState<ManageableRole>('customer');
+  const [status, setStatus] = useState<StatusFilter>('active');
+  const [search, setSearch] = useState('');
+  const [data, setData] = useState<AdminPeopleListResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Add person modal
+  const [addOpen, setAddOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newCompRupees, setNewCompRupees] = useState('');
+  const [addBusy, setAddBusy] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    try {
+      const qs = new URLSearchParams({
+        role,
+        status,
+        page: '1',
+        limit: '50',
+      });
+      if (search.trim()) qs.set('q', search.trim());
+      const res = await apiFetch<AdminPeopleListResponse>(`/admin/people?${qs.toString()}`);
+      setData(res);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load people list.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [role, status, search]);
+
+  useEffect(() => {
+    setLoading(true);
+    void load();
+  }, [load]);
+
+  const handleOpenAdd = () => {
+    setNewName('');
+    setNewPhone('');
+    setNewPassword('');
+    setNewCompRupees('');
+    setAddError(null);
+    setAddOpen(true);
+  };
+
+  const handleCreate = async () => {
+    setAddError(null);
+    const payload: Record<string, unknown> = {
+      role,
+      name: newName,
+      phone: newPhone,
+      password: newPassword,
+    };
+
+    if (role === 'grazing') {
+      const paise = formatRupeeInputToPaise(newCompRupees);
+      if (paise === null) {
+        setAddError('Enter a valid daily wage in rupees.');
+        return;
+      }
+      payload.dailyWagePaise = paise;
+    } else if (role === 'buffalo') {
+      const paise = formatRupeeInputToPaise(newCompRupees);
+      if (paise === null) {
+        setAddError('Enter a valid monthly salary in rupees.');
+        return;
+      }
+      payload.monthlySalaryPaise = paise;
+    }
+
+    const parsed = adminCreatePersonSchema.safeParse(payload);
+    if (!parsed.success) {
+      setAddError(parsed.error.issues[0]?.message ?? 'Please check the entered details.');
+      return;
+    }
+
+    setAddBusy(true);
+    try {
+      await apiFetch('/admin/people', {
+        method: 'POST',
+        body: JSON.stringify(parsed.data),
+      });
+      setAddOpen(false);
+      await load();
+    } catch (err) {
+      setAddError(err instanceof ApiError ? err.message : 'Could not add person.');
+    } finally {
+      setAddBusy(false);
+    }
+  };
+
+  const handleTapPerson = (person: PersonSummary) => {
+    if (person.role === 'customer') {
+      navigation.navigate('AdminCustomerDetail', {
+        customerId: person.id,
+        initialName: person.name,
+      });
+      return;
+    }
+    navigation.navigate('AdminPersonStageNotice', {
+      name: person.name,
+      role: person.role,
+    });
+  };
+
+  const activeTabLabel = ROLE_TABS.find((t) => t.role === role)?.label ?? 'Person';
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <AppHeader
+        title="People"
+        userName={user?.name}
+        showBell
+        rightSlot={
+          <Pressable onPress={handleOpenAdd} style={styles.addHeaderBtn} accessibilityLabel="Add person">
+            <MaterialIcons name="person-add" size={20} color={colors['on-primary']} />
+          </Pressable>
+        }
+      />
+
+      <ScrollScreen
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void load();
+            }}
+            colors={[colors.primary]}
+          />
+        }
+      >
+        {/* Role Tabs */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleChips}>
+          {ROLE_TABS.map((tab) => {
+            const active = role === tab.role;
+            const count = data?.counts?.[tab.role];
+            return (
+              <Pressable
+                key={tab.role}
+                onPress={() => setRole(tab.role)}
+                style={[styles.roleChip, active && styles.roleChipActive]}
+              >
+                <Text
+                  style={textStyle(
+                    'label-md',
+                    lang,
+                    active ? colors['on-primary'] : colors['on-surface'],
+                  )}
+                >
+                  {tab.label}
+                  {typeof count === 'number' ? ` (${count})` : ''}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* Status filter */}
+        <View style={styles.statusRow}>
+          {(['active', 'deactivated', 'all'] as StatusFilter[]).map((s) => {
+            const active = status === s;
+            return (
+              <Pressable
+                key={s}
+                onPress={() => setStatus(s)}
+                style={[styles.statusTab, active && styles.statusTabActive]}
+              >
+                <Text
+                  style={textStyle(
+                    'label-sm',
+                    lang,
+                    active ? colors.primary : colors['on-surface-variant'],
+                  )}
+                >
+                  {s === 'active' ? 'Active' : s === 'deactivated' ? 'Deactivated' : 'All'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Search */}
+        <View style={styles.searchWrap}>
+          <MaterialIcons name="search" size={20} color={colors.outline} />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search name or phone..."
+            placeholderTextColor={colors.outline}
+            style={[styles.searchInput, textStyle('body-lg', lang, colors['on-surface'])]}
+          />
+          {search.length > 0 ? (
+            <Pressable onPress={() => setSearch('')}>
+              <MaterialIcons name="close" size={20} color={colors['on-surface-variant']} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        {error ? <Banner tone="error" text={error} /> : null}
+
+        {loading ? (
+          <Card>
+            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+              Loading...
+            </Text>
+          </Card>
+        ) : (data?.items.length ?? 0) === 0 ? (
+          <Card>
+            <EmptyState icon="groups" title={`No ${activeTabLabel.toLowerCase()} found.`} />
+          </Card>
+        ) : (
+          data!.items.map((person) => (
+            <Pressable key={person.id} onPress={() => handleTapPerson(person)}>
+              <Card>
+                <View style={styles.rowBetween}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+                      {person.name}
+                    </Text>
+                    <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+                      {formatIndianPhone(person.phone)}
+                      {person.role === 'grazing' && person.dailyWagePaise != null
+                        ? ` · ${formatInr(person.dailyWagePaise)}/day`
+                        : ''}
+                      {person.role === 'buffalo' && person.monthlySalaryPaise != null
+                        ? ` · ${formatInr(person.monthlySalaryPaise)}/mo`
+                        : ''}
+                    </Text>
+                  </View>
+                  <View style={styles.rightMeta}>
+                    <StatusChip status={person.isActive ? 'Active' : 'Deactivated'} />
+                    <MaterialIcons
+                      name="chevron-right"
+                      size={20}
+                      color={colors['on-surface-variant']}
+                    />
+                  </View>
+                </View>
+              </Card>
+            </Pressable>
+          ))
+        )}
+      </ScrollScreen>
+
+      {/* Add Person Modal */}
+      <Modal
+        visible={addOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAddOpen(false)}
+      >
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <View style={styles.rowBetween}>
+              <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+                Add {activeTabLabel}
+              </Text>
+              <Pressable onPress={() => setAddOpen(false)} style={styles.closeBtn}>
+                <MaterialIcons name="close" size={22} color={colors['on-surface']} />
+              </Pressable>
+            </View>
+
+            {addError ? <Banner tone="error" text={addError} /> : null}
+
+            <TextField label="Name" value={newName} onChangeText={setNewName} placeholder="Full name" />
+            <TextField
+              label="Phone number"
+              value={newPhone}
+              onChangeText={setNewPhone}
+              placeholder="98480 12345"
+              keyboardType="phone-pad"
+              prefix="+91"
+            />
+            <TextField
+              label="Password"
+              value={newPassword}
+              onChangeText={setNewPassword}
+              placeholder="Min 8 characters"
+              secureTextEntry
+              autoCapitalize="none"
+            />
+
+            {role === 'grazing' ? (
+              <TextField
+                label="Daily wage (₹)"
+                value={newCompRupees}
+                onChangeText={setNewCompRupees}
+                placeholder="e.g. 500"
+                keyboardType="decimal-pad"
+              />
+            ) : null}
+
+            {role === 'buffalo' ? (
+              <TextField
+                label="Monthly salary (₹)"
+                value={newCompRupees}
+                onChangeText={setNewCompRupees}
+                placeholder="e.g. 12000"
+                keyboardType="decimal-pad"
+              />
+            ) : null}
+
+            <View style={styles.modalActions}>
+              <PrimaryButton
+                label="Cancel"
+                variant="outline"
+                onPress={() => setAddOpen(false)}
+                style={{ flex: 1 }}
+              />
+              <PrimaryButton
+                label="Create"
+                onPress={() => void handleCreate()}
+                loading={addBusy}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  addHeaderBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roleChips: {
+    gap: spacing['gutter-xs'],
+    paddingVertical: 2,
+  },
+  roleChip: {
+    minHeight: 42,
+    paddingHorizontal: 14,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors['surface-container'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+    justifyContent: 'center',
+  },
+  roleChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    gap: spacing['gutter-sm'],
+  },
+  statusTab: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors['surface-container-lowest'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+  },
+  statusTabActive: {
+    borderColor: colors.primary,
+    backgroundColor: colors['success-container'],
+  },
+  searchWrap: {
+    minHeight: touchTargetMin,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors['surface-container-lowest'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing['gutter-md'],
+    gap: spacing['gutter-sm'],
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: touchTargetMin - 2,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing['gutter-sm'],
+  },
+  rightMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(47, 79, 47, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: colors['surface-container-lowest'],
+    borderTopLeftRadius: borderRadius.xl,
+    borderTopRightRadius: borderRadius.xl,
+    padding: spacing['gutter-lg'],
+    gap: spacing['gutter-md'],
+  },
+  closeBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: spacing['gutter-sm'],
+  },
+});
