@@ -426,13 +426,13 @@ export default function AdminCustomerDetailPage() {
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         <div className="flex items-center gap-gutter-sm">
           <Link
-            to="/admin/people"
+            to="/admin/people?role=customer"
             className="inline-flex items-center gap-gutter-xs min-h-[40px] px-3 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-md hover:border-primary"
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
               arrow_back
             </span>
-            <span>Back to People</span>
+            <span>{t('backToCustomers')}</span>
           </Link>
         </div>
 

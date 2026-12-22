@@ -85,6 +85,21 @@ export function formatIstDateTime(date: Date | string): string {
 }
 
 /**
+ * Shifts a "YYYY-MM-DD" string by `deltaDays` days (negative for earlier, positive for later).
+ */
+export function shiftIstDate(dateStr: string, deltaDays: number): string {
+  if (!DATE_REGEX.test(dateStr)) {
+    throw new Error(`Invalid date format: ${dateStr}`);
+  }
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d! + deltaDays, 12, 0, 0));
+  const year = dt.getUTCFullYear();
+  const month = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(dt.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
  * Returns true if `dateStr` ("YYYY-MM-DD") is strictly after today's IST date.
  */
 export function isFutureIstDate(dateStr: string, now: Date = new Date()): boolean {

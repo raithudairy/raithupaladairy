@@ -5,6 +5,8 @@ import {
   computeMilkAmountPaise,
   createFarmerPaymentSchema,
   createFarmerSupplySchema,
+  farmerSupplyOverviewQuerySchema,
+  getIstDate,
   getIstMonth,
   isFutureIstDate,
   monthQuerySchema,
@@ -19,6 +21,8 @@ import {
   type FarmerPaymentDTO,
   type FarmerPaymentsResponse,
   type FarmerSupplyDTO,
+  type FarmerSupplyOverviewResponse,
+  type FarmerSupplyPeriodSummary,
   type FarmerSupplyResponse,
   type UpdateFarmerPaymentInput,
   type UpdateFarmerSupplyInput,
@@ -162,6 +166,125 @@ async function computeFarmerMonthSummaries(
 
   return Array.from(map.values()).sort((a, b) => b.month.localeCompare(a.month));
 }
+
+async function aggregateFarmerSupplyPeriod(
+  match: { date: string } | { month: string },
+): Promise<FarmerSupplyPeriodSummary> {
+  const [facet] = await FarmerSupplyModel.aggregate<{
+    totals: Array<{
+      totalMl: number;
+      totalAmountPaise: number;
+      entryCount: number;
+      farmerIds: Types.ObjectId[];
+    }>;
+    bySession: Array<{
+      _id: 'morning' | 'evening';
+      quantityMl: number;
+      amountPaise: number;
+      entryCount: number;
+    }>;
+    byRate: Array<{
+      _id: number;
+      quantityMl: number;
+      amountPaise: number;
+      entryCount: number;
+    }>;
+  }>([
+    { $match: match },
+    {
+      $facet: {
+        totals: [
+          {
+            $group: {
+              _id: null,
+              totalMl: { $sum: '$quantityMl' },
+              totalAmountPaise: { $sum: '$amountPaise' },
+              entryCount: { $sum: 1 },
+              farmerIds: { $addToSet: '$farmerId' },
+            },
+          },
+        ],
+        bySession: [
+          {
+            $group: {
+              _id: '$session',
+              quantityMl: { $sum: '$quantityMl' },
+              amountPaise: { $sum: '$amountPaise' },
+              entryCount: { $sum: 1 },
+            },
+          },
+        ],
+        byRate: [
+          {
+            $group: {
+              _id: '$pricePaisePerLitre',
+              quantityMl: { $sum: '$quantityMl' },
+              amountPaise: { $sum: '$amountPaise' },
+              entryCount: { $sum: 1 },
+            },
+          },
+          { $sort: { _id: -1 } },
+        ],
+      },
+    },
+  ]).exec();
+
+  const totalRow = facet?.totals[0];
+  const morningRow = facet?.bySession.find((s) => s._id === 'morning');
+  const eveningRow = facet?.bySession.find((s) => s._id === 'evening');
+
+  return {
+    totalMl: totalRow?.totalMl ?? 0,
+    totalAmountPaise: totalRow?.totalAmountPaise ?? 0,
+    entryCount: totalRow?.entryCount ?? 0,
+    farmerCount: totalRow?.farmerIds.length ?? 0,
+    morning: {
+      quantityMl: morningRow?.quantityMl ?? 0,
+      amountPaise: morningRow?.amountPaise ?? 0,
+      entryCount: morningRow?.entryCount ?? 0,
+    },
+    evening: {
+      quantityMl: eveningRow?.quantityMl ?? 0,
+      amountPaise: eveningRow?.amountPaise ?? 0,
+      entryCount: eveningRow?.entryCount ?? 0,
+    },
+    byRate: (facet?.byRate ?? []).map((r) => ({
+      pricePaisePerLitre: r._id,
+      quantityMl: r.quantityMl,
+      amountPaise: r.amountPaise,
+      entryCount: r.entryCount,
+    })),
+  };
+}
+
+// GET /admin/farmers/supply-overview?date=YYYY-MM-DD&month=YYYY-MM — Admin aggregate across all farmers
+farmersRouter.get(
+  '/admin/farmers/supply-overview',
+  requireAuth,
+  requireRole('admin'),
+  validateQuery(farmerSupplyOverviewQuerySchema),
+  async (req, res, next) => {
+    try {
+      const date = (req.query.date as string | undefined) ?? getIstDate();
+      const month = (req.query.month as string | undefined) ?? getIstMonth();
+
+      const [day, monthSummary] = await Promise.all([
+        aggregateFarmerSupplyPeriod({ date }),
+        aggregateFarmerSupplyPeriod({ month }),
+      ]);
+
+      const response: FarmerSupplyOverviewResponse = {
+        date,
+        month,
+        day,
+        monthSummary,
+      };
+      res.json(response);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 // GET /farmers/:farmerId/supply?month=YYYY-MM — Admin or owning Farmer
 farmersRouter.get(

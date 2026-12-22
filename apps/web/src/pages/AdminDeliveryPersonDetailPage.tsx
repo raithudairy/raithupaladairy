@@ -151,13 +151,13 @@ export default function AdminDeliveryPersonDetailPage() {
     >
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         <Link
-          to="/admin/people"
+          to="/admin/people?role=delivery"
           className="self-start inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant hover:text-primary"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">
             arrow_back
           </span>
-          <span>Back to People</span>
+          <span>{t('backToDelivery')}</span>
         </Link>
 
         {toast && (

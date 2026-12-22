@@ -21,6 +21,7 @@ import {
   type PersonSummary,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
+import FarmerSupplyOverviewCard from '../../components/admin/FarmerSupplyOverviewCard';
 import {
   Banner,
   Card,
@@ -58,6 +59,7 @@ export default function AdminPeopleScreen() {
   const [data, setData] = useState<AdminPeopleListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [overviewRefreshKey, setOverviewRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   // Add person modal
@@ -204,6 +206,7 @@ export default function AdminPeopleScreen() {
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
+              setOverviewRefreshKey((k) => k + 1);
               void load();
             }}
             colors={[colors.primary]}
@@ -235,6 +238,11 @@ export default function AdminPeopleScreen() {
             );
           })}
         </ScrollView>
+
+        {/* Farmer supply overview (shown only on Farmers tab) */}
+        {role === 'farmer' ? (
+          <FarmerSupplyOverviewCard refreshKey={overviewRefreshKey} />
+        ) : null}
 
         {/* Status filter */}
         <View style={styles.statusRow}>

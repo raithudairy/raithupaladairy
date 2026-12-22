@@ -318,6 +318,11 @@ export const monthQuerySchema = z.object({
   month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
 });
 
+export const farmerSupplyOverviewQuerySchema = z.object({
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+  month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+});
+
 export const bulkMilkEntriesSchema = z.object({
   session: z.enum(MILK_SESSIONS),
   quantityMl: quantityMlFieldSchema,
@@ -952,6 +957,36 @@ export interface FarmerMonthSummary {
   earnedPaise: number;
   paidPaise: number;
   remainingPaise: number;
+}
+
+export interface FarmerSupplyRateBucket {
+  pricePaisePerLitre: number;
+  quantityMl: number;
+  amountPaise: number;
+  entryCount: number;
+}
+
+export interface FarmerSupplySessionTotals {
+  quantityMl: number;
+  amountPaise: number;
+  entryCount: number;
+}
+
+export interface FarmerSupplyPeriodSummary {
+  totalMl: number;
+  totalAmountPaise: number;
+  entryCount: number;
+  farmerCount: number;
+  morning: FarmerSupplySessionTotals;
+  evening: FarmerSupplySessionTotals;
+  byRate: FarmerSupplyRateBucket[];
+}
+
+export interface FarmerSupplyOverviewResponse {
+  date: string;
+  month: string;
+  day: FarmerSupplyPeriodSummary;
+  monthSummary: FarmerSupplyPeriodSummary;
 }
 
 export interface FarmerSupplyResponse {

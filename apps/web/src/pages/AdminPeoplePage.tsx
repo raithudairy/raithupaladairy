@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PASSWORD_MAX_BYTES,
   PASSWORD_MIN_LENGTH,
@@ -18,6 +18,7 @@ import {
   type ResetPasswordResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import FarmerSupplyOverviewCard from '../components/FarmerSupplyOverviewCard';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
@@ -40,8 +41,12 @@ export default function AdminPeoplePage() {
   const { user: currentAdmin } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const roleParam = searchParams.get('role');
+  const activeRole: ManageableRole = ROLE_TABS.some((tab) => tab.role === roleParam)
+    ? (roleParam as ManageableRole)
+    : 'customer';
   const [month, setMonth] = useState(getIstMonth());
-  const [activeRole, setActiveRole] = useState<ManageableRole>('customer');
   const [statusFilter, setStatusFilter] = useState<PeopleStatusFilter>('active');
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -439,7 +444,9 @@ export default function AdminPeoplePage() {
                 role="tab"
                 aria-selected={isSelected}
                 onClick={() => {
-                  setActiveRole(tab.role);
+                  const next = new URLSearchParams(searchParams);
+                  next.set('role', tab.role);
+                  setSearchParams(next, { replace: true });
                   setPage(1);
                 }}
                 className={
@@ -455,6 +462,9 @@ export default function AdminPeoplePage() {
             );
           })}
         </div>
+
+        {/* Farmer supply overview (shown only on Farmers tab) */}
+        {activeRole === 'farmer' && <FarmerSupplyOverviewCard month={month} />}
 
         {/* Search, Filter, + Add */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-gutter-sm lg:gap-gutter-md">
