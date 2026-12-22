@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
   formatLitres,
@@ -38,7 +38,7 @@ export default function AddMilkCalendarModal({
   const todayIst = getIstDate();
 
   const [session, setSession] = useState<MilkSession>('morning');
-  const [quantityMl, setQuantityMl] = useState(1000);
+  const [quantityMl, setQuantityMl] = useState(0);
   const [calMonth, setCalMonth] = useState(initialMonth);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [takenBySession, setTakenBySession] = useState<{
@@ -76,7 +76,7 @@ export default function AddMilkCalendarModal({
     if (!visible) return;
     setCalMonth(initialMonth);
     setSelectedDates([]);
-    setQuantityMl(1000);
+    setQuantityMl(0);
     setSession('morning');
     setError(null);
     void loadMonthEntries(initialMonth);
@@ -132,18 +132,23 @@ export default function AddMilkCalendarModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <View style={styles.rowBetween}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-              Add Milk Entry
-            </Text>
-            <Pressable onPress={onClose} style={styles.closeBtn}>
-              <MaterialIcons name="close" size={22} color={colors['on-surface']} />
-            </Pressable>
-          </View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <View style={styles.rowBetween}>
+              <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+                Add Milk Entry
+              </Text>
+              <Pressable onPress={onClose} style={styles.closeBtn}>
+                <MaterialIcons name="close" size={22} color={colors['on-surface']} />
+              </Pressable>
+            </View>
 
-          <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              contentContainerStyle={styles.body}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
             {error ? <Banner tone="error" text={error} /> : null}
 
             {/* Session selector */}
@@ -311,8 +316,9 @@ export default function AddMilkCalendarModal({
               style={{ flex: 1 }}
             />
           </View>
+          </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

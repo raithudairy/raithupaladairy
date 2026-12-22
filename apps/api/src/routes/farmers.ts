@@ -265,7 +265,8 @@ farmersRouter.get(
   validateQuery(farmerSupplyOverviewQuerySchema),
   async (req, res, next) => {
     try {
-      const date = (req.query.date as string | undefined) ?? getIstDate();
+      const todayIst = getIstDate();
+      const date = (req.query.date as string | undefined) ?? todayIst;
       const month = (req.query.month as string | undefined) ?? getIstMonth();
 
       const [day, monthSummary] = await Promise.all([
@@ -274,6 +275,7 @@ farmersRouter.get(
       ]);
 
       const response: FarmerSupplyOverviewResponse = {
+        todayIst,
         date,
         month,
         day,

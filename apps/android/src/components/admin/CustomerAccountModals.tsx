@@ -10,6 +10,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { borderRadius, colors, spacing, textStyle } from '../../theme/tokens';
 import { Banner, PrimaryButton, TextField } from '../UIPrimitives';
+import KeyboardModalContainer from '../KeyboardModalContainer';
 
 export default function CustomerAccountModals({
   person,
@@ -161,114 +162,108 @@ export default function CustomerAccountModals({
 
       {/* Edit Modal */}
       <Modal visible={sub === 'edit'} transparent animationType="fade" onRequestClose={() => setSub('none')}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>{t('editAccountTitle')}</Text>
-            {error ? <Banner tone="error" text={error} /> : null}
-            <TextField label={t('nameLabel')} value={name} onChangeText={setName} />
-            <TextField label={t('phoneLabel')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
-            <View style={styles.row}>
-              <PrimaryButton label={t('commonCancel')} variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
-              <PrimaryButton label={t('commonSave')} onPress={() => void handleEdit()} loading={busy} style={{ flex: 1 }} />
-            </View>
+        <KeyboardModalContainer variant="dialog">
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>{t('editAccountTitle')}</Text>
+          {error ? <Banner tone="error" text={error} /> : null}
+          <TextField label={t('nameLabel')} value={name} onChangeText={setName} />
+          <TextField label={t('phoneLabel')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <View style={styles.row}>
+            <PrimaryButton label={t('commonCancel')} variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
+            <PrimaryButton label={t('commonSave')} onPress={() => void handleEdit()} loading={busy} style={{ flex: 1 }} />
           </View>
-        </View>
+        </KeyboardModalContainer>
       </Modal>
 
       {/* Reset Password Modal */}
       <Modal visible={sub === 'reset'} transparent animationType="fade" onRequestClose={() => setSub('none')}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Reset Password</Text>
-            {error ? <Banner tone="error" text={error} /> : null}
-            {tempPassword ? (
-              <>
-                <Banner
-                  tone="warning"
-                  text="Shown once! Share this password with the user. They must change it on next login."
-                  icon="key"
-                />
-                <View style={styles.tempPwBox}>
-                  <Text selectable style={textStyle('headline-sm', lang, colors['on-surface'])}>
-                    {tempPassword}
-                  </Text>
-                </View>
-                <PrimaryButton label="Done" onPress={() => setSub('none')} />
-              </>
-            ) : (
-              <>
-                <TextField
-                  label="Custom password (optional)"
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                  placeholder="Min 8 characters"
-                  secureTextEntry
-                  autoCapitalize="none"
-                />
-                <PrimaryButton
-                  label="Set custom password"
-                  onPress={() => void handleResetPassword(false)}
-                  loading={busy}
-                  disabled={newPassword.length < 8}
-                />
-                <PrimaryButton
-                  label="Generate strong password"
-                  variant="outline"
-                  onPress={() => void handleResetPassword(true)}
-                  loading={busy}
-                />
-                <PrimaryButton label="Cancel" variant="ghost" onPress={() => setSub('none')} />
-              </>
-            )}
-          </View>
-        </View>
+        <KeyboardModalContainer variant="dialog">
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Reset Password</Text>
+          {error ? <Banner tone="error" text={error} /> : null}
+          {tempPassword ? (
+            <>
+              <Banner
+                tone="warning"
+                text="Shown once! Share this password with the user. They must change it on next login."
+                icon="key"
+              />
+              <View style={styles.tempPwBox}>
+                <Text selectable style={textStyle('headline-sm', lang, colors['on-surface'])}>
+                  {tempPassword}
+                </Text>
+              </View>
+              <PrimaryButton label="Done" onPress={() => setSub('none')} />
+            </>
+          ) : (
+            <>
+              <TextField
+                label="Custom password (optional)"
+                value={newPassword}
+                onChangeText={setNewPassword}
+                placeholder="Min 8 characters"
+                secureTextEntry
+                autoCapitalize="none"
+              />
+              <PrimaryButton
+                label="Set custom password"
+                onPress={() => void handleResetPassword(false)}
+                loading={busy}
+                disabled={newPassword.length < 8}
+              />
+              <PrimaryButton
+                label="Generate strong password"
+                variant="outline"
+                onPress={() => void handleResetPassword(true)}
+                loading={busy}
+              />
+              <PrimaryButton label="Cancel" variant="ghost" onPress={() => setSub('none')} />
+            </>
+          )}
+        </KeyboardModalContainer>
       </Modal>
 
       {/* Deactivate / Reactivate Modal */}
       <Modal visible={sub === 'toggleActive'} transparent animationType="fade" onRequestClose={() => setSub('none')}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <View style={styles.titleRow}>
-              <MaterialIcons
-                name={person.isActive ? 'warning' : 'check-circle'}
-                size={22}
-                color={person.isActive ? colors.error : colors.primary}
-              />
-              <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-                {person.isActive ? 'Deactivate account?' : 'Reactivate account?'}
-              </Text>
-            </View>
-            {error ? <Banner tone="error" text={error} /> : null}
-            {person.isActive && owedPaise > 0 ? (
-              <Banner
-                tone="warning"
-                text={`This customer currently owes ${formatInr(owedPaise)}. History stays visible after deactivation.`}
-              />
-            ) : null}
-            {person.isActive ? (
-              <TextField
-                label="Reason (optional)"
-                value={reason}
-                onChangeText={setReason}
-                placeholder="Optional note"
-              />
-            ) : (
-              <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-                This restores login and includes the customer in bill generation again.
-              </Text>
-            )}
-            <View style={styles.row}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
-              <PrimaryButton
-                label={person.isActive ? 'Deactivate' : 'Reactivate'}
-                variant={person.isActive ? 'danger' : 'primary'}
-                onPress={() => void handleToggleActive()}
-                loading={busy}
-                style={{ flex: 1 }}
-              />
-            </View>
+        <KeyboardModalContainer variant="dialog">
+          <View style={styles.titleRow}>
+            <MaterialIcons
+              name={person.isActive ? 'warning' : 'check-circle'}
+              size={22}
+              color={person.isActive ? colors.error : colors.primary}
+            />
+            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+              {person.isActive ? 'Deactivate account?' : 'Reactivate account?'}
+            </Text>
           </View>
-        </View>
+          {error ? <Banner tone="error" text={error} /> : null}
+          {person.isActive && owedPaise > 0 ? (
+            <Banner
+              tone="warning"
+              text={`This customer currently owes ${formatInr(owedPaise)}. History stays visible after deactivation.`}
+            />
+          ) : null}
+          {person.isActive ? (
+            <TextField
+              label="Reason (optional)"
+              value={reason}
+              onChangeText={setReason}
+              placeholder="Optional note"
+            />
+          ) : (
+            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+              This restores login and includes the customer in bill generation again.
+            </Text>
+          )}
+          <View style={styles.row}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
+            <PrimaryButton
+              label={person.isActive ? 'Deactivate' : 'Reactivate'}
+              variant={person.isActive ? 'danger' : 'primary'}
+              onPress={() => void handleToggleActive()}
+              loading={busy}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
 
       {/* Delete Customer Permanently Modal */}

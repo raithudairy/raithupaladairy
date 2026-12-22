@@ -65,7 +65,7 @@ export default function DeliveryRouteScreen() {
   // Add milk modal state
   const [selected, setSelected] = useState<DeliveryCustomerOverviewDTO | null>(null);
   const [session, setSession] = useState<MilkSession>('morning');
-  const [quantityMl, setQuantityMl] = useState<number>(1000);
+  const [quantityMl, setQuantityMl] = useState<number>(0);
   const [saving, setSaving] = useState(false);
 
   const loadOverview = useCallback(async () => {
@@ -146,11 +146,15 @@ export default function DeliveryRouteScreen() {
     } else {
       setSession('morning');
     }
-    setQuantityMl(1000);
+    setQuantityMl(0);
   };
 
   const handleSaveMilk = async () => {
     if (!selected) return;
+    if (quantityMl <= 0) {
+      setToast({ tone: 'error', text: t('buildQtyGtZero') });
+      return;
+    }
     const todayIst = getIstDate();
     const clientRequestId = makeClientRequestId();
     const payload = {
@@ -494,27 +498,35 @@ export default function DeliveryRouteScreen() {
               ))}
             </View>
 
-            <View style={styles.qtyGrid}>
-              {MILK_QUICK_QUANTITIES_ML.map((ml) => {
-                const active = quantityMl === ml;
-                return (
+            <View style={styles.qtyBox}>
+              <View style={styles.qtyHeader}>
+                <Text style={textStyle('headline-sm', lang, colors['on-surface'])}>
+                  {formatLitres(quantityMl)}
+                </Text>
+                <Pressable
+                  onPress={() => setQuantityMl(0)}
+                  style={styles.resetBtn}
+                  accessibilityLabel={t('resetBtn')}
+                >
+                  <Text style={textStyle('label-sm', lang, colors['on-surface'])}>
+                    {t('resetBtn')}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.qtyGrid}>
+                {MILK_QUICK_QUANTITIES_ML.map((ml) => (
                   <Pressable
                     key={ml}
-                    onPress={() => setQuantityMl(ml)}
-                    style={[styles.qtyBtn, active && styles.qtyBtnActive]}
+                    onPress={() => setQuantityMl((prev) => prev + ml)}
+                    style={styles.qtyBtn}
                   >
-                    <Text
-                      style={textStyle(
-                        'label-lg',
-                        lang,
-                        active ? colors['on-primary'] : colors['on-surface'],
-                      )}
-                    >
-                      {formatLitres(ml)}
+                    <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                      + {formatLitres(ml)}
                     </Text>
                   </Pressable>
-                );
-              })}
+                ))}
+              </View>
             </View>
 
             <View style={styles.modalActions}>
@@ -527,6 +539,7 @@ export default function DeliveryRouteScreen() {
               <PrimaryButton
                 label={`${t('commonSave')} ${formatLitres(quantityMl)}`}
                 onPress={() => void handleSaveMilk()}
+                disabled={quantityMl <= 0}
                 loading={saving}
                 style={{ flex: 1 }}
               />
@@ -637,6 +650,30 @@ const styles = StyleSheet.create({
   toggleActive: {
     backgroundColor: colors.primary,
   },
+  qtyBox: {
+    gap: spacing['gutter-sm'],
+  },
+  qtyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing['gutter-md'],
+    paddingVertical: spacing['gutter-sm'],
+    borderRadius: borderRadius.md,
+    backgroundColor: colors['surface-container'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+  },
+  resetBtn: {
+    minHeight: 36,
+    paddingHorizontal: spacing['gutter-md'],
+    borderRadius: borderRadius.md,
+    backgroundColor: colors['surface-container-lowest'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   qtyGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -652,10 +689,6 @@ const styles = StyleSheet.create({
     borderColor: colors['outline-variant'],
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  qtyBtnActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
   modalActions: {
     flexDirection: 'row',

@@ -18,8 +18,7 @@ interface Props {
 
 export default function FarmerSupplyOverviewCard({ month }: Props) {
   const { t } = useLanguage();
-  const todayIst = getIstDate();
-  const [selectedDate, setSelectedDate] = useState(todayIst);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [data, setData] = useState<FarmerSupplyOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +27,8 @@ export default function FarmerSupplyOverviewCard({ month }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const qs = new URLSearchParams({ date: selectedDate, month });
+      const qs = new URLSearchParams({ month });
+      if (selectedDate) qs.set('date', selectedDate);
       const res = await apiFetch<FarmerSupplyOverviewResponse>(
         `/admin/farmers/supply-overview?${qs.toString()}`,
       );
@@ -44,7 +44,9 @@ export default function FarmerSupplyOverviewCard({ month }: Props) {
     void load();
   }, [load]);
 
-  const isToday = selectedDate === todayIst;
+  const todayIst = data?.todayIst ?? getIstDate();
+  const displayedDate = selectedDate ?? data?.date ?? todayIst;
+  const isToday = displayedDate === todayIst;
 
   const renderPeriodBody = (
     period: FarmerSupplyPeriodSummary,
@@ -182,11 +184,16 @@ export default function FarmerSupplyOverviewCard({ month }: Props) {
           <article className="rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-md shadow-sm flex flex-col gap-gutter-sm">
             <div className="flex items-center justify-between gap-gutter-xs flex-wrap">
               <div>
-                <span className="block font-label text-label-sm text-on-surface-variant">
-                  {t('farmerSupplySelectedDay')}
+                <span className="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+                  <span>{t('farmerSupplySelectedDay')}</span>
+                  {isToday && (
+                    <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+                      {t('farmerSupplyTodayBtn')}
+                    </span>
+                  )}
                 </span>
-                <span className="font-title text-title-md text-on-surface">
-                  {formatBusinessDate(selectedDate)}
+                <span className="block font-title text-title-md text-on-surface">
+                  {formatBusinessDate(displayedDate)}
                 </span>
               </div>
 
@@ -194,15 +201,15 @@ export default function FarmerSupplyOverviewCard({ month }: Props) {
                 {!isToday && (
                   <button
                     type="button"
-                    onClick={() => setSelectedDate(todayIst)}
+                    onClick={() => setSelectedDate(null)}
                     className="min-h-[34px] px-2.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm hover:opacity-90"
                   >
-                    {t('farmerSupplyTodayBtn')}
+                    {t('farmerSupplyGoToTodayBtn')}
                   </button>
                 )}
                 <button
                   type="button"
-                  onClick={() => setSelectedDate(shiftIstDate(selectedDate, -1))}
+                  onClick={() => setSelectedDate(shiftIstDate(displayedDate, -1))}
                   aria-label={t('farmerSupplyPreviousDay')}
                   className="w-8 h-8 rounded-full border border-outline-variant bg-surface-container-lowest flex items-center justify-center text-on-surface hover:border-primary"
                 >
@@ -212,12 +219,14 @@ export default function FarmerSupplyOverviewCard({ month }: Props) {
                 </button>
                 <input
                   type="date"
-                  value={selectedDate}
+                  value={displayedDate}
                   max={todayIst}
                   aria-label={t('farmerSupplySelectedDay')}
                   onChange={(e) => {
                     const val = e.target.value;
-                    if (val && val <= todayIst) setSelectedDate(val);
+                    if (val && val <= todayIst) {
+                      setSelectedDate(val === todayIst ? null : val);
+                    }
                   }}
                   className="min-h-[34px] px-2 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-sm text-on-surface focus:border-primary focus:outline-none"
                 />
@@ -225,8 +234,10 @@ export default function FarmerSupplyOverviewCard({ month }: Props) {
                   type="button"
                   disabled={isToday}
                   onClick={() => {
-                    const next = shiftIstDate(selectedDate, 1);
-                    if (next <= todayIst) setSelectedDate(next);
+                    const next = shiftIstDate(displayedDate, 1);
+                    if (next <= todayIst) {
+                      setSelectedDate(next === todayIst ? null : next);
+                    }
                   }}
                   aria-label={t('farmerSupplyNextDay')}
                   className="w-8 h-8 rounded-full border border-outline-variant bg-surface-container-lowest flex items-center justify-center text-on-surface hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed"

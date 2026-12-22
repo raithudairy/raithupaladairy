@@ -17,6 +17,7 @@ import {
   type BuffaloStatus,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
+import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import {
   Banner,
   Card,
@@ -230,44 +231,42 @@ export default function AdminBuffaloScreen() {
       </ScrollScreen>
 
       <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Add Buffalo</Text>
-            {addError ? <Banner tone="error" text={addError} /> : null}
-            <TextField label="Name" value={name} onChangeText={setName} placeholder="e.g. Godavari" />
-            <TextField label="Breed" value={breed} onChangeText={setBreed} placeholder="e.g. Murrah" />
-            <TextField
-              label="Seller-reported daily milk (L, optional)"
-              value={sellerLitres}
-              onChangeText={setSellerLitres}
-              placeholder="e.g. 10"
-              keyboardType="decimal-pad"
-            />
-            <TextField
-              label="Delivery date (YYYY-MM-DD, optional)"
-              value={deliveryDate}
-              onChangeText={setDeliveryDate}
-              placeholder="2026-10-15"
-            />
-            <View style={styles.statusRow}>
-              {STATUS_OPTIONS.map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => setStatus(s)}
-                  style={[styles.filterChip, status === s && styles.filterChipActive]}
-                >
-                  <Text style={textStyle('label-sm', lang, status === s ? colors['on-primary'] : colors['on-surface'])}>
-                    {mapStatusChip(s)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <View style={styles.actionRow}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setAddOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Create" onPress={() => void handleAdd()} loading={saving} style={{ flex: 1 }} />
-            </View>
+        <KeyboardModalContainer>
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Add Buffalo</Text>
+          {addError ? <Banner tone="error" text={addError} /> : null}
+          <TextField label="Name" value={name} onChangeText={setName} placeholder="e.g. Godavari" />
+          <TextField label="Breed" value={breed} onChangeText={setBreed} placeholder="e.g. Murrah" />
+          <TextField
+            label="Seller-reported daily milk (L, optional)"
+            value={sellerLitres}
+            onChangeText={setSellerLitres}
+            placeholder="e.g. 10"
+            keyboardType="decimal-pad"
+          />
+          <TextField
+            label="Delivery date (YYYY-MM-DD, optional)"
+            value={deliveryDate}
+            onChangeText={setDeliveryDate}
+            placeholder="2026-10-15"
+          />
+          <View style={styles.statusRow}>
+            {STATUS_OPTIONS.map((s) => (
+              <Pressable
+                key={s}
+                onPress={() => setStatus(s)}
+                style={[styles.filterChip, status === s && styles.filterChipActive]}
+              >
+                <Text style={textStyle('label-sm', lang, status === s ? colors['on-primary'] : colors['on-surface'])}>
+                  {mapStatusChip(s)}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </View>
+          <View style={styles.actionRow}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setAddOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label="Create" onPress={() => void handleAdd()} loading={saving} style={{ flex: 1 }} />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
     </View>
   );

@@ -21,6 +21,7 @@ import {
   type PersonSummary,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
+import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import FarmerSupplyOverviewCard from '../../components/admin/FarmerSupplyOverviewCard';
 import {
   Banner,
@@ -338,73 +339,71 @@ export default function AdminPeopleScreen() {
         animationType="slide"
         onRequestClose={() => setAddOpen(false)}
       >
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <View style={styles.rowBetween}>
-              <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-                {t('addPersonTitle')} · {activeTabLabel}
-              </Text>
-              <Pressable onPress={() => setAddOpen(false)} style={styles.closeBtn}>
-                <MaterialIcons name="close" size={22} color={colors['on-surface']} />
-              </Pressable>
-            </View>
-
-            {addError ? <Banner tone="error" text={addError} /> : null}
-
-            <TextField label={t('nameLabel')} value={newName} onChangeText={setNewName} placeholder={t('namePlaceholder')} />
-            <TextField
-              label={t('phoneLabel')}
-              value={newPhone}
-              onChangeText={setNewPhone}
-              placeholder="98480 12345"
-              keyboardType="phone-pad"
-              prefix="+91"
-            />
-            <TextField
-              label={t('passwordLabel')}
-              value={newPassword}
-              onChangeText={setNewPassword}
-              placeholder={t('minCharsHint')}
-              secureTextEntry
-              autoCapitalize="none"
-            />
-
-            {role === 'grazing' ? (
-              <TextField
-                label={t('dailyWageRupees')}
-                value={newCompRupees}
-                onChangeText={setNewCompRupees}
-                placeholder="e.g. 500"
-                keyboardType="decimal-pad"
-              />
-            ) : null}
-
-            {role === 'buffalo' ? (
-              <TextField
-                label={t('monthlySalaryRupees')}
-                value={newCompRupees}
-                onChangeText={setNewCompRupees}
-                placeholder="e.g. 12000"
-                keyboardType="decimal-pad"
-              />
-            ) : null}
-
-            <View style={styles.modalActions}>
-              <PrimaryButton
-                label={t('commonCancel')}
-                variant="outline"
-                onPress={() => setAddOpen(false)}
-                style={{ flex: 1 }}
-              />
-              <PrimaryButton
-                label={t('createBtn')}
-                onPress={() => void handleCreate()}
-                loading={addBusy}
-                style={{ flex: 1 }}
-              />
-            </View>
+        <KeyboardModalContainer>
+          <View style={styles.rowBetween}>
+            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+              {t('addPersonTitle')} · {activeTabLabel}
+            </Text>
+            <Pressable onPress={() => setAddOpen(false)} style={styles.closeBtn}>
+              <MaterialIcons name="close" size={22} color={colors['on-surface']} />
+            </Pressable>
           </View>
-        </View>
+
+          {addError ? <Banner tone="error" text={addError} /> : null}
+
+          <TextField label={t('nameLabel')} value={newName} onChangeText={setNewName} placeholder={t('namePlaceholder')} />
+          <TextField
+            label={t('phoneLabel')}
+            value={newPhone}
+            onChangeText={setNewPhone}
+            placeholder="98480 12345"
+            keyboardType="phone-pad"
+            prefix="+91"
+          />
+          <TextField
+            label={t('passwordLabel')}
+            value={newPassword}
+            onChangeText={setNewPassword}
+            placeholder={t('minCharsHint')}
+            secureTextEntry
+            autoCapitalize="none"
+          />
+
+          {role === 'grazing' ? (
+            <TextField
+              label={t('dailyWageRupees')}
+              value={newCompRupees}
+              onChangeText={setNewCompRupees}
+              placeholder="e.g. 500"
+              keyboardType="decimal-pad"
+            />
+          ) : null}
+
+          {role === 'buffalo' ? (
+            <TextField
+              label={t('monthlySalaryRupees')}
+              value={newCompRupees}
+              onChangeText={setNewCompRupees}
+              placeholder="e.g. 12000"
+              keyboardType="decimal-pad"
+            />
+          ) : null}
+
+          <View style={styles.modalActions}>
+            <PrimaryButton
+              label={t('commonCancel')}
+              variant="outline"
+              onPress={() => setAddOpen(false)}
+              style={{ flex: 1 }}
+            />
+            <PrimaryButton
+              label={t('createBtn')}
+              onPress={() => void handleCreate()}
+              loading={addBusy}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
     </View>
   );

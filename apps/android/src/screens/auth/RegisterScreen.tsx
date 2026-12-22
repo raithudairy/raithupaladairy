@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -87,9 +86,13 @@ export default function RegisterScreen({ navigation }: Props) {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.topBar}>
             <Pressable
               onPress={() => navigation.goBack()}
@@ -238,6 +241,7 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     padding: spacing['gutter-md'],
+    paddingBottom: spacing['section'],
     gap: spacing['gutter-md'],
   },
   topBar: {

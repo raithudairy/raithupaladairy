@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -126,9 +125,13 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <View style={styles.topBar}>
             <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
               <MaterialIcons name="arrow-back" size={22} color={colors['on-surface-variant']} />
@@ -245,7 +248,12 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  scroll: { flexGrow: 1, padding: spacing['gutter-md'], gap: spacing['gutter-md'] },
+  scroll: {
+    flexGrow: 1,
+    padding: spacing['gutter-md'],
+    paddingBottom: spacing['section'],
+    gap: spacing['gutter-md'],
+  },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',

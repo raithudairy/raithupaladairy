@@ -24,10 +24,9 @@ interface Props {
 
 export default function FarmerSupplyOverviewCard({ refreshKey = 0 }: Props) {
   const { lang, t } = useLanguage();
-  const todayIst = getIstDate();
   const currentMonthIst = getIstMonth();
 
-  const [selectedDate, setSelectedDate] = useState(todayIst);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [month, setMonth] = useState(currentMonthIst);
   const [data, setData] = useState<FarmerSupplyOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,7 +36,8 @@ export default function FarmerSupplyOverviewCard({ refreshKey = 0 }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const qs = new URLSearchParams({ date: selectedDate, month });
+      const qs = new URLSearchParams({ month });
+      if (selectedDate) qs.set('date', selectedDate);
       const res = await apiFetch<FarmerSupplyOverviewResponse>(
         `/admin/farmers/supply-overview?${qs.toString()}`,
       );
@@ -53,7 +53,9 @@ export default function FarmerSupplyOverviewCard({ refreshKey = 0 }: Props) {
     void load();
   }, [load, refreshKey]);
 
-  const isToday = selectedDate === todayIst;
+  const todayIst = data?.todayIst ?? getIstDate();
+  const displayedDate = selectedDate ?? data?.date ?? todayIst;
+  const isToday = displayedDate === todayIst;
   const isCurrentMonth = month === currentMonthIst;
 
   const renderPeriod = (period: FarmerSupplyPeriodSummary, emptyText: string) => {
@@ -164,23 +166,32 @@ export default function FarmerSupplyOverviewCard({ refreshKey = 0 }: Props) {
           <Card style={loading ? { opacity: 0.6 } : undefined}>
             <View style={styles.headerRow}>
               <View style={{ flex: 1 }}>
-                <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                  {t('farmerSupplySelectedDay')}
-                </Text>
+                <View style={styles.dayLabelRow}>
+                  <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                    {t('farmerSupplySelectedDay')}
+                  </Text>
+                  {isToday ? (
+                    <View style={styles.todayBadge}>
+                      <Text style={textStyle('label-sm', lang, colors['on-success-container'])}>
+                        {t('farmerSupplyTodayBtn')}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-                  {formatBusinessDate(selectedDate)}
+                  {formatBusinessDate(displayedDate)}
                 </Text>
               </View>
               <View style={styles.navControls}>
                 {!isToday ? (
-                  <Pressable onPress={() => setSelectedDate(todayIst)} style={styles.todayChip}>
+                  <Pressable onPress={() => setSelectedDate(null)} style={styles.todayChip}>
                     <Text style={textStyle('label-sm', lang, colors['on-secondary-container'])}>
-                      {t('farmerSupplyTodayBtn')}
+                      {t('farmerSupplyGoToTodayBtn')}
                     </Text>
                   </Pressable>
                 ) : null}
                 <Pressable
-                  onPress={() => setSelectedDate(shiftIstDate(selectedDate, -1))}
+                  onPress={() => setSelectedDate(shiftIstDate(displayedDate, -1))}
                   style={styles.arrowBtn}
                   accessibilityLabel={t('farmerSupplyPreviousDay')}
                 >
@@ -189,8 +200,10 @@ export default function FarmerSupplyOverviewCard({ refreshKey = 0 }: Props) {
                 <Pressable
                   disabled={isToday}
                   onPress={() => {
-                    const next = shiftIstDate(selectedDate, 1);
-                    if (next <= todayIst) setSelectedDate(next);
+                    const next = shiftIstDate(displayedDate, 1);
+                    if (next <= todayIst) {
+                      setSelectedDate(next === todayIst ? null : next);
+                    }
                   }}
                   style={[styles.arrowBtn, isToday && { opacity: 0.4 }]}
                   accessibilityLabel={t('farmerSupplyNextDay')}
@@ -270,6 +283,17 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: borderRadius.full,
     backgroundColor: colors['secondary-container'],
+  },
+  dayLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing['gutter-xs'],
+  },
+  todayBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors['success-container'],
   },
   periodBody: {
     gap: spacing['gutter-sm'],

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -79,11 +78,12 @@ export default function LoginScreen({ navigation }: Props) {
       <ConnectingBanner />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <View style={styles.topBar}>
             <View />
@@ -187,7 +187,7 @@ const styles = StyleSheet.create({
   scroll: {
     flexGrow: 1,
     padding: spacing['gutter-md'],
-    justifyContent: 'space-between',
+    paddingBottom: spacing['section'],
     gap: spacing['gutter-lg'],
   },
   topBar: {

@@ -983,6 +983,7 @@ export interface FarmerSupplyPeriodSummary {
 }
 
 export interface FarmerSupplyOverviewResponse {
+  todayIst: string;
   date: string;
   month: string;
   day: FarmerSupplyPeriodSummary;

@@ -64,7 +64,7 @@ export default function AdminCustomerDetailPage() {
   const [addMilkEntries, setAddMilkEntries] = useState<MilkEntryDTO[]>([]);
   const [addMilkEntriesLoading, setAddMilkEntriesLoading] = useState(false);
   const [milkSession, setMilkSession] = useState<MilkSession>('morning');
-  const [quantityMl, setQuantityMl] = useState<number>(1000);
+  const [quantityMl, setQuantityMl] = useState<number>(0);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [addMilkError, setAddMilkError] = useState<string | null>(null);
   const [savingMilk, setSavingMilk] = useState(false);
@@ -194,7 +194,7 @@ export default function AdminCustomerDetailPage() {
   const openAddMilk = () => {
     const startMonth = month > currentIstMonth ? currentIstMonth : month < MIN_MILK_MONTH ? MIN_MILK_MONTH : month;
     setMilkSession('morning');
-    setQuantityMl(1000);
+    setQuantityMl(0);
     setSelectedDates([]);
     setAddMilkError(null);
     setAddMilkMonth(startMonth);

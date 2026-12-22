@@ -33,6 +33,7 @@ import {
   StatusChip,
   TextField,
 } from '../../components/UIPrimitives';
+import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin, type StatusKey } from '../../theme/tokens';
@@ -543,118 +544,110 @@ export default function AdminBuffaloDetailScreen({ route, navigation }: Props) {
 
       {/* Add / Edit Production Modal */}
       <Modal visible={prodOpen} transparent animationType="slide" onRequestClose={() => setProdOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-              {editingProdId ? 'Edit Production' : 'Add Production'}
-            </Text>
-            {prodError ? <Banner tone="error" text={prodError} /> : null}
-            <TextField label="Date (YYYY-MM-DD)" value={prodDate} onChangeText={setProdDate} />
-            <View style={styles.actionRow}>
-              {(['morning', 'evening'] as MilkSession[]).map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => setProdSession(s)}
-                  style={[styles.chipBtn, prodSession === s && styles.chipBtnActive, { flex: 1, alignItems: 'center' }]}
-                >
-                  <Text style={textStyle('label-md', lang, prodSession === s ? colors['on-primary'] : colors['on-surface'])}>
-                    {s === 'morning' ? 'Morning' : 'Evening'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextField label="Quantity (Litres)" value={prodLitres} onChangeText={setProdLitres} keyboardType="decimal-pad" />
-            <View style={styles.actionRow}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setProdOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Save" onPress={() => void handleSaveProduction()} loading={busy} style={{ flex: 1 }} />
-            </View>
+        <KeyboardModalContainer>
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+            {editingProdId ? 'Edit Production' : 'Add Production'}
+          </Text>
+          {prodError ? <Banner tone="error" text={prodError} /> : null}
+          <TextField label="Date (YYYY-MM-DD)" value={prodDate} onChangeText={setProdDate} />
+          <View style={styles.actionRow}>
+            {(['morning', 'evening'] as MilkSession[]).map((s) => (
+              <Pressable
+                key={s}
+                onPress={() => setProdSession(s)}
+                style={[styles.chipBtn, prodSession === s && styles.chipBtnActive, { flex: 1, alignItems: 'center' }]}
+              >
+                <Text style={textStyle('label-md', lang, prodSession === s ? colors['on-primary'] : colors['on-surface'])}>
+                  {s === 'morning' ? 'Morning' : 'Evening'}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </View>
+          <TextField label="Quantity (Litres)" value={prodLitres} onChangeText={setProdLitres} keyboardType="decimal-pad" />
+          <View style={styles.actionRow}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setProdOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label="Save" onPress={() => void handleSaveProduction()} loading={busy} style={{ flex: 1 }} />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
 
       {/* Edit Buffalo Modal */}
       <Modal visible={editOpen} transparent animationType="slide" onRequestClose={() => setEditOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Edit Buffalo</Text>
-            <TextField label="Name" value={editName} onChangeText={setEditName} />
-            <TextField label="Breed" value={editBreed} onChangeText={setEditBreed} />
-            <TextField label="Seller-reported daily milk (L)" value={editSellerL} onChangeText={setEditSellerL} keyboardType="decimal-pad" />
-            <View style={styles.toggleRow}>
-              {STATUS_OPTIONS.map((s) => (
-                <Pressable
-                  key={s}
-                  onPress={() => setEditStatus(s)}
-                  style={[styles.chipBtn, editStatus === s && styles.chipBtnActive]}
-                >
-                  <Text style={textStyle('label-sm', lang, editStatus === s ? colors['on-primary'] : colors['on-surface'])}>
-                    {mapStatusChip(s)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <View style={styles.actionRow}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setEditOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Save" onPress={() => void handleEditBuffalo()} loading={busy} style={{ flex: 1 }} />
-            </View>
+        <KeyboardModalContainer>
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Edit Buffalo</Text>
+          <TextField label="Name" value={editName} onChangeText={setEditName} />
+          <TextField label="Breed" value={editBreed} onChangeText={setEditBreed} />
+          <TextField label="Seller-reported daily milk (L)" value={editSellerL} onChangeText={setEditSellerL} keyboardType="decimal-pad" />
+          <View style={styles.toggleRow}>
+            {STATUS_OPTIONS.map((s) => (
+              <Pressable
+                key={s}
+                onPress={() => setEditStatus(s)}
+                style={[styles.chipBtn, editStatus === s && styles.chipBtnActive]}
+              >
+                <Text style={textStyle('label-sm', lang, editStatus === s ? colors['on-primary'] : colors['on-surface'])}>
+                  {mapStatusChip(s)}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </View>
+          <View style={styles.actionRow}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setEditOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label="Save" onPress={() => void handleEditBuffalo()} loading={busy} style={{ flex: 1 }} />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
 
       {/* Sold / Deceased Modal */}
       <Modal visible={stateOpen} transparent animationType="fade" onRequestClose={() => setStateOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Mark Sold / Deceased</Text>
-            <View style={styles.actionRow}>
-              {(['sold', 'deceased'] as const).map((st) => (
-                <Pressable
-                  key={st}
-                  onPress={() => setTargetState(st)}
-                  style={[styles.chipBtn, targetState === st && styles.chipBtnActive, { flex: 1, alignItems: 'center' }]}
-                >
-                  <Text style={textStyle('label-md', lang, targetState === st ? colors['on-primary'] : colors['on-surface'])}>
-                    {st === 'sold' ? 'Sold' : 'Deceased'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextField label="Date (YYYY-MM-DD, optional)" value={stateDate} onChangeText={setStateDate} />
-            <TextField label="Reason (optional)" value={stateReason} onChangeText={setStateReason} />
-            <View style={styles.actionRow}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setStateOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Confirm" variant="danger" onPress={() => void handleMarkState()} loading={busy} style={{ flex: 1 }} />
-            </View>
+        <KeyboardModalContainer variant="dialog">
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Mark Sold / Deceased</Text>
+          <View style={styles.actionRow}>
+            {(['sold', 'deceased'] as const).map((st) => (
+              <Pressable
+                key={st}
+                onPress={() => setTargetState(st)}
+                style={[styles.chipBtn, targetState === st && styles.chipBtnActive, { flex: 1, alignItems: 'center' }]}
+              >
+                <Text style={textStyle('label-md', lang, targetState === st ? colors['on-primary'] : colors['on-surface'])}>
+                  {st === 'sold' ? 'Sold' : 'Deceased'}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </View>
+          <TextField label="Date (YYYY-MM-DD, optional)" value={stateDate} onChangeText={setStateDate} />
+          <TextField label="Reason (optional)" value={stateReason} onChangeText={setStateReason} />
+          <View style={styles.actionRow}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setStateOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label="Confirm" variant="danger" onPress={() => void handleMarkState()} loading={busy} style={{ flex: 1 }} />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
 
       {/* Add Calf Modal */}
       <Modal visible={calfOpen} transparent animationType="fade" onRequestClose={() => setCalfOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Add Calf</Text>
-            <TextField label="Calf name" value={calfName} onChangeText={setCalfName} />
-            <TextField label="Date of birth (YYYY-MM-DD)" value={calfDob} onChangeText={setCalfDob} />
-            <View style={styles.actionRow}>
-              {(['female', 'male'] as CalfSex[]).map((sx) => (
-                <Pressable
-                  key={sx}
-                  onPress={() => setCalfSex(sx)}
-                  style={[styles.chipBtn, calfSex === sx && styles.chipBtnActive, { flex: 1, alignItems: 'center' }]}
-                >
-                  <Text style={textStyle('label-md', lang, calfSex === sx ? colors['on-primary'] : colors['on-surface'])}>
-                    {sx === 'female' ? 'Female' : 'Male'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <View style={styles.actionRow}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setCalfOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Add" onPress={() => void handleAddCalf()} loading={busy} style={{ flex: 1 }} />
-            </View>
+        <KeyboardModalContainer variant="dialog">
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Add Calf</Text>
+          <TextField label="Calf name" value={calfName} onChangeText={setCalfName} />
+          <TextField label="Date of birth (YYYY-MM-DD)" value={calfDob} onChangeText={setCalfDob} />
+          <View style={styles.actionRow}>
+            {(['female', 'male'] as CalfSex[]).map((sx) => (
+              <Pressable
+                key={sx}
+                onPress={() => setCalfSex(sx)}
+                style={[styles.chipBtn, calfSex === sx && styles.chipBtnActive, { flex: 1, alignItems: 'center' }]}
+              >
+                <Text style={textStyle('label-md', lang, calfSex === sx ? colors['on-primary'] : colors['on-surface'])}>
+                  {sx === 'female' ? 'Female' : 'Male'}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </View>
+          <View style={styles.actionRow}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setCalfOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label="Add" onPress={() => void handleAddCalf()} loading={busy} style={{ flex: 1 }} />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
     </SafeAreaView>
   );

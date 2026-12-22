@@ -164,6 +164,7 @@ export function TextField({
           style={[
             styles.textInput,
             textStyle('body-lg', lang, editable ? colors['on-surface'] : colors['on-surface-variant']),
+            { lineHeight: undefined },
           ]}
         />
         {rightAdornment}
@@ -473,6 +474,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: touchTargetMin - 2,
     paddingVertical: 10,
+    textAlignVertical: 'center',
+    includeFontPadding: false,
   },
   errorRow: {
     flexDirection: 'row',

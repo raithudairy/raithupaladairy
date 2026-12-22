@@ -33,6 +33,7 @@ import {
 import AddMilkCalendarModal from '../../components/admin/AddMilkCalendarModal';
 import CustomerAccountModals from '../../components/admin/CustomerAccountModals';
 import ReceiptModal from '../../components/ReceiptModal';
+import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import {
   Banner,
   Card,
@@ -613,56 +614,54 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
 
       {/* Add / Edit Payment Modal */}
       <Modal visible={paymentModalOpen} transparent animationType="slide" onRequestClose={() => setPaymentModalOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-              {editingPayment ? 'Edit Payment' : 'Record Payment'}
-            </Text>
-            {payError ? <Banner tone="error" text={payError} /> : null}
-            <TextField
-              label="Amount (₹)"
-              value={payAmountRupees}
-              onChangeText={setPayAmountRupees}
-              placeholder="e.g. 1500"
-              keyboardType="decimal-pad"
-            />
-            <TextField
-              label="Paid on (YYYY-MM-DD)"
-              value={payDate}
-              onChangeText={setPayDate}
-              placeholder="2026-12-20"
-            />
-            <View style={styles.qtyRow}>
-              {PAYMENT_METHODS.map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => setPayMethod(m)}
-                  style={[styles.qtyBtn, payMethod === m && styles.qtyBtnActive]}
+        <KeyboardModalContainer>
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+            {editingPayment ? 'Edit Payment' : 'Record Payment'}
+          </Text>
+          {payError ? <Banner tone="error" text={payError} /> : null}
+          <TextField
+            label="Amount (₹)"
+            value={payAmountRupees}
+            onChangeText={setPayAmountRupees}
+            placeholder="e.g. 1500"
+            keyboardType="decimal-pad"
+          />
+          <TextField
+            label="Paid on (YYYY-MM-DD)"
+            value={payDate}
+            onChangeText={setPayDate}
+            placeholder="2026-12-20"
+          />
+          <View style={styles.qtyRow}>
+            {PAYMENT_METHODS.map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => setPayMethod(m)}
+                style={[styles.qtyBtn, payMethod === m && styles.qtyBtnActive]}
+              >
+                <Text
+                  style={textStyle(
+                    'label-sm',
+                    lang,
+                    payMethod === m ? colors['on-primary'] : colors['on-surface'],
+                  )}
                 >
-                  <Text
-                    style={textStyle(
-                      'label-sm',
-                      lang,
-                      payMethod === m ? colors['on-primary'] : colors['on-surface'],
-                    )}
-                  >
-                    {m.toUpperCase()}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextField
-              label="Reference (optional)"
-              value={payRef}
-              onChangeText={setPayRef}
-              placeholder="UTR / receipt note"
-            />
-            <View style={styles.modalActions}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setPaymentModalOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Save" onPress={() => void handleSavePayment()} loading={actionBusy} style={{ flex: 1 }} />
-            </View>
+                  {m.toUpperCase()}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </View>
+          <TextField
+            label="Reference (optional)"
+            value={payRef}
+            onChangeText={setPayRef}
+            placeholder="UTR / receipt note"
+          />
+          <View style={styles.modalActions}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setPaymentModalOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label="Save" onPress={() => void handleSavePayment()} loading={actionBusy} style={{ flex: 1 }} />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
 
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />

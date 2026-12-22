@@ -92,7 +92,7 @@ export default function DeliveryDashboardPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [session, setSession] = useState<MilkSession>('morning');
-  const [quantityMl, setQuantityMl] = useState<number>(1000);
+  const [quantityMl, setQuantityMl] = useState<number>(0);
   const [selectedCustomer, setSelectedCustomer] = useState<DeliveryCustomerOverviewDTO | null>(
     null,
   );
@@ -757,7 +757,7 @@ export default function DeliveryDashboardPage() {
                           type="button"
                           onClick={() => {
                             setSelectedCustomer(c);
-                            setQuantityMl(1000);
+                            setQuantityMl(0);
                           }}
                           className={`min-h-[64px] p-gutter-md rounded-md border flex items-center justify-between gap-gutter-sm text-left transition-colors ${
                             alreadyDelivered

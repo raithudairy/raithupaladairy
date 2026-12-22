@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   RefreshControl,
@@ -11,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   formatBusinessDate,
@@ -523,12 +525,17 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
 
       {/* Add / Edit Supply Modal */}
       <Modal visible={supplyOpen} transparent animationType="slide" onRequestClose={() => setSupplyOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-              {editingSupply ? 'Edit Milk Supply' : 'Add Milk Supply'}
-            </Text>
-            <ScrollView contentContainerStyle={{ gap: spacing['gutter-sm'] }}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          <View style={styles.backdrop}>
+            <View style={styles.sheet}>
+              <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+                {editingSupply ? 'Edit Milk Supply' : 'Add Milk Supply'}
+              </Text>
+              <ScrollView
+                contentContainerStyle={{ gap: spacing['gutter-sm'] }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
               {supError ? <Banner tone="error" text={supError} /> : null}
               {editingSupply ? (
                 <TextField label="Date (YYYY-MM-DD)" value={supDate} onChangeText={setSupDate} />
@@ -667,40 +674,39 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
                 style={{ flex: 1 }}
               />
             </View>
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Add / Edit Payment Modal */}
       <Modal visible={payOpen} transparent animationType="slide" onRequestClose={() => setPayOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-              {editingPay ? 'Edit Payment' : 'Record Farmer Payment'}
-            </Text>
-            {payError ? <Banner tone="error" text={payError} /> : null}
-            <TextField label="Amount (₹)" value={payAmount} onChangeText={setPayAmount} keyboardType="decimal-pad" />
-            <TextField label="Paid on (YYYY-MM-DD)" value={payDate} onChangeText={setPayDate} />
-            <View style={styles.toggleRow}>
-              {METHODS.map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => setPayMethod(m)}
-                  style={[styles.chipBtn, payMethod === m && styles.chipBtnActive]}
-                >
-                  <Text style={textStyle('label-sm', lang, payMethod === m ? colors['on-primary'] : colors['on-surface'])}>
-                    {m.toUpperCase()}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextField label="Reference (optional)" value={payRef} onChangeText={setPayRef} />
-            <View style={styles.actionRow}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setPayOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Save" onPress={() => void handleSavePayment()} loading={busy} style={{ flex: 1 }} />
-            </View>
+        <KeyboardModalContainer>
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+            {editingPay ? 'Edit Payment' : 'Record Farmer Payment'}
+          </Text>
+          {payError ? <Banner tone="error" text={payError} /> : null}
+          <TextField label="Amount (₹)" value={payAmount} onChangeText={setPayAmount} keyboardType="decimal-pad" />
+          <TextField label="Paid on (YYYY-MM-DD)" value={payDate} onChangeText={setPayDate} />
+          <View style={styles.toggleRow}>
+            {METHODS.map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => setPayMethod(m)}
+                style={[styles.chipBtn, payMethod === m && styles.chipBtnActive]}
+              >
+                <Text style={textStyle('label-sm', lang, payMethod === m ? colors['on-primary'] : colors['on-surface'])}>
+                  {m.toUpperCase()}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </View>
+          <TextField label="Reference (optional)" value={payRef} onChangeText={setPayRef} />
+          <View style={styles.actionRow}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setPayOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label="Save" onPress={() => void handleSavePayment()} loading={busy} style={{ flex: 1 }} />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
     </SafeAreaView>
   );

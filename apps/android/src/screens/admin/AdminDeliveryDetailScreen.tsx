@@ -26,6 +26,7 @@ import {
   type WorkerPaymentDTO,
 } from '@raithupaladairy/shared';
 import CustomerAccountModals from '../../components/admin/CustomerAccountModals';
+import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import {
   Banner,
   Card,
@@ -302,34 +303,32 @@ export default function AdminDeliveryDetailScreen({ route, navigation }: Props) 
       ) : null}
 
       <Modal visible={payOpen} transparent animationType="slide" onRequestClose={() => setPayOpen(false)}>
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-              {editingPay ? 'Edit Payment' : 'Record Delivery Payment'}
-            </Text>
-            {payError ? <Banner tone="error" text={payError} /> : null}
-            <TextField label="Amount (₹)" value={payAmount} onChangeText={setPayAmount} keyboardType="decimal-pad" />
-            <TextField label="Paid on (YYYY-MM-DD)" value={payDate} onChangeText={setPayDate} />
-            <View style={styles.toggleRow}>
-              {METHODS.map((m) => (
-                <Pressable
-                  key={m}
-                  onPress={() => setPayMethod(m)}
-                  style={[styles.chipBtn, payMethod === m && styles.chipBtnActive]}
-                >
-                  <Text style={textStyle('label-sm', lang, payMethod === m ? colors['on-primary'] : colors['on-surface'])}>
-                    {m.toUpperCase()}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <TextField label="Reference (optional)" value={payRef} onChangeText={setPayRef} />
-            <View style={styles.summaryRow}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setPayOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Save" onPress={() => void handleSavePayment()} loading={busy} style={{ flex: 1 }} />
-            </View>
+        <KeyboardModalContainer>
+          <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+            {editingPay ? 'Edit Payment' : 'Record Delivery Payment'}
+          </Text>
+          {payError ? <Banner tone="error" text={payError} /> : null}
+          <TextField label="Amount (₹)" value={payAmount} onChangeText={setPayAmount} keyboardType="decimal-pad" />
+          <TextField label="Paid on (YYYY-MM-DD)" value={payDate} onChangeText={setPayDate} />
+          <View style={styles.toggleRow}>
+            {METHODS.map((m) => (
+              <Pressable
+                key={m}
+                onPress={() => setPayMethod(m)}
+                style={[styles.chipBtn, payMethod === m && styles.chipBtnActive]}
+              >
+                <Text style={textStyle('label-sm', lang, payMethod === m ? colors['on-primary'] : colors['on-surface'])}>
+                  {m.toUpperCase()}
+                </Text>
+              </Pressable>
+            ))}
           </View>
-        </View>
+          <TextField label="Reference (optional)" value={payRef} onChangeText={setPayRef} />
+          <View style={styles.summaryRow}>
+            <PrimaryButton label="Cancel" variant="outline" onPress={() => setPayOpen(false)} style={{ flex: 1 }} />
+            <PrimaryButton label="Save" onPress={() => void handleSavePayment()} loading={busy} style={{ flex: 1 }} />
+          </View>
+        </KeyboardModalContainer>
       </Modal>
     </SafeAreaView>
   );
