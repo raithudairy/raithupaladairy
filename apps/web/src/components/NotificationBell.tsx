@@ -6,8 +6,20 @@ import {
   type NotificationsListResponse,
   type UnreadCountResponse,
 } from '@raithupaladairy/shared';
+import { useLanguage } from '../context/LanguageContext';
 import { apiFetch } from '../lib/api';
 import { getNotificationVisual } from '../lib/notifications';
+
+const NOTIF_LABEL_KEYS: Record<NotificationDTO['type'], 'notifNewCustomer' | 'notifMilkEntry' | 'notifGrazingAbsent' | 'notifBillGenerated' | 'notifPaymentRecorded' | 'notifWorkerPayment' | 'notifFarmerSupply' | 'notifFarmerPayment'> = {
+  new_customer: 'notifNewCustomer',
+  milk_entry: 'notifMilkEntry',
+  grazing_absent: 'notifGrazingAbsent',
+  bill_generated: 'notifBillGenerated',
+  payment_recorded: 'notifPaymentRecorded',
+  worker_payment_recorded: 'notifWorkerPayment',
+  farmer_supply_recorded: 'notifFarmerSupply',
+  farmer_payment_recorded: 'notifFarmerPayment',
+};
 
 interface NotificationBellProps {
   /** Optional footer link (e.g., /admin/global#notifications for admins). */
@@ -19,9 +31,10 @@ interface NotificationBellProps {
 
 export default function NotificationBell({
   viewAllTo,
-  viewAllLabel = 'View all notifications',
+  viewAllLabel,
   compact = false,
 }: NotificationBellProps) {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -121,7 +134,7 @@ export default function NotificationBell({
 
   const buttonSize = compact ? 'w-10 h-10' : 'w-11 h-11';
   const ariaLabel =
-    unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications';
+    unreadCount > 0 ? `${t('notificationsTitle')}, ${unreadCount} ${t('unreadLabel')}` : t('notificationsTitle');
 
   return (
     <div ref={containerRef} className="relative shrink-0">
@@ -146,25 +159,25 @@ export default function NotificationBell({
       {open && (
         <section
           role="dialog"
-          aria-label="Notifications panel"
+          aria-label={t('notificationsPanel')}
           className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-lg bg-surface-container-lowest border border-outline-variant shadow-sm overflow-hidden z-40"
         >
           <header className="flex items-center justify-between gap-gutter-sm px-gutter-md py-3 bg-surface-container-low border-b border-outline-variant">
-            <h2 className="font-headline text-title-md text-on-surface">Notifications</h2>
+            <h2 className="font-headline text-title-md text-on-surface">{t('notificationsTitle')}</h2>
             <button
               type="button"
               disabled={unreadCount === 0 || markingAll}
               onClick={() => void handleMarkAllRead()}
               className="min-h-[36px] px-2.5 rounded-md text-primary font-label text-label-sm hover:bg-success-container disabled:opacity-50"
             >
-              {markingAll ? 'Marking...' : 'Mark all as read'}
+              {markingAll ? t('markingAllRead') : t('markAllRead')}
             </button>
           </header>
 
           <div className="max-h-96 overflow-y-auto divide-y divide-outline-variant">
             {loading && items.length === 0 ? (
               <p className="px-gutter-md py-gutter-lg text-center font-body text-body-md text-on-surface-variant">
-                Loading notifications...
+                {t('loadingNotifications')}
               </p>
             ) : items.length === 0 ? (
               <div className="px-gutter-md py-gutter-lg flex flex-col items-center text-center gap-gutter-xs">
@@ -175,12 +188,13 @@ export default function NotificationBell({
                   notifications_none
                 </span>
                 <p className="font-body text-body-md text-on-surface-variant">
-                  No notifications yet.
+                  {t('noNotifications')}
                 </p>
               </div>
             ) : (
               items.map((item) => {
                 const visual = getNotificationVisual(item.type);
+                const labelKey = NOTIF_LABEL_KEYS[item.type] ?? 'notifMilkEntry';
                 return (
                   <button
                     key={item.id}
@@ -202,13 +216,13 @@ export default function NotificationBell({
                         {item.message}
                       </p>
                       <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                        {visual.label} · {formatIstTime(item.createdAt)}
+                        {t(labelKey)} · {formatIstTime(item.createdAt)}
                       </span>
                     </div>
                     {!item.isRead && (
                       <span
                         className="w-2.5 h-2.5 rounded-full bg-primary shrink-0 mt-1.5"
-                        aria-label="Unread"
+                        aria-label={t('unreadLabel')}
                       />
                     )}
                   </button>
@@ -224,7 +238,7 @@ export default function NotificationBell({
                 onClick={() => setOpen(false)}
                 className="flex items-center justify-center min-h-[40px] rounded-md text-primary font-label text-label-md hover:bg-success-container"
               >
-                {viewAllLabel}
+                {viewAllLabel ?? t('viewAllNotifications')}
               </Link>
             </footer>
           )}

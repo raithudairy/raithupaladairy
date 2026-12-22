@@ -22,6 +22,7 @@ import {
   setSessionFlag,
   setSessionInvalidatedHandler,
 } from '../lib/api';
+import { useLanguage } from './LanguageContext';
 
 interface AuthContextValue {
   user: PublicUser | null;
@@ -55,14 +56,28 @@ export function getHomePathForRole(role: UserRole): string {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { setLang } = useLanguage();
   const [user, setUser] = useState<PublicUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const setSession = useCallback((session: AuthResponse) => {
-    setAccessToken(session.accessToken);
-    setSessionFlag();
-    setUser(session.user);
-  }, []);
+  const syncUserLanguage = useCallback(
+    (nextUser: PublicUser | null) => {
+      if (nextUser?.preferredLanguage === 'en' || nextUser?.preferredLanguage === 'te') {
+        setLang(nextUser.preferredLanguage);
+      }
+    },
+    [setLang],
+  );
+
+  const setSession = useCallback(
+    (session: AuthResponse) => {
+      setAccessToken(session.accessToken);
+      setSessionFlag();
+      setUser(session.user);
+      syncUserLanguage(session.user);
+    },
+    [syncUserLanguage],
+  );
 
   const updateUser = useCallback((nextUser: PublicUser) => {
     setUser(nextUser);
@@ -87,13 +102,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const refreshed = await refreshSession();
       if (active) {
         setUser(refreshed?.user ?? null);
+        syncUserLanguage(refreshed?.user ?? null);
         setIsLoading(false);
       }
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncUserLanguage]);
 
   const login = useCallback(
     async (phone: string, password: string): Promise<PublicUser> => {
@@ -144,12 +160,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const data = await apiFetch<{ user: PublicUser }>('/me');
       setUser(data.user);
+      syncUserLanguage(data.user);
       return data.user;
     } catch {
       setUser(null);
       return null;
     }
-  }, []);
+  }, [syncUserLanguage]);
 
   const updateLanguagePreference = useCallback(
     async (lang: PreferredLanguage): Promise<void> => {

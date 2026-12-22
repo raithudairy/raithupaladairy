@@ -17,7 +17,7 @@ import { ApiError, apiFetch } from '../lib/api';
 
 export default function AdminProfilePage() {
   const { user, logout, setSession, updateUser, updateLanguagePreference } = useAuth();
-  const { lang, setLang } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
   const [month, setMonth] = useState(getIstMonth());
 
@@ -57,11 +57,11 @@ export default function AdminProfilePage() {
       setSession(data);
       setCurrentPassword('');
       setNewPassword('');
-      setPwMessage({ ok: true, text: 'Password updated. Older sessions have been signed out.' });
+      setPwMessage({ ok: true, text: t('passwordUpdatedWeb') });
     } catch (err) {
       setPwMessage({
         ok: false,
-        text: err instanceof ApiError ? err.message : 'Could not change password',
+        text: err instanceof ApiError ? err.message : t('passwordUpdateError'),
       });
     } finally {
       setPwSaving(false);
@@ -74,7 +74,7 @@ export default function AdminProfilePage() {
   };
 
   return (
-    <AdminLayout title="Profile" month={month} onMonthChange={setMonth}>
+    <AdminLayout title={t('tabProfile')} month={month} onMonthChange={setMonth}>
       <main className="max-w-3xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         {/* Admin Identity & Email OTP (matches docs/design/admin_profile/code.html) */}
         <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-lg">
@@ -85,7 +85,7 @@ export default function AdminProfilePage() {
             <div>
               <h2 className="font-headline text-headline-sm text-on-surface">{user?.name}</h2>
               <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                Admin · {user ? formatIndianPhone(user.phone) : ''}
+                {t('administratorLabel')} · {user ? formatIndianPhone(user.phone) : ''}
               </p>
             </div>
           </div>
@@ -94,9 +94,9 @@ export default function AdminProfilePage() {
             <EmailVerificationCard
               user={user}
               onUserUpdated={updateUser}
-              label="Email address"
+              label={t('emailAddressLabel')}
               placeholder="admin@raithupaladairy.in"
-              helperNote="Verify your email to receive new customer registration alerts and enable OTP password recovery."
+              helperNote={t('adminEmailHelper')}
             />
           </div>
         </article>
@@ -104,9 +104,9 @@ export default function AdminProfilePage() {
         {/* Language */}
         <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
           <div>
-            <h2 className="font-headline text-title-lg text-on-surface">Language</h2>
+            <h2 className="font-headline text-title-lg text-on-surface">{t('appLanguage')}</h2>
             <p className="font-body text-body-md text-on-surface-variant">
-              Switch interface text between English and Telugu.
+              {t('languageSwitchDesc')}
             </p>
           </div>
           <div className="flex items-center gap-gutter-xs shrink-0">
@@ -137,7 +137,7 @@ export default function AdminProfilePage() {
 
         {/* Change Password */}
         <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
-          <h2 className="font-headline text-title-lg text-on-surface">Change password</h2>
+          <h2 className="font-headline text-title-lg text-on-surface">{t('passwordSectionTitle')}</h2>
           {pwMessage && (
             <div
               role="alert"
@@ -162,7 +162,7 @@ export default function AdminProfilePage() {
               className="sr-only"
             />
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Current password</span>
+              <span className="font-label text-label-md text-on-surface">{t('currentPasswordLabel')}</span>
               <input
                 type="password"
                 value={currentPassword}
@@ -172,13 +172,13 @@ export default function AdminProfilePage() {
               />
             </label>
             <label className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">New password</span>
+              <span className="font-label text-label-md text-on-surface">{t('newPasswordLabel')}</span>
               <input
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 autoComplete="new-password"
-                placeholder={`Minimum ${PASSWORD_MIN_LENGTH} characters`}
+                placeholder={t('minCharsHint')}
                 className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface focus:border-primary focus:outline-none"
               />
             </label>
@@ -188,7 +188,7 @@ export default function AdminProfilePage() {
                 disabled={pwSaving}
                 className="min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-60"
               >
-                {pwSaving ? 'Updating...' : 'Update password'}
+                {pwSaving ? t('commonUpdating') : t('updatePasswordBtn')}
               </button>
             </div>
           </form>
@@ -204,7 +204,7 @@ export default function AdminProfilePage() {
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               logout
             </span>
-            <span>Sign out</span>
+            <span>{t('signOut')}</span>
           </button>
         </div>
       </main>

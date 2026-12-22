@@ -19,14 +19,15 @@ import {
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
-const ROLE_TABS: { role: ManageableRole; label: string; singular: string }[] = [
-  { role: 'customer', label: 'Customers', singular: 'Customer' },
-  { role: 'delivery', label: 'Delivery', singular: 'Delivery Person' },
-  { role: 'grazing', label: 'Grazing', singular: 'Grazing Worker' },
-  { role: 'farmer', label: 'Farmers', singular: 'Farmer' },
-  { role: 'buffalo', label: 'Buffalo Workers', singular: 'Buffalo Worker' },
+const ROLE_TABS: { role: ManageableRole; label: string; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleFarmers' | 'peopleRoleBuffalo'; singular: string }[] = [
+  { role: 'customer', label: 'Customers', labelKey: 'peopleRoleCustomers', singular: 'Customer' },
+  { role: 'delivery', label: 'Delivery', labelKey: 'peopleRoleDelivery', singular: 'Delivery Person' },
+  { role: 'grazing', label: 'Grazing', labelKey: 'peopleRoleGrazing', singular: 'Grazing Worker' },
+  { role: 'farmer', label: 'Farmers', labelKey: 'peopleRoleFarmers', singular: 'Farmer' },
+  { role: 'buffalo', label: 'Buffalo Workers', labelKey: 'peopleRoleBuffalo', singular: 'Buffalo Worker' },
 ];
 
 const PAGE_LIMIT = 10;
@@ -37,6 +38,7 @@ function getRoleMeta(role: ManageableRole) {
 
 export default function AdminPeoplePage() {
   const { user: currentAdmin } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [month, setMonth] = useState(getIstMonth());
   const [activeRole, setActiveRole] = useState<ManageableRole>('customer');
@@ -395,7 +397,7 @@ export default function AdminPeoplePage() {
   };
 
   return (
-    <AdminLayout title="People" month={month} onMonthChange={setMonth}>
+    <AdminLayout title={t('tabPeople')} month={month} onMonthChange={setMonth}>
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-md lg:py-gutter-lg flex flex-col gap-gutter-md lg:gap-gutter-lg">
         {toast && (
           <div
@@ -447,7 +449,7 @@ export default function AdminPeoplePage() {
                 }
               >
                 <span>
-                  {tab.label} ({count})
+                  {t(tab.labelKey)} ({count})
                 </span>
               </button>
             );
@@ -469,8 +471,8 @@ export default function AdminPeoplePage() {
                 autoComplete="off"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search by name or phone"
-                aria-label="Search by name or phone"
+                placeholder={t('searchNameOrPhone')}
+                aria-label={t('searchNameOrPhone')}
                 className="w-full min-h-[48px] pl-11 pr-gutter-md py-2 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface placeholder:text-outline focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               />
             </div>
@@ -484,9 +486,9 @@ export default function AdminPeoplePage() {
               }}
               className="min-h-[48px] px-gutter-md py-2 rounded-md bg-surface-container-lowest border border-outline-variant font-label text-label-md text-on-surface focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <option value="active">Status: Active</option>
-              <option value="deactivated">Deactivated</option>
-              <option value="all">All</option>
+              <option value="active">{t('statusLabel')}: {t('activeBadge')}</option>
+              <option value="deactivated">{t('deactivatedBadge')}</option>
+              <option value="all">{t('allFilter')}</option>
             </select>
           </div>
 
@@ -1103,7 +1105,7 @@ export default function AdminPeoplePage() {
                   }}
                   className="w-full min-h-[48px] px-gutter-md rounded-md bg-error-container text-on-error-container font-label text-label-lg disabled:opacity-40"
                 >
-                  Deactivate account
+                  {t('deactivateAccountBtn')}
                 </button>
               ) : (
                 <button
@@ -1111,7 +1113,7 @@ export default function AdminPeoplePage() {
                   onClick={() => setReactivateTarget(detailPerson)}
                   className="w-full min-h-[48px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg"
                 >
-                  Reactivate account
+                  {t('reactivateAccountBtn')}
                 </button>
               )}
               {detailPerson.role === 'customer' && (
@@ -1123,7 +1125,7 @@ export default function AdminPeoplePage() {
                   }}
                   className="w-full min-h-[48px] px-gutter-md rounded-md border border-error text-error font-label text-label-md hover:bg-error-container/40"
                 >
-                  Delete customer permanently
+                  {t('deleteCustomerPermanently')}
                 </button>
               )}
             </footer>
@@ -1313,12 +1315,10 @@ export default function AdminPeoplePage() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="deleteCustomerTitle" className="font-headline text-headline-sm text-error">
-              Delete {deleteTarget.name} permanently?
+              {t('deleteCustomerTitle')}
             </h2>
             <p className="font-body text-body-md text-on-surface-variant">
-              This will permanently remove {deleteTarget.name} along with all their milk entries,
-              bills, payments, ledger records, notifications, and login sessions from the database.
-              This cannot be undone.
+              {t('deleteCustomerBody')}
             </p>
             {deleteError && (
               <div

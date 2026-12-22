@@ -17,6 +17,7 @@ import {
   type WorkerPaymentDTO,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -27,6 +28,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export default function AdminBuffaloWorkerDetailPage() {
+  const { t } = useLanguage();
   const { workerId } = useParams<{ workerId: string }>();
   const [month, setMonth] = useState(getIstMonth());
   const [data, setData] = useState<BuffaloWorkerDetailResponse | null>(null);
@@ -244,7 +246,7 @@ export default function AdminBuffaloWorkerDetailPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 payments
               </span>
-              <span>Add Payment</span>
+              <span>{t('addPaymentBtn')}</span>
             </button>
             <button
               type="button"

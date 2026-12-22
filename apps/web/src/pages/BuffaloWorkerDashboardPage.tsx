@@ -15,19 +15,27 @@ import {
 } from '@raithupaladairy/shared';
 import NotificationBell from '../components/NotificationBell';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 const QUICK_AMOUNTS_ML = [2000, 2500, 3000, 3500, 4000, 4500, 5000] as const;
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: 'Cash',
-  upi: 'UPI',
-  bank: 'Bank Transfer',
-  other: 'Other',
+const METHOD_LABEL_KEYS: Record<PaymentMethod, 'methodCash' | 'methodUpi' | 'methodBankTransfer' | 'methodOther'> = {
+  cash: 'methodCash',
+  upi: 'methodUpi',
+  bank: 'methodBankTransfer',
+  other: 'methodOther',
 };
 
 export default function BuffaloWorkerDashboardPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateLanguagePreference } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
+
+  const handleToggleLang = () => {
+    const next = lang === 'en' ? 'te' : 'en';
+    setLang(next);
+    void updateLanguagePreference(next);
+  };
 
   const [tab, setTab] = useState<'milking' | 'salary'>('milking');
   const [session, setSession] = useState<MilkSession>('morning');
@@ -54,12 +62,12 @@ export default function BuffaloWorkerDashboardPage() {
     } catch (err) {
       setToast({
         ok: false,
-        text: err instanceof ApiError ? err.message : 'Failed to load shed data',
+        text: err instanceof ApiError ? err.message : t('failedLoadShed'),
       });
     } finally {
       setLoading(false);
     }
-  }, [user, month]);
+  }, [user, month, t]);
 
   useEffect(() => {
     void load();
@@ -76,13 +84,13 @@ export default function BuffaloWorkerDashboardPage() {
       });
       setToast({
         ok: true,
-        text: `Saved ${formatLitres(qty)} (${session === 'morning' ? 'Morning' : 'Evening'}) for ${b.name}.`,
+        text: `${t('savedLabel')}: ${formatLitres(qty)} (${session === 'morning' ? t('morning') : t('evening')}) · ${b.name}`,
       });
       await load();
     } catch (err) {
       setToast({
         ok: false,
-        text: err instanceof ApiError ? err.message : 'Could not save production',
+        text: err instanceof ApiError ? err.message : t('failedSaveProduction'),
       });
     } finally {
       setSavingId(null);
@@ -105,8 +113,8 @@ export default function BuffaloWorkerDashboardPage() {
               </span>
             </span>
             <div className="flex flex-col">
-              <span className="font-headline text-title-md text-on-surface">RaithuPalaDairy</span>
-              <span className="font-body text-label-sm text-on-surface-variant">Shed Portal</span>
+              <span className="font-headline text-title-md text-on-surface">{t('brand')}</span>
+              <span className="font-body text-label-sm text-on-surface-variant">{t('shedPortal')}</span>
             </div>
           </div>
 
@@ -123,7 +131,7 @@ export default function BuffaloWorkerDashboardPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 agriculture
               </span>
-              <span>Record Milking</span>
+              <span>{t('recordMilking')}</span>
             </button>
             <button
               type="button"
@@ -137,7 +145,7 @@ export default function BuffaloWorkerDashboardPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 payments
               </span>
-              <span>Salary &amp; Payments</span>
+              <span>{t('salaryAndPayments')}</span>
             </button>
             <button
               type="button"
@@ -147,13 +155,13 @@ export default function BuffaloWorkerDashboardPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 logout
               </span>
-              <span>Sign out</span>
+              <span>{t('signOut')}</span>
             </button>
           </nav>
         </div>
 
         <div className="p-gutter-sm rounded-md bg-surface-container text-on-surface flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">Today · IST</span>
+          <span className="font-label text-label-sm text-on-surface-variant">{t('todayIstLabel')}</span>
           <span className="font-label text-label-md text-on-surface tabular-nums">
             {formatIstShortDate(new Date())}
           </span>
@@ -164,10 +172,17 @@ export default function BuffaloWorkerDashboardPage() {
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-0">
         <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-gutter-md lg:px-gutter-xl h-16 lg:h-20 flex items-center justify-between gap-gutter-sm">
           <h1 className="font-headline text-title-lg lg:text-headline-md text-on-surface truncate">
-            {tab === 'milking' ? 'Record Milking' : 'Salary & Payments'}
+            {tab === 'milking' ? t('recordMilking') : t('salaryAndPayments')}
           </h1>
 
           <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleLang}
+              className="min-h-[40px] px-3 rounded-full bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface hover:border-primary whitespace-nowrap"
+            >
+              {lang === 'en' ? 'తెలుగు' : 'EN'}
+            </button>
             <NotificationBell compact />
             <span className="inline-flex items-center justify-center w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-secondary text-on-secondary font-headline text-label-lg shadow-sm">
               {getInitials(user?.name ?? 'BW')}
@@ -194,11 +209,11 @@ export default function BuffaloWorkerDashboardPage() {
               <section className="flex flex-col md:flex-row md:items-center justify-between gap-gutter-md">
                 <div className="bg-surface-container rounded-lg px-gutter-lg py-gutter-md">
                   <span className="font-label text-label-sm text-on-surface-variant">
-                    Today&apos;s shed total ({formatIstShortDate(new Date())})
+                    {t('todaysShedTotal')} ({formatIstShortDate(new Date())})
                   </span>
                   <p className="font-headline text-headline-sm text-on-success-container tabular-nums">
-                    {formatLitres(todayTotal)} · {buffaloes.length} active buffalo
-                    {buffaloes.length === 1 ? '' : 'es'}
+                    {formatLitres(todayTotal)} · {buffaloes.length}{' '}
+                    {buffaloes.length === 1 ? t('activeBuffaloSingular') : t('activeBuffaloesLabel')}
                   </p>
                 </div>
 
@@ -215,7 +230,7 @@ export default function BuffaloWorkerDashboardPage() {
                     <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                       wb_sunny
                     </span>
-                    <span>Morning ({formatLitres(todayMorningTotal)})</span>
+                    <span>{t('morning')} ({formatLitres(todayMorningTotal)})</span>
                   </button>
                   <button
                     type="button"
@@ -229,19 +244,19 @@ export default function BuffaloWorkerDashboardPage() {
                     <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                       dark_mode
                     </span>
-                    <span>Evening ({formatLitres(todayEveningTotal)})</span>
+                    <span>{t('evening')} ({formatLitres(todayEveningTotal)})</span>
                   </button>
                 </div>
               </section>
 
               {loading ? (
                 <p className="font-body text-body-md text-on-surface-variant">
-                  Loading active buffaloes...
+                  {t('loadingActiveBuffaloes')}
                 </p>
               ) : buffaloes.length === 0 ? (
                 <section className="bg-surface-container-lowest rounded-lg p-gutter-xl border border-outline-variant text-center">
                   <p className="font-body text-body-lg text-on-surface-variant">
-                    No active buffaloes added yet. Ask the admin to add buffaloes first.
+                    {t('noActiveBuffaloes')}
                   </p>
                 </section>
               ) : (
@@ -264,16 +279,16 @@ export default function BuffaloWorkerDashboardPage() {
                                 {b.name}
                               </h2>
                               <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                                {b.breed} · Morning: {formatLitres(b.todayMorningMl ?? 0)} · Evening:{' '}
+                                {b.breed} · {t('morning')}: {formatLitres(b.todayMorningMl ?? 0)} · {t('evening')}:{' '}
                                 {formatLitres(b.todayEveningMl ?? 0)}
                               </p>
                             </div>
                             <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
-                              Recorded
+                              {t('recordedBadge')}
                             </span>
                           </div>
                           <span className="font-headline text-headline-sm text-on-surface tabular-nums">
-                            {formatLitres(totalToday)} today
+                            {formatLitres(totalToday)} {t('todayWord')}
                           </span>
                         </article>
                       );
@@ -290,11 +305,11 @@ export default function BuffaloWorkerDashboardPage() {
                               {b.name}
                             </h2>
                             <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                              {b.breed} · Morning: {formatLitres(b.todayMorningMl ?? 0)}
+                              {b.breed} · {t('morning')}: {formatLitres(b.todayMorningMl ?? 0)}
                             </p>
                           </div>
                           <span className="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm whitespace-nowrap">
-                            {session === 'morning' ? 'Morning due' : 'Evening due'}
+                            {session === 'morning' ? t('morningDue') : t('eveningDue')}
                           </span>
                         </div>
 
@@ -338,8 +353,8 @@ export default function BuffaloWorkerDashboardPage() {
                           className="w-full min-h-[48px] px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm disabled:opacity-50"
                         >
                           {savingId === b.id
-                            ? 'Saving...'
-                            : `Save ${session === 'morning' ? 'Morning' : 'Evening'} Milk (${formatLitres(chosenQty)})`}
+                            ? t('commonSaving')
+                            : `${session === 'morning' ? t('saveMorningMilk') : t('saveEveningMilk')} (${formatLitres(chosenQty)})`}
                         </button>
                       </article>
                     );
@@ -352,7 +367,7 @@ export default function BuffaloWorkerDashboardPage() {
               <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
                 <article className="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm">
                   <span className="font-label text-label-md text-on-surface-variant">
-                    Monthly salary ({formatMonthLabel(month)})
+                    {t('monthlySalary')} ({formatMonthLabel(month)})
                   </span>
                   <p className="font-headline text-headline-lg text-on-surface tabular-nums mt-1">
                     {formatInr(summary?.monthlySalaryPaise ?? 0)}
@@ -360,7 +375,7 @@ export default function BuffaloWorkerDashboardPage() {
                 </article>
                 <article className="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm">
                   <span className="font-label text-label-md text-on-surface-variant">
-                    Paid so far
+                    {t('paidSoFar')}
                   </span>
                   <p className="font-headline text-headline-lg text-primary tabular-nums mt-1">
                     {formatInr(summary?.paidPaise ?? 0)}
@@ -368,7 +383,7 @@ export default function BuffaloWorkerDashboardPage() {
                 </article>
                 <article className="h-full bg-surface-container rounded-lg p-gutter-lg">
                   <span className="font-label text-label-md text-on-surface-variant">
-                    Remaining
+                    {t('remainingLabel')}
                   </span>
                   <p className="font-headline text-headline-lg text-on-success-container tabular-nums mt-1">
                     {formatInr(summary?.remainingPaise ?? 0)}
@@ -379,12 +394,12 @@ export default function BuffaloWorkerDashboardPage() {
               <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
                 <header className="px-gutter-lg py-gutter-md border-b border-outline-variant">
                   <h2 className="font-headline text-title-lg text-on-surface">
-                    Payments Received · {formatMonthLabel(month)}
+                    {t('paymentReceipts')} · {formatMonthLabel(month)}
                   </h2>
                 </header>
                 {(summary?.payments.length ?? 0) === 0 ? (
                   <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                    No payments recorded this month.
+                    {t('noPaymentsThisMonth')}
                   </p>
                 ) : (
                   <div className="divide-y divide-outline-variant">
@@ -395,11 +410,11 @@ export default function BuffaloWorkerDashboardPage() {
                       >
                         <div>
                           <p className="font-headline text-title-md text-on-surface tabular-nums">
-                            {formatBusinessDate(p.paidOn)} · {METHOD_LABELS[p.method]}
+                            {formatBusinessDate(p.paidOn)} · {t(METHOD_LABEL_KEYS[p.method])}
                           </p>
                           {p.reference && (
                             <p className="font-body text-label-sm text-on-surface-variant">
-                              Ref: {p.reference}
+                              {t('refShort')}: {p.reference}
                             </p>
                           )}
                         </div>
@@ -433,7 +448,7 @@ export default function BuffaloWorkerDashboardPage() {
           <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
             agriculture
           </span>
-          <span>Milking</span>
+          <span>{t('tabMilking')}</span>
         </button>
         <button
           type="button"
@@ -447,7 +462,7 @@ export default function BuffaloWorkerDashboardPage() {
           <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
             payments
           </span>
-          <span>Salary</span>
+          <span>{t('tabSalary')}</span>
         </button>
         <button
           type="button"
@@ -457,7 +472,7 @@ export default function BuffaloWorkerDashboardPage() {
           <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
             logout
           </span>
-          <span>Sign out</span>
+          <span>{t('signOut')}</span>
         </button>
       </nav>
     </div>

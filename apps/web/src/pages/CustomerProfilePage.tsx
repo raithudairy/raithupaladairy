@@ -36,20 +36,20 @@ export default function CustomerProfilePage() {
     e.preventDefault();
     setPwMessage(null);
     if (!currentPassword) {
-      setPwMessage({ ok: false, text: 'Enter your current password' });
+      setPwMessage({ ok: false, text: t('enterCurrentPassword') });
       return;
     }
     if (newPassword.length < PASSWORD_MIN_LENGTH) {
       setPwMessage({
         ok: false,
-        text: `New password must be at least ${PASSWORD_MIN_LENGTH} characters`,
+        text: t('minCharsHint'),
       });
       return;
     }
     if (getUtf8ByteLength(newPassword) > PASSWORD_MAX_BYTES) {
       setPwMessage({
         ok: false,
-        text: `New password must be at most ${PASSWORD_MAX_BYTES} bytes`,
+        text: `Max ${PASSWORD_MAX_BYTES} bytes`,
       });
       return;
     }
@@ -64,12 +64,12 @@ export default function CustomerProfilePage() {
       setNewPassword('');
       setPwMessage({
         ok: true,
-        text: 'Password updated. Older sessions have been signed out.',
+        text: t('passwordUpdatedWeb'),
       });
     } catch (err) {
       setPwMessage({
         ok: false,
-        text: err instanceof ApiError ? err.message : 'Could not change password',
+        text: err instanceof ApiError ? err.message : t('passwordUpdateError'),
       });
     } finally {
       setPwSaving(false);
@@ -77,7 +77,7 @@ export default function CustomerProfilePage() {
   };
 
   return (
-    <CustomerLayout title="Profile">
+    <CustomerLayout title={t('profileTitle')}>
       <main className="max-w-3xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         {/* Identity Card (read-only name & phone per spec) */}
         <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex items-center gap-gutter-md">
@@ -90,25 +90,25 @@ export default function CustomerProfilePage() {
               {user ? formatIndianPhone(user.phone) : ''}
             </p>
             <span className="font-body text-label-sm text-on-surface-variant">
-              Contact the admin to update your name or phone number.
+              {t('profileReadOnlyNote')}
             </span>
           </div>
         </section>
 
         {/* Account Details & Language (matches docs/design/customer_profile/code.html) */}
         <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
-          <h2 className="font-headline text-title-lg text-on-surface">Account &amp; Language</h2>
+          <h2 className="font-headline text-title-lg text-on-surface">{t('accountAndLanguage')}</h2>
 
           <EmailVerificationCard
             user={user}
             onUserUpdated={updateUser}
-            label="Email address (optional)"
-            placeholder="Add your email for bill receipts"
-            helperNote="Verify your email with a 6-digit OTP to receive bill PDFs, payment receipts, and unlock password change."
+            label={t('emailAddressOptional')}
+            placeholder={t('emailPlaceholder')}
+            helperNote={t('emailHelperNote')}
           />
 
           <div className="flex flex-col gap-gutter-xs pt-gutter-sm border-t border-outline-variant">
-            <span className="font-label text-label-md text-on-surface">App Language</span>
+            <span className="font-label text-label-md text-on-surface">{t('appLanguage')}</span>
             <div className="grid grid-cols-2 gap-gutter-sm">
               <button
                 type="button"
@@ -139,28 +139,27 @@ export default function CustomerProfilePage() {
         {/* Change Password (unlocked once email is verified) */}
         <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
           <div className="flex items-center justify-between gap-gutter-sm">
-            <h2 className="font-headline text-title-lg text-on-surface">Change password</h2>
+            <h2 className="font-headline text-title-lg text-on-surface">{t('passwordSectionTitle')}</h2>
             {canChangePassword ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
                 <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                   lock_open
                 </span>
-                <span>Unlocked</span>
+                <span>{t('unlockedBadge')}</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-muted text-on-muted font-label text-label-sm">
                 <span className="material-symbols-outlined text-body-md" aria-hidden="true">
                   lock
                 </span>
-                <span>Locked</span>
+                <span>{t('lockedBadge')}</span>
               </span>
             )}
           </div>
 
           {!canChangePassword ? (
             <p className="font-body text-body-md text-on-surface-variant bg-surface-container rounded-md p-gutter-md">
-              Verify your email address with OTP above to unlock password change. If you cannot
-              access email, contact the admin to reset your password.
+              {t('verifyEmailFirstWeb')}
             </p>
           ) : (
             <>
@@ -192,25 +191,25 @@ export default function CustomerProfilePage() {
                 />
                 <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-md text-on-surface">
-                    Current password
+                    {t('currentPasswordLabel')}
                   </span>
                   <input
                     type="password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     autoComplete="current-password"
-                    placeholder="Enter current password"
+                    placeholder={t('currentPasswordPlaceholder')}
                     className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                   />
                 </label>
                 <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md text-on-surface">New password</span>
+                  <span className="font-label text-label-md text-on-surface">{t('newPasswordLabel')}</span>
                   <input
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     autoComplete="new-password"
-                    placeholder={`Minimum ${PASSWORD_MIN_LENGTH} characters`}
+                    placeholder={t('minCharsHint')}
                     className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
                   />
                 </label>
@@ -220,7 +219,7 @@ export default function CustomerProfilePage() {
                     disabled={pwSaving}
                     className="min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg hover:opacity-95 disabled:opacity-60"
                   >
-                    {pwSaving ? 'Updating...' : 'Update password'}
+                    {pwSaving ? t('commonUpdating') : t('updatePasswordBtn')}
                   </button>
                 </div>
               </form>
@@ -264,7 +263,7 @@ export default function CustomerProfilePage() {
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               logout
             </span>
-            <span>Sign out</span>
+            <span>{t('signOut')}</span>
           </button>
         </section>
       </main>

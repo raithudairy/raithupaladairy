@@ -8,9 +8,11 @@ import {
   type AdminOverviewResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 export default function AdminOverviewPage() {
+  const { t } = useLanguage();
   const [month, setMonth] = useState(getIstMonth());
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,7 +46,7 @@ export default function AdminOverviewPage() {
   const dashOffset = Math.round((paidPct / 100) * 88);
 
   return (
-    <AdminLayout title="Overview" month={month} onMonthChange={setMonth}>
+    <AdminLayout title={t('tabOverview')} month={month} onMonthChange={setMonth}>
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         {error && (
           <div
@@ -53,7 +55,7 @@ export default function AdminOverviewPage() {
           >
             <span className="font-body text-body-md">{error}</span>
             <button type="button" onClick={() => void load()} className="font-label text-label-md underline">
-              Retry
+              {t('commonRetry')}
             </button>
           </div>
         )}
@@ -68,7 +70,7 @@ export default function AdminOverviewPage() {
             <div className="flex items-start justify-between gap-gutter-sm">
               <div className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface-variant">
-                  Today&apos;s Milk Entries
+                  {t('todaysMilkEntries')}
                 </span>
                 <span className="font-headline text-headline-lg text-on-surface tabular-nums">
                   {loading ? '—' : formatLitres(overview?.todayMilk.totalMl ?? 0)}
@@ -87,7 +89,7 @@ export default function AdminOverviewPage() {
               onClick={() => setMilkExpanded((prev) => !prev)}
               className="inline-flex items-center justify-between w-full min-h-[40px] px-3 py-1.5 rounded-md bg-surface-container text-on-surface font-label text-label-sm hover:border-primary border border-outline-variant"
             >
-              <span>Breakdown by size &amp; session</span>
+              <span>{t('breakdownBySizeSession')}</span>
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 {milkExpanded ? 'expand_less' : 'expand_more'}
               </span>
@@ -102,7 +104,7 @@ export default function AdminOverviewPage() {
                       <span className="material-symbols-outlined text-body-lg text-accent" aria-hidden="true">
                         wb_sunny
                       </span>{' '}
-                      Morning
+                      {t('morning')}
                     </span>
                     <span className="font-label text-label-md text-on-surface tabular-nums">
                       {formatLitres(overview?.todayMilk.morningMl ?? 0)}
@@ -137,7 +139,7 @@ export default function AdminOverviewPage() {
                       </span>
                     </div>
                     <div className="rounded-sm bg-surface-container p-1.5">
-                      <span className="block font-label text-label-sm text-on-surface-variant">Other</span>
+                      <span className="block font-label text-label-sm text-on-surface-variant">{t('otherSizeLabel')}</span>
                       <span className="font-label text-label-md text-on-surface tabular-nums">
                         {overview?.todayMilk.morningBySize?.other ?? 0}
                       </span>
@@ -152,7 +154,7 @@ export default function AdminOverviewPage() {
                       <span className="material-symbols-outlined text-body-lg text-secondary" aria-hidden="true">
                         dark_mode
                       </span>{' '}
-                      Evening
+                      {t('evening')}
                     </span>
                     <span className="font-label text-label-md text-on-surface tabular-nums">
                       {formatLitres(overview?.todayMilk.eveningMl ?? 0)}
@@ -187,7 +189,7 @@ export default function AdminOverviewPage() {
                       </span>
                     </div>
                     <div className="rounded-sm bg-surface-container p-1.5">
-                      <span className="block font-label text-label-sm text-on-surface-variant">Other</span>
+                      <span className="block font-label text-label-sm text-on-surface-variant">{t('otherSizeLabel')}</span>
                       <span className="font-label text-label-md text-on-surface tabular-nums">
                         {overview?.todayMilk.eveningBySize?.other ?? 0}
                       </span>
@@ -203,13 +205,13 @@ export default function AdminOverviewPage() {
             <div className="flex items-start justify-between gap-gutter-sm">
               <div className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface-variant">
-                  Payments ({monthLabel})
+                  {t('paymentsLabel')} ({monthLabel})
                 </span>
                 <span className="font-headline text-headline-lg text-primary tabular-nums">
                   {loading ? '—' : formatInr(overview?.payments.receivedThisMonthPaise ?? 0)}
                 </span>
                 <span className="font-body text-label-sm text-on-surface-variant">
-                  Received this month
+                  {t('receivedThisMonth')}
                 </span>
               </div>
               <span className="w-11 h-11 rounded-md bg-success-container text-on-success-container flex items-center justify-center shrink-0">
@@ -221,7 +223,7 @@ export default function AdminOverviewPage() {
 
             <div className="rounded-md bg-warning-container p-3 flex items-center justify-between">
               <span className="font-label text-label-md text-on-warning-container">
-                Still to receive
+                {t('stillToReceive')}
               </span>
               <span className="font-headline text-title-md text-on-warning-container tabular-nums">
                 {formatInr(overview?.payments.stillToReceivePaise ?? 0)}
@@ -234,13 +236,13 @@ export default function AdminOverviewPage() {
             <div className="flex items-start justify-between gap-gutter-sm">
               <div className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface-variant">
-                  Monthly Bills
+                  {t('monthlyBills')}
                 </span>
                 <span className="font-headline text-headline-lg text-on-surface tabular-nums">
                   {loading ? '—' : billsTotal}
                 </span>
                 <span className="font-body text-label-sm text-on-surface-variant">
-                  Total generated
+                  {t('totalGenerated')}
                 </span>
               </div>
 
@@ -275,13 +277,13 @@ export default function AdminOverviewPage() {
 
             <div className="grid grid-cols-2 gap-gutter-sm">
               <div className="rounded-md bg-success-container px-3 py-2 flex items-center justify-between">
-                <span className="font-label text-label-sm text-on-success-container">Paid</span>
+                <span className="font-label text-label-sm text-on-success-container">{t('statusPaid')}</span>
                 <span className="font-label text-label-lg text-on-success-container tabular-nums">
                   {billsPaid}
                 </span>
               </div>
               <div className="rounded-md bg-warning-container px-3 py-2 flex items-center justify-between">
-                <span className="font-label text-label-sm text-on-warning-container">Pending</span>
+                <span className="font-label text-label-sm text-on-warning-container">{t('pendingLabel')}</span>
                 <span className="font-label text-label-lg text-on-warning-container tabular-nums">
                   {billsPending}
                 </span>
@@ -294,7 +296,7 @@ export default function AdminOverviewPage() {
             <div className="flex items-start justify-between gap-gutter-sm">
               <div className="flex flex-col gap-1">
                 <span className="font-label text-label-md text-on-surface-variant">
-                  Monthly Revenue
+                  {t('monthlyRevenue')}
                 </span>
                 <span className="font-headline text-headline-lg text-on-surface tabular-nums">
                   {loading ? '—' : formatInr(overview?.revenueThisMonthPaise ?? 0)}
@@ -309,7 +311,7 @@ export default function AdminOverviewPage() {
 
             <div className="flex items-center justify-between pt-2 border-t border-outline-variant">
               <span className="font-body text-body-md text-on-surface-variant">
-                Payments received in {monthLabel}
+                {t('paymentsReceivedIn')} {monthLabel}
               </span>
             </div>
           </article>
@@ -329,7 +331,7 @@ export default function AdminOverviewPage() {
               </span>
               <div>
                 <span className="block font-body text-body-md text-on-surface-variant">
-                  Customers
+                  {t('customersLabel')}
                 </span>
                 <span className="font-headline text-headline-md text-on-surface tabular-nums">
                   {overview?.counts.customers ?? 0}
@@ -353,7 +355,7 @@ export default function AdminOverviewPage() {
               </span>
               <div>
                 <span className="block font-body text-body-md text-on-surface-variant">
-                  Workers &amp; Farmers
+                  {t('workersAndFarmers')}
                 </span>
                 <span className="font-headline text-headline-md text-on-surface tabular-nums">
                   {overview?.counts.workers ?? 0}
@@ -377,7 +379,7 @@ export default function AdminOverviewPage() {
               </span>
               <div>
                 <span className="block font-body text-body-md text-on-surface-variant">
-                  Active Buffaloes
+                  {t('activeBuffaloesTitle')}
                 </span>
                 <span className="font-headline text-headline-md text-on-surface tabular-nums">
                   {overview?.counts.activeBuffaloes ?? 0}
@@ -393,16 +395,15 @@ export default function AdminOverviewPage() {
         {/* Needs Attention */}
         <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
           <header className="flex items-center justify-between">
-            <h2 className="font-headline text-title-lg text-on-surface">Needs attention</h2>
+            <h2 className="font-headline text-title-lg text-on-surface">{t('needsAttentionTitle')}</h2>
             <span className="px-3 py-1 rounded-full bg-error-container text-on-error-container font-label text-label-sm tabular-nums">
-              {overview?.needsAttention.highBalanceCustomers.length ?? 0} items
+              {overview?.needsAttention.highBalanceCustomers.length ?? 0} {t('itemsSuffix')}
             </span>
           </header>
 
           {(overview?.needsAttention.highBalanceCustomers.length ?? 0) === 0 ? (
             <p className="font-body text-body-md text-on-surface-variant">
-              No overdue customer balances right now. Grazing worker absence alerts arrive in Phase
-              4.
+              {t('noOverdueBalances')}
             </p>
           ) : (
             <ul className="flex flex-col gap-gutter-sm">
@@ -420,7 +421,7 @@ export default function AdminOverviewPage() {
                     <div className="min-w-0">
                       <p className="font-label text-label-lg text-on-surface truncate">{c.name}</p>
                       <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                        Balance due: {formatInr(c.balancePaise)}
+                        {t('balanceDuePrefix')}: {formatInr(c.balancePaise)}
                       </p>
                     </div>
                   </div>
@@ -428,7 +429,7 @@ export default function AdminOverviewPage() {
                     to={`/admin/people/customers/${c.customerId}`}
                     className="font-label text-label-md text-primary hover:underline shrink-0"
                   >
-                    View
+                    {t('viewBtn')}
                   </Link>
                 </li>
               ))}

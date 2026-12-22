@@ -6,16 +6,24 @@ import {
   type AppSettingsDTO,
   type ExportResource,
 } from '@raithupaladairy/shared';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch, downloadAuthorizedFile } from '../lib/api';
 
-const RESOURCE_META: Record<ExportResource, { label: string; monthly: boolean }> = {
-  customers: { label: 'Customers CSV', monthly: false },
-  'milk-entries': { label: 'Milk Entries CSV', monthly: true },
-  bills: { label: 'Bills CSV', monthly: true },
-  payments: { label: 'Payments CSV', monthly: true },
+const RESOURCE_META: Record<
+  ExportResource,
+  {
+    labelKey: 'exportCustomersCsv' | 'exportMilkEntriesCsv' | 'exportBillsCsv' | 'exportPaymentsCsv';
+    monthly: boolean;
+  }
+> = {
+  customers: { labelKey: 'exportCustomersCsv', monthly: false },
+  'milk-entries': { labelKey: 'exportMilkEntriesCsv', monthly: true },
+  bills: { labelKey: 'exportBillsCsv', monthly: true },
+  payments: { labelKey: 'exportPaymentsCsv', monthly: true },
 };
 
 export default function AdminSettingsExportsSection({ month }: { month: string }) {
+  const { t } = useLanguage();
   const [settings, setSettings] = useState<AppSettingsDTO | null>(null);
   const [eveningHour, setEveningHour] = useState('12');
   const [eveningMinute, setEveningMinute] = useState('0');
@@ -72,11 +80,11 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
         }),
       });
       setSettings(res.settings);
-      setMsg({ ok: true, text: 'Global settings updated.' });
+      setMsg({ ok: true, text: t('settingsUpdatedMsg') });
     } catch (err) {
       setMsg({
         ok: false,
-        text: err instanceof ApiError ? err.message : 'Could not update settings',
+        text: err instanceof ApiError ? err.message : t('settingsUpdateError'),
       });
     } finally {
       setSaving(false);
@@ -106,12 +114,12 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <div>
           <h2 className="font-headline text-title-lg text-on-surface">
-            Session timings, reading bounds &amp; exports
+            {t('sessionTimingsTitle')}
           </h2>
           <p className="font-body text-body-md text-on-surface-variant">
-            Last recorded backup:{' '}
+            {t('lastRecordedBackup')}:{' '}
             <span className="font-label text-label-md text-on-surface tabular-nums">
-              {settings?.lastBackupAt ? `${formatIstDateTime(settings.lastBackupAt)} IST` : 'Not recorded yet'}
+              {settings?.lastBackupAt ? `${formatIstDateTime(settings.lastBackupAt)} IST` : t('notRecordedYet')}
             </span>
           </p>
         </div>
@@ -131,12 +139,12 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
       )}
 
       {loading ? (
-        <p className="font-body text-body-md text-on-surface-variant">Loading settings...</p>
+        <p className="font-body text-body-md text-on-surface-variant">{t('loadingSettings')}</p>
       ) : (
         <form onSubmit={(e) => void handleSave(e)} className="flex flex-col gap-gutter-md">
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-gutter-sm">
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Evening Hour (IST)</span>
+              <span className="font-label text-label-sm text-on-surface-variant">{t('eveningHourIst')}</span>
               <input
                 type="number"
                 min={0}
@@ -147,7 +155,7 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Evening Min</span>
+              <span className="font-label text-label-sm text-on-surface-variant">{t('eveningMin')}</span>
               <input
                 type="number"
                 min={0}
@@ -158,7 +166,7 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Temp Min</span>
+              <span className="font-label text-label-sm text-on-surface-variant">{t('tempMin')}</span>
               <input
                 type="number"
                 step="0.1"
@@ -168,7 +176,7 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Temp Max</span>
+              <span className="font-label text-label-sm text-on-surface-variant">{t('tempMax')}</span>
               <input
                 type="number"
                 step="0.1"
@@ -178,7 +186,7 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Lacto Min</span>
+              <span className="font-label text-label-sm text-on-surface-variant">{t('lactoMin')}</span>
               <input
                 type="number"
                 step="0.1"
@@ -188,7 +196,7 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="font-label text-label-sm text-on-surface-variant">Lacto Max</span>
+              <span className="font-label text-label-sm text-on-surface-variant">{t('lactoMax')}</span>
               <input
                 type="number"
                 step="0.1"
@@ -204,7 +212,7 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
               disabled={saving}
               className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
             >
-              {saving ? 'Saving...' : 'Save Settings'}
+              {saving ? t('commonSaving') : t('saveSettingsBtn')}
             </button>
           </div>
         </form>
@@ -213,10 +221,10 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
       <div className="border-t border-outline-variant pt-gutter-md flex flex-col gap-gutter-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-headline text-title-md text-on-surface">
-            CSV Exports (UTF-8 for Excel)
+            {t('csvExportsTitle')}
           </h3>
           <span className="font-label text-label-sm text-on-surface-variant">
-            Monthly exports use {formatMonthLabel(month)}
+            {t('monthlyExportsHint')} {formatMonthLabel(month)}
           </span>
         </div>
         <div className="flex flex-wrap gap-gutter-sm">
@@ -232,7 +240,7 @@ export default function AdminSettingsExportsSection({ month }: { month: string }
                 download
               </span>
               <span>
-                {exporting === resource ? 'Exporting...' : RESOURCE_META[resource].label}
+                {exporting === resource ? t('exportingBtn') : t(RESOURCE_META[resource].labelKey)}
               </span>
             </button>
           ))}

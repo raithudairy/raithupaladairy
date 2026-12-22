@@ -5,6 +5,7 @@ import {
   type OtpRequestResponse,
   type PublicUser,
 } from '@raithupaladairy/shared';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 import OtpCodeInput from './OtpCodeInput';
 
@@ -19,10 +20,13 @@ interface EmailVerificationCardProps {
 export default function EmailVerificationCard({
   user,
   onUserUpdated,
-  label = 'Email address',
-  placeholder = 'Enter your email for bills and receipts',
+  label,
+  placeholder,
   helperNote,
 }: EmailVerificationCardProps) {
+  const { t } = useLanguage();
+  const resolvedLabel = label ?? t('emailAddressLabel');
+  const resolvedPlaceholder = placeholder ?? t('emailPlaceholder');
   const [emailInput, setEmailInput] = useState(user?.email ?? '');
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [otpCode, setOtpCode] = useState('');
@@ -56,7 +60,7 @@ export default function EmailVerificationCard({
     setStatus(null);
     const parsed = emailFieldSchema.safeParse(emailInput);
     if (!parsed.success) {
-      setStatus({ ok: false, text: parsed.error.issues[0]?.message ?? 'Enter a valid email address' });
+      setStatus({ ok: false, text: parsed.error.issues[0]?.message ?? t('otpInvalidEmail') });
       return;
     }
 
@@ -71,7 +75,7 @@ export default function EmailVerificationCard({
       setCooldown(res.resendCooldownSeconds ?? 60);
       setStatus({
         ok: true,
-        text: res.message || `A 6-digit verification code was sent to ${parsed.data}.`,
+        text: res.message || `${t('enterOtpSentTo')} ${parsed.data}`,
       });
     } catch (err) {
       if (err instanceof ApiError && err.retryAfterSeconds) {
@@ -79,7 +83,7 @@ export default function EmailVerificationCard({
       }
       setStatus({
         ok: false,
-        text: err instanceof ApiError ? err.message : 'Could not send OTP right now.',
+        text: err instanceof ApiError ? err.message : t('otpSendError'),
       });
     } finally {
       setSending(false);
@@ -89,7 +93,7 @@ export default function EmailVerificationCard({
   const handleVerifyOtp = async () => {
     setStatus(null);
     if (otpCode.length !== OTP_LENGTH) {
-      setStatus({ ok: false, text: 'Enter the complete 6-digit OTP code.' });
+      setStatus({ ok: false, text: t('otpIncompleteError') });
       return;
     }
 
@@ -109,12 +113,12 @@ export default function EmailVerificationCard({
       setCooldown(0);
       setStatus({
         ok: true,
-        text: 'Email verified successfully.',
+        text: t('otpVerifiedSuccess'),
       });
     } catch (err) {
       setStatus({
         ok: false,
-        text: err instanceof ApiError ? err.message : 'Could not verify OTP.',
+        text: err instanceof ApiError ? err.message : t('otpVerifyError'),
       });
     } finally {
       setVerifying(false);
@@ -125,18 +129,18 @@ export default function EmailVerificationCard({
     <div className="flex flex-col gap-gutter-sm">
       <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
         <label htmlFor="profile-email-input" className="font-label text-label-md text-on-surface">
-          {label}
+          {resolvedLabel}
         </label>
         {user?.emailVerified && user.email ? (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
             <span className="material-symbols-outlined text-body-md" aria-hidden="true">
               verified
             </span>
-            <span>Verified</span>
+            <span>{t('emailVerifiedBadge')}</span>
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm">
-            <span>Not verified</span>
+            <span>{t('emailNotVerifiedBadge')}</span>
           </span>
         )}
       </div>
@@ -153,7 +157,7 @@ export default function EmailVerificationCard({
               setOtpCode('');
             }
           }}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           autoComplete="email"
           className="flex-1 min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface placeholder:text-outline focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
         />
@@ -163,12 +167,12 @@ export default function EmailVerificationCard({
           className="min-h-[48px] px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg shrink-0 hover:opacity-95 disabled:opacity-50"
         >
           {sending
-            ? 'Sending...'
+            ? t('sendingBtn')
             : cooldown > 0
-              ? `Resend (${cooldown}s)`
+              ? `${t('resendInPrefix')} (${cooldown}s)`
               : isVerifiedMatch
-                ? 'Verified'
-                : 'Verify with OTP'}
+                ? t('emailVerifiedBadge')
+                : t('verifyWithOtp')}
         </button>
       </form>
 
@@ -193,7 +197,7 @@ export default function EmailVerificationCard({
         <div className="p-gutter-md rounded-md bg-surface-container border border-outline-variant flex flex-col gap-gutter-sm">
           <div className="flex flex-wrap items-center justify-between gap-gutter-xs">
             <span className="font-label text-label-md text-on-surface">
-              Enter 6-digit OTP sent to {pendingEmail}
+              {t('enterOtpSentTo')} {pendingEmail}
             </span>
             <button
               type="button"
@@ -201,7 +205,7 @@ export default function EmailVerificationCard({
               onClick={() => void handleRequestOtp()}
               className="font-label text-label-sm text-primary hover:underline disabled:opacity-50"
             >
-              {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+              {cooldown > 0 ? `${t('resendInPrefix')} (${cooldown}s)` : t('resendOtpBtn')}
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-gutter-sm">
@@ -212,11 +216,11 @@ export default function EmailVerificationCard({
               onClick={() => void handleVerifyOtp()}
               className="min-h-[48px] px-gutter-lg py-2 rounded-md bg-primary text-on-primary font-label text-label-md hover:opacity-95 disabled:opacity-50"
             >
-              {verifying ? 'Verifying...' : 'Confirm OTP'}
+              {verifying ? t('verifyingBtn') : t('confirmOtpBtn')}
             </button>
           </div>
           <span className="font-body text-label-sm text-on-surface-variant">
-            Code expires in 10 minutes.
+            {t('otpExpiryNote')}
           </span>
         </div>
       )}

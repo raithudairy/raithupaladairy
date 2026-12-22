@@ -15,10 +15,12 @@ import {
 import CustomerLayout from '../components/CustomerLayout';
 import { PaymentStatusChip } from '../components/PaymentStatusChip';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { apiFetch } from '../lib/api';
 
 export default function CustomerHomePage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [month, setMonth] = useState(getIstMonth());
   const [milkData, setMilkData] = useState<CustomerMilkEntriesResponse | null>(null);
   const [bill, setBill] = useState<BillDTO | null>(null);
@@ -64,19 +66,19 @@ export default function CustomerHomePage() {
   const monthLabel = formatMonthLabel(month);
 
   return (
-    <CustomerLayout title="Home" month={month} onMonthChange={setMonth}>
+    <CustomerLayout title={t('tabHome')} month={month} onMonthChange={setMonth}>
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         {/* Greeting Banner */}
         <section className="bg-surface-container rounded-lg p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
           <div className="flex flex-col gap-1">
             <span className="font-label text-label-md text-on-surface-variant">
-              Namaskaram, {user?.name}
+              {t('namaskaram')}, {user?.name}
             </span>
             <h2 className="font-headline text-headline-sm text-on-success-container">
-              Fresh buffalo milk delivered daily
+              {t('customerHeroTitle')}
             </h2>
             <p className="font-body text-body-md text-on-surface-variant">
-              Check your daily milk records, monthly bills, and payment receipts anytime.
+              {t('customerHeroSub')}
             </p>
           </div>
           <Link
@@ -86,7 +88,7 @@ export default function CustomerHomePage() {
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               calendar_month
             </span>
-            <span>View Daily Milk</span>
+            <span>{t('viewDailyMilkBtn')}</span>
           </Link>
         </section>
 
@@ -100,11 +102,11 @@ export default function CustomerHomePage() {
               <>
                 <div className="flex items-center justify-between gap-gutter-sm">
                   <span className="font-label text-label-md text-on-surface-variant">
-                    Today&apos;s milk
+                    {t('todaysMilk')}
                   </span>
                   {todayTotal > 0 && (
                     <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
-                      Delivered
+                      {t('delivered')}
                     </span>
                   )}
                 </div>
@@ -116,26 +118,26 @@ export default function CustomerHomePage() {
                     <span className="material-symbols-outlined text-title-md text-accent" aria-hidden="true">
                       wb_sunny
                     </span>
-                    {formatLitres(todayMorning)} Morning
+                    {formatLitres(todayMorning)} {t('morning')}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <span className="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">
                       dark_mode
                     </span>
-                    {formatLitres(todayEvening)} Evening
+                    {formatLitres(todayEvening)} {t('evening')}
                   </span>
                 </div>
               </>
             ) : (
               <>
                 <span className="font-label text-label-md text-on-surface-variant">
-                  Days delivered ({monthLabel})
+                  {t('daysDelivered')} ({monthLabel})
                 </span>
                 <span className="font-headline text-headline-lg text-on-surface tabular-nums">
-                  {loading ? '—' : `${distinctDaysCount} day${distinctDaysCount === 1 ? '' : 's'}`}
+                  {loading ? '—' : `${distinctDaysCount} ${distinctDaysCount === 1 ? t('daySingular') : t('dayPlural')}`}
                 </span>
                 <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-                  {milkData?.entries.length ?? 0} total session entries in {monthLabel}
+                  {milkData?.entries.length ?? 0} {t('totalSessionEntriesIn')} {monthLabel}
                 </span>
               </>
             )}
@@ -143,23 +145,23 @@ export default function CustomerHomePage() {
 
           <article className="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-sm">
             <span className="font-label text-label-md text-on-surface-variant">
-              Total this month ({monthLabel})
+              {t('totalThisMonth')} ({monthLabel})
             </span>
             <span className="font-headline text-headline-lg text-on-surface tabular-nums">
               {loading ? '—' : formatLitres(milkData?.totalMl ?? 0)}
             </span>
             <span className="font-body text-body-md text-on-surface-variant tabular-nums">
               {milkData?.pricePaisePerLitre != null
-                ? `Rate: ${formatInr(milkData.pricePaisePerLitre)} / L · `
+                ? `${t('rateLabel')}: ${formatInr(milkData.pricePaisePerLitre)} ${t('ratePerLitre')} · `
                 : ''}
-              {formatLitres(milkData?.morningMl ?? 0)} M, {formatLitres(milkData?.eveningMl ?? 0)} E
+              {formatLitres(milkData?.morningMl ?? 0)} {t('morningShort')}, {formatLitres(milkData?.eveningMl ?? 0)} {t('eveningShort')}
             </span>
           </article>
 
           <article className="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-sm">
             <div className="flex items-center justify-between gap-gutter-sm">
               <span className="font-label text-label-md text-on-surface-variant">
-                Current bill ({monthLabel})
+                {t('currentBill')} ({monthLabel})
               </span>
               {bill && <PaymentStatusChip status={bill.paymentStatus} />}
             </div>
@@ -168,14 +170,14 @@ export default function CustomerHomePage() {
                 ? '—'
                 : bill
                   ? bill.remainingForMonthPaise > 0
-                    ? `${formatInr(bill.remainingForMonthPaise)} due`
-                    : 'Paid in full'
-                  : 'Not generated'}
+                    ? `${formatInr(bill.remainingForMonthPaise)} ${t('due')}`
+                    : t('paidInFull')
+                  : t('notGenerated')}
             </span>
             <span className="font-body text-body-md text-on-surface-variant tabular-nums">
               {bill
-                ? `Total ${formatInr(bill.finalAmountPaise)} · Paid ${formatInr(bill.paidForMonthPaise)}`
-                : `No bill generated yet for ${monthLabel}.`}
+                ? `${t('totalLabel')} ${formatInr(bill.finalAmountPaise)} · ${t('paidLabel')} ${formatInr(bill.paidForMonthPaise)}`
+                : `${t('noBillGeneratedYetFor')} ${monthLabel}.`}
             </span>
           </article>
         </section>
@@ -185,16 +187,16 @@ export default function CustomerHomePage() {
           <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
             <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-sm">
               <h2 className="font-headline text-title-lg text-on-surface">
-                Milk Deliveries · {monthLabel}
+                {t('milkDeliveriesLabel')} · {monthLabel}
               </h2>
               <Link to="/customer/milk" className="font-label text-label-md text-primary hover:underline">
-                See all
+                {t('seeAll')}
               </Link>
             </header>
 
             {(milkData?.entries.length ?? 0) === 0 ? (
               <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                No milk entries recorded for {monthLabel} yet.
+                {t('noEntriesFor')} {monthLabel}.
               </p>
             ) : (
               <div className="divide-y divide-outline-variant">
@@ -218,7 +220,7 @@ export default function CustomerHomePage() {
                       <div>
                         <p className="font-label text-label-lg text-on-surface tabular-nums">
                           {formatBusinessDate(entry.date)} ·{' '}
-                          {entry.session === 'morning' ? 'Morning' : 'Evening'}
+                          {entry.session === 'morning' ? t('morning') : t('evening')}
                         </p>
                         <p className="font-body text-label-sm text-on-surface-variant tabular-nums">
                           {formatIstDateTime(entry.createdAt)}
@@ -238,10 +240,10 @@ export default function CustomerHomePage() {
           <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-sm">
             <div className="flex items-center justify-between">
               <h2 className="font-headline text-title-lg text-on-surface">
-                Overall Account Balance
+                {t('accountBalance')}
               </h2>
               <Link to="/customer/bills" className="font-label text-label-md text-primary hover:underline">
-                Bills &amp; Receipts
+                {t('billsAndReceiptsLink')}
               </Link>
             </div>
             <p
@@ -253,12 +255,12 @@ export default function CustomerHomePage() {
             >
               {payData
                 ? payData.ledger.advancePaise > 0
-                  ? `${formatInr(payData.ledger.advancePaise)} advance`
-                  : `${formatInr(payData.ledger.duePaise)} due`
+                  ? `${formatInr(payData.ledger.advancePaise)} ${t('advance')}`
+                  : `${formatInr(payData.ledger.duePaise)} ${t('due')}`
                 : '₹0'}
             </p>
             <p className="font-body text-body-md text-on-surface-variant">
-              Any overpayment automatically stays as an advance and reduces your next monthly bill.
+              {t('advanceNote')}
             </p>
           </section>
         </div>

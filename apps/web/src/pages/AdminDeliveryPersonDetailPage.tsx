@@ -16,6 +16,7 @@ import {
   type WorkerPaymentDTO,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -26,6 +27,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export default function AdminDeliveryPersonDetailPage() {
+  const { t } = useLanguage();
   const { workerId } = useParams<{ workerId: string }>();
   const [month, setMonth] = useState(getIstMonth());
   const [data, setData] = useState<DeliveryPersonDetailResponse | null>(null);
@@ -205,7 +207,7 @@ export default function AdminDeliveryPersonDetailPage() {
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               payments
             </span>
-            <span>Add Payment</span>
+            <span>{t('addPaymentBtn')}</span>
           </button>
         </section>
 

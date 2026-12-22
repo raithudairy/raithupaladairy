@@ -46,11 +46,11 @@ export default function AdminProfileScreen() {
         body: JSON.stringify({ name: name.trim(), phone: phone.trim() }),
       });
       updateUser(res.user);
-      setProfileMsg({ ok: true, text: 'Profile updated.' });
+      setProfileMsg({ ok: true, text: t('profileUpdatedMsg') });
     } catch (err) {
       setProfileMsg({
         ok: false,
-        text: err instanceof ApiError ? err.message : 'Could not update profile.',
+        text: err instanceof ApiError ? err.message : t('profileUpdateError'),
       });
     } finally {
       setSavingProfile(false);
@@ -105,7 +105,7 @@ export default function AdminProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <AppHeader title="Admin Profile" userName={user.name} showBell />
+      <AppHeader title={t('adminProfileTitle')} userName={user.name} showBell />
       <ScrollScreen>
         <Card>
           <View style={styles.identityRow}>
@@ -114,7 +114,7 @@ export default function AdminProfileScreen() {
               <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
                 {user.name}
               </Text>
-              <Text style={textStyle('label-sm', lang, colors.primary)}>Administrator</Text>
+              <Text style={textStyle('label-sm', lang, colors.primary)}>{t('administratorLabel')}</Text>
             </View>
           </View>
 
@@ -122,10 +122,10 @@ export default function AdminProfileScreen() {
             <Banner tone={profileMsg.ok ? 'success' : 'error'} text={profileMsg.text} />
           ) : null}
 
-          <TextField label="Name" value={name} onChangeText={setName} />
-          <TextField label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+          <TextField label={t('nameLabel')} value={name} onChangeText={setName} />
+          <TextField label={t('phoneLabel')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
           <PrimaryButton
-            label="Save Profile"
+            label={t('saveProfileBtn')}
             loading={savingProfile}
             onPress={() => void handleSaveProfile()}
           />

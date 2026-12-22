@@ -1,15 +1,17 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { UserRole } from '@raithupaladairy/shared';
 import { getHomePathForRole, useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export function FullScreenLoader() {
+  const { t } = useLanguage();
   return (
     <div className="min-h-screen bg-background text-on-background flex items-center justify-center p-gutter-md">
       <div className="flex items-center gap-gutter-sm text-on-surface-variant">
         <span className="material-symbols-outlined text-headline-sm text-primary" aria-hidden="true">
           water_drop
         </span>
-        <span className="font-label text-label-lg">Loading...</span>
+        <span className="font-label text-label-lg">{t('commonLoading')}</span>
       </div>
     </div>
   );

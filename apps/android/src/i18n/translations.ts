@@ -1,7 +1,8 @@
-import type { PreferredLanguage } from '@raithupaladairy/shared';
+import { sharedTranslations, type PreferredLanguage } from '@raithupaladairy/shared';
 
 export const translations = {
   en: {
+    ...sharedTranslations.en,
     brand: 'RaithuPalaDairy',
     commonLoading: 'Loading...',
     commonRetry: 'Retry',
@@ -184,6 +185,7 @@ export const translations = {
     entriesLabel: 'Entries',
   },
   te: {
+    ...sharedTranslations.te,
     brand: 'రైతుపాలడైరీ',
     commonLoading: 'లోడ్ అవుతోంది...',
     commonRetry: 'మళ్ళీ ప్రయత్నించండి',

@@ -7,10 +7,12 @@ import {
   type AuthResponse,
 } from '@raithupaladairy/shared';
 import { getHomePathForRole, useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 export default function ChangePasswordPage() {
   const { user, setSession, logout } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
 
   const [newPassword, setNewPassword] = useState('');
@@ -22,15 +24,15 @@ export default function ChangePasswordPage() {
     e.preventDefault();
     setError(null);
     if (newPassword.length < PASSWORD_MIN_LENGTH) {
-      setError(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`);
+      setError(t('minCharsHint'));
       return;
     }
     if (getUtf8ByteLength(newPassword) > PASSWORD_MAX_BYTES) {
-      setError(`Password must be at most ${PASSWORD_MAX_BYTES} bytes`);
+      setError(`Max ${PASSWORD_MAX_BYTES} bytes`);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('passwordsDoNotMatch'));
       return;
     }
 
@@ -43,7 +45,7 @@ export default function ChangePasswordPage() {
       setSession(data);
       navigate(getHomePathForRole(data.user.role), { replace: true });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not update password');
+      setError(err instanceof ApiError ? err.message : t('passwordUpdateError'));
     } finally {
       setSubmitting(false);
     }
@@ -58,9 +60,9 @@ export default function ChangePasswordPage() {
               lock_reset
             </span>
           </div>
-          <h1 className="font-headline text-headline-md text-on-surface">Set a new password</h1>
+          <h1 className="font-headline text-headline-md text-on-surface">{t('setNewPasswordTitle')}</h1>
           <p className="font-body text-body-md text-on-surface-variant">
-            Hi {user?.name}, please choose a personal password before continuing.
+            {user?.name}, {t('setNewPasswordGreeting')}
           </p>
         </header>
 
@@ -85,23 +87,23 @@ export default function ChangePasswordPage() {
             className="sr-only"
           />
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">New password</span>
+            <span className="font-label text-label-md text-on-surface">{t('newPasswordLabel')}</span>
             <input
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder={`Minimum ${PASSWORD_MIN_LENGTH} characters`}
+              placeholder={t('minCharsHint')}
               autoComplete="new-password"
               className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface focus:border-primary focus:outline-none"
             />
           </label>
           <label className="flex flex-col gap-gutter-xs">
-            <span className="font-label text-label-md text-on-surface">Confirm password</span>
+            <span className="font-label text-label-md text-on-surface">{t('confirmPasswordLabel')}</span>
             <input
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Re-enter new password"
+              placeholder={t('confirmPasswordPlaceholder')}
               autoComplete="new-password"
               className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface focus:border-primary focus:outline-none"
             />
@@ -111,7 +113,7 @@ export default function ChangePasswordPage() {
             disabled={submitting}
             className="w-full min-h-[48px] rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-60"
           >
-            {submitting ? 'Saving...' : 'Save password & continue'}
+            {submitting ? t('commonSaving') : t('savePasswordContinue')}
           </button>
         </form>
 
@@ -120,7 +122,7 @@ export default function ChangePasswordPage() {
           onClick={() => void logout().then(() => navigate('/login', { replace: true }))}
           className="font-label text-label-md text-on-surface-variant hover:text-primary"
         >
-          Sign out
+          {t('signOut')}
         </button>
       </article>
     </div>

@@ -37,19 +37,19 @@ import { formatRupeeInputToPaise } from '../../lib/calendar';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
 import type { AdminStackParamList } from '../../navigation/AdminNavigator';
 
-const ROLE_TABS: Array<{ role: ManageableRole; label: string }> = [
-  { role: 'customer', label: 'Customers' },
-  { role: 'delivery', label: 'Delivery' },
-  { role: 'grazing', label: 'Grazing' },
-  { role: 'farmer', label: 'Farmers' },
-  { role: 'buffalo', label: 'Buffalo' },
+const ROLE_TABS: Array<{ role: ManageableRole; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleFarmers' | 'peopleRoleBuffalo' }> = [
+  { role: 'customer', labelKey: 'peopleRoleCustomers' },
+  { role: 'delivery', labelKey: 'peopleRoleDelivery' },
+  { role: 'grazing', labelKey: 'peopleRoleGrazing' },
+  { role: 'farmer', labelKey: 'peopleRoleFarmers' },
+  { role: 'buffalo', labelKey: 'peopleRoleBuffalo' },
 ];
 
 type StatusFilter = 'active' | 'deactivated' | 'all';
 
 export default function AdminPeopleScreen() {
   const { user } = useAuth();
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
 
   const [role, setRole] = useState<ManageableRole>('customer');
@@ -183,16 +183,16 @@ export default function AdminPeopleScreen() {
     }
   };
 
-  const activeTabLabel = ROLE_TABS.find((t) => t.role === role)?.label ?? 'Person';
+  const activeTabLabel = t(ROLE_TABS.find((tab) => tab.role === role)?.labelKey ?? 'peopleRoleCustomers');
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader
-        title="People"
+        title={t('tabPeople')}
         userName={user?.name}
         showBell
         rightSlot={
-          <Pressable onPress={handleOpenAdd} style={styles.addHeaderBtn} accessibilityLabel="Add person">
+          <Pressable onPress={handleOpenAdd} style={styles.addHeaderBtn} accessibilityLabel={t('addPersonTitle')}>
             <MaterialIcons name="person-add" size={20} color={colors['on-primary']} />
           </Pressable>
         }
@@ -228,7 +228,7 @@ export default function AdminPeopleScreen() {
                     active ? colors['on-primary'] : colors['on-surface'],
                   )}
                 >
-                  {tab.label}
+                  {t(tab.labelKey)}
                   {typeof count === 'number' ? ` (${count})` : ''}
                 </Text>
               </Pressable>
@@ -253,7 +253,7 @@ export default function AdminPeopleScreen() {
                     active ? colors.primary : colors['on-surface-variant'],
                   )}
                 >
-                  {s === 'active' ? 'Active' : s === 'deactivated' ? 'Deactivated' : 'All'}
+                  {s === 'active' ? t('activeBadge') : s === 'deactivated' ? t('deactivatedBadge') : t('allFilter')}
                 </Text>
               </Pressable>
             );
@@ -266,7 +266,7 @@ export default function AdminPeopleScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search name or phone..."
+            placeholder={t('searchNameOrPhone')}
             placeholderTextColor={colors.outline}
             style={[styles.searchInput, textStyle('body-lg', lang, colors['on-surface'])]}
           />
@@ -282,12 +282,12 @@ export default function AdminPeopleScreen() {
         {loading ? (
           <Card>
             <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-              Loading...
+              {t('commonLoading')}
             </Text>
           </Card>
         ) : (data?.items.length ?? 0) === 0 ? (
           <Card>
-            <EmptyState icon="groups" title={`No ${activeTabLabel.toLowerCase()} found.`} />
+            <EmptyState icon="groups" title={t('noPeopleFound')} />
           </Card>
         ) : (
           data!.items.map((person) => (
@@ -309,7 +309,7 @@ export default function AdminPeopleScreen() {
                     </Text>
                   </View>
                   <View style={styles.rightMeta}>
-                    <StatusChip status={person.isActive ? 'Active' : 'Deactivated'} />
+                    <StatusChip status={person.isActive ? 'Active' : 'Deactivated'} label={person.isActive ? t('activeBadge') : t('deactivatedBadge')} />
                     <MaterialIcons
                       name="chevron-right"
                       size={20}
@@ -334,7 +334,7 @@ export default function AdminPeopleScreen() {
           <View style={styles.sheet}>
             <View style={styles.rowBetween}>
               <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-                Add {activeTabLabel}
+                {t('addPersonTitle')} · {activeTabLabel}
               </Text>
               <Pressable onPress={() => setAddOpen(false)} style={styles.closeBtn}>
                 <MaterialIcons name="close" size={22} color={colors['on-surface']} />
@@ -343,9 +343,9 @@ export default function AdminPeopleScreen() {
 
             {addError ? <Banner tone="error" text={addError} /> : null}
 
-            <TextField label="Name" value={newName} onChangeText={setNewName} placeholder="Full name" />
+            <TextField label={t('nameLabel')} value={newName} onChangeText={setNewName} placeholder={t('namePlaceholder')} />
             <TextField
-              label="Phone number"
+              label={t('phoneLabel')}
               value={newPhone}
               onChangeText={setNewPhone}
               placeholder="98480 12345"
@@ -353,17 +353,17 @@ export default function AdminPeopleScreen() {
               prefix="+91"
             />
             <TextField
-              label="Password"
+              label={t('passwordLabel')}
               value={newPassword}
               onChangeText={setNewPassword}
-              placeholder="Min 8 characters"
+              placeholder={t('minCharsHint')}
               secureTextEntry
               autoCapitalize="none"
             />
 
             {role === 'grazing' ? (
               <TextField
-                label="Daily wage (₹)"
+                label={t('dailyWageRupees')}
                 value={newCompRupees}
                 onChangeText={setNewCompRupees}
                 placeholder="e.g. 500"
@@ -373,7 +373,7 @@ export default function AdminPeopleScreen() {
 
             {role === 'buffalo' ? (
               <TextField
-                label="Monthly salary (₹)"
+                label={t('monthlySalaryRupees')}
                 value={newCompRupees}
                 onChangeText={setNewCompRupees}
                 placeholder="e.g. 12000"
@@ -383,13 +383,13 @@ export default function AdminPeopleScreen() {
 
             <View style={styles.modalActions}>
               <PrimaryButton
-                label="Cancel"
+                label={t('commonCancel')}
                 variant="outline"
                 onPress={() => setAddOpen(false)}
                 style={{ flex: 1 }}
               />
               <PrimaryButton
-                label="Create"
+                label={t('createBtn')}
                 onPress={() => void handleCreate()}
                 loading={addBusy}
                 style={{ flex: 1 }}

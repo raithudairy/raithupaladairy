@@ -31,16 +31,22 @@ import { formatRupeeInputToPaise } from '../../lib/calendar';
 import { downloadAndShareCsv } from '../../lib/pdf';
 import { colors, spacing, textStyle } from '../../theme/tokens';
 
-const EXPORT_LABELS: Record<ExportResource, { label: string; monthly: boolean }> = {
-  customers: { label: 'Customers CSV', monthly: false },
-  'milk-entries': { label: 'Milk Entries CSV', monthly: true },
-  bills: { label: 'Bills CSV', monthly: true },
-  payments: { label: 'Payments CSV', monthly: true },
+const EXPORT_LABELS: Record<
+  ExportResource,
+  {
+    labelKey: 'exportCustomersCsv' | 'exportMilkEntriesCsv' | 'exportBillsCsv' | 'exportPaymentsCsv';
+    monthly: boolean;
+  }
+> = {
+  customers: { labelKey: 'exportCustomersCsv', monthly: false },
+  'milk-entries': { labelKey: 'exportMilkEntriesCsv', monthly: true },
+  bills: { labelKey: 'exportBillsCsv', monthly: true },
+  payments: { labelKey: 'exportPaymentsCsv', monthly: true },
 };
 
 export default function AdminGlobalScreen() {
   const { user } = useAuth();
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const [month, setMonth] = useState(getIstMonth());
   const [priceData, setPriceData] = useState<MilkPriceResponse | null>(null);
   const [priceRupees, setPriceRupees] = useState('');
@@ -217,11 +223,11 @@ export default function AdminGlobalScreen() {
         }),
       });
       setSettings(res.settings);
-      setToast({ tone: 'success', text: 'Global settings saved.' });
+      setToast({ tone: 'success', text: t('settingsUpdatedMsg') });
     } catch (err) {
       setToast({
         tone: 'error',
-        text: err instanceof ApiError ? err.message : 'Could not save settings.',
+        text: err instanceof ApiError ? err.message : t('settingsUpdateError'),
       });
     } finally {
       setBusy(false);
@@ -248,7 +254,7 @@ export default function AdminGlobalScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <AppHeader title="Global Settings" userName={user?.name} showBell />
+      <AppHeader title={t('tabGlobal')} userName={user?.name} showBell />
       <ScrollScreen
         refreshControl={
           <RefreshControl
@@ -363,7 +369,7 @@ export default function AdminGlobalScreen() {
               </Text>
               {emailSummary.failedCount > 0 ? (
                 <PrimaryButton
-                  label={`Clear ${emailSummary.failedCount} failed email${emailSummary.failedCount === 1 ? '' : 's'}`}
+                  label={`${t('clearFailedBtn')} (${emailSummary.failedCount})`}
                   variant="danger"
                   icon="delete-sweep"
                   loading={busy}
@@ -400,48 +406,48 @@ export default function AdminGlobalScreen() {
 
         <Card>
           <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-            Session Timings & Reading Bounds
+            {t('sessionTimingsTitle')}
           </Text>
           <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-            Last backup:{' '}
-            {settings?.lastBackupAt ? `${formatIstDateTime(settings.lastBackupAt)} IST` : 'Not recorded yet'}
+            {t('lastRecordedBackup')}:{' '}
+            {settings?.lastBackupAt ? `${formatIstDateTime(settings.lastBackupAt)} IST` : t('notRecordedYet')}
           </Text>
           <View style={styles.pairRow}>
             <View style={{ flex: 1 }}>
-              <TextField label="Evening Hour (IST)" value={eveningHour} onChangeText={setEveningHour} keyboardType="number-pad" />
+              <TextField label={t('eveningHourIst')} value={eveningHour} onChangeText={setEveningHour} keyboardType="number-pad" />
             </View>
             <View style={{ flex: 1 }}>
-              <TextField label="Evening Min" value={eveningMinute} onChangeText={setEveningMinute} keyboardType="number-pad" />
+              <TextField label={t('eveningMin')} value={eveningMinute} onChangeText={setEveningMinute} keyboardType="number-pad" />
             </View>
           </View>
           <View style={styles.pairRow}>
             <View style={{ flex: 1 }}>
-              <TextField label="Temp Min" value={tempMin} onChangeText={setTempMin} keyboardType="decimal-pad" />
+              <TextField label={t('tempMin')} value={tempMin} onChangeText={setTempMin} keyboardType="decimal-pad" />
             </View>
             <View style={{ flex: 1 }}>
-              <TextField label="Temp Max" value={tempMax} onChangeText={setTempMax} keyboardType="decimal-pad" />
+              <TextField label={t('tempMax')} value={tempMax} onChangeText={setTempMax} keyboardType="decimal-pad" />
             </View>
           </View>
           <View style={styles.pairRow}>
             <View style={{ flex: 1 }}>
-              <TextField label="Lacto Min" value={lactoMin} onChangeText={setLactoMin} keyboardType="decimal-pad" />
+              <TextField label={t('lactoMin')} value={lactoMin} onChangeText={setLactoMin} keyboardType="decimal-pad" />
             </View>
             <View style={{ flex: 1 }}>
-              <TextField label="Lacto Max" value={lactoMax} onChangeText={setLactoMax} keyboardType="decimal-pad" />
+              <TextField label={t('lactoMax')} value={lactoMax} onChangeText={setLactoMax} keyboardType="decimal-pad" />
             </View>
           </View>
-          <PrimaryButton label="Save Settings" loading={busy} onPress={() => void handleSaveSettings()} />
+          <PrimaryButton label={t('saveSettingsBtn')} loading={busy} onPress={() => void handleSaveSettings()} />
         </Card>
 
         <Card>
           <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-            CSV Exports ({formatMonthLabel(month)})
+            {t('csvExportsTitle')} ({formatMonthLabel(month)})
           </Text>
           <View style={styles.exportsGrid}>
             {EXPORT_RESOURCES.map((resource) => (
               <PrimaryButton
                 key={resource}
-                label={EXPORT_LABELS[resource].label}
+                label={t(EXPORT_LABELS[resource].labelKey)}
                 variant="outline"
                 icon="download"
                 disabled={busy}

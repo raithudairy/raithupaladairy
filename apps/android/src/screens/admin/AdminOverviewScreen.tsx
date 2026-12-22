@@ -27,7 +27,7 @@ import type { AdminStackParamList } from '../../navigation/AdminNavigator';
 
 export default function AdminOverviewScreen() {
   const { user } = useAuth();
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
   const [month, setMonth] = useState(getIstMonth());
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
@@ -60,7 +60,7 @@ export default function AdminOverviewScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <AppHeader title="Admin Overview" userName={user?.name} showBell />
+      <AppHeader title={t('adminOverviewTitle')} userName={user?.name} showBell />
       <ScrollScreen
         refreshControl={
           <RefreshControl
@@ -88,7 +88,7 @@ export default function AdminOverviewScreen() {
           <Card>
             <View style={styles.rowBetween}>
               <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
-                Today&apos;s milk entries ({data ? formatBusinessDate(data.todayIst) : '—'})
+                {t('todaysMilkEntries')} ({data ? formatBusinessDate(data.todayIst) : '—'})
               </Text>
               <MaterialIcons
                 name={milkExpanded ? 'expand-less' : 'expand-more'}
@@ -100,9 +100,9 @@ export default function AdminOverviewScreen() {
               {loading ? '—' : formatLitres(data?.todayMilk.totalMl ?? 0)}
             </Text>
             <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-              {formatLitres(data?.todayMilk.morningMl ?? 0)} Morning ·{' '}
-              {formatLitres(data?.todayMilk.eveningMl ?? 0)} Evening (
-              {data?.todayMilk.entryCount ?? 0} entries)
+              {formatLitres(data?.todayMilk.morningMl ?? 0)} {t('morning')} ·{' '}
+              {formatLitres(data?.todayMilk.eveningMl ?? 0)} {t('evening')} (
+              {data?.todayMilk.entryCount ?? 0} {t('entriesCountLabel')})
             </Text>
 
             {milkExpanded && data ? (
@@ -112,7 +112,7 @@ export default function AdminOverviewScreen() {
                     <View style={styles.sessionTitleRow}>
                       <MaterialIcons name="wb-sunny" size={16} color={colors.accent} />
                       <Text style={textStyle('label-md', lang, colors['on-surface'])}>
-                        Morning
+                        {t('morning')}
                       </Text>
                     </View>
                     <Text style={textStyle('label-md', lang, colors['on-surface'])}>
@@ -124,7 +124,7 @@ export default function AdminOverviewScreen() {
                     <SizePill label="½ L" count={data.todayMilk.morningBySize?.ml500 ?? 0} lang={lang} />
                     <SizePill label="¾ L" count={data.todayMilk.morningBySize?.ml750 ?? 0} lang={lang} />
                     <SizePill label="1 L" count={data.todayMilk.morningBySize?.ml1000 ?? 0} lang={lang} />
-                    <SizePill label="Other" count={data.todayMilk.morningBySize?.other ?? 0} lang={lang} />
+                    <SizePill label={t('otherSizeLabel')} count={data.todayMilk.morningBySize?.other ?? 0} lang={lang} />
                   </View>
                 </View>
 
@@ -133,7 +133,7 @@ export default function AdminOverviewScreen() {
                     <View style={styles.sessionTitleRow}>
                       <MaterialIcons name="dark-mode" size={16} color={colors.secondary} />
                       <Text style={textStyle('label-md', lang, colors['on-surface'])}>
-                        Evening
+                        {t('evening')}
                       </Text>
                     </View>
                     <Text style={textStyle('label-md', lang, colors['on-surface'])}>
@@ -145,7 +145,7 @@ export default function AdminOverviewScreen() {
                     <SizePill label="½ L" count={data.todayMilk.eveningBySize?.ml500 ?? 0} lang={lang} />
                     <SizePill label="¾ L" count={data.todayMilk.eveningBySize?.ml750 ?? 0} lang={lang} />
                     <SizePill label="1 L" count={data.todayMilk.eveningBySize?.ml1000 ?? 0} lang={lang} />
-                    <SizePill label="Other" count={data.todayMilk.eveningBySize?.other ?? 0} lang={lang} />
+                    <SizePill label={t('otherSizeLabel')} count={data.todayMilk.eveningBySize?.other ?? 0} lang={lang} />
                   </View>
                 </View>
               </View>
@@ -157,7 +157,7 @@ export default function AdminOverviewScreen() {
         <View style={styles.twoCol}>
           <Card style={styles.flexCard}>
             <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-              Received ({monthLabel})
+              {t('receivedThisMonth')} ({monthLabel})
             </Text>
             <Text style={textStyle('title-lg', lang, colors['on-success-container'])}>
               {loading ? '—' : formatInr(data?.payments.receivedThisMonthPaise ?? 0)}
@@ -165,7 +165,7 @@ export default function AdminOverviewScreen() {
           </Card>
           <Card style={styles.flexCard}>
             <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-              Still to receive
+              {t('stillToReceive')}
             </Text>
             <Text style={textStyle('title-lg', lang, colors['on-accent-container'])}>
               {loading ? '—' : formatInr(data?.payments.stillToReceivePaise ?? 0)}
@@ -177,19 +177,19 @@ export default function AdminOverviewScreen() {
         <Card>
           <View style={styles.rowBetween}>
             <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-              Bills ({monthLabel})
+              {t('tabBills')} ({monthLabel})
             </Text>
             <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
-              Total {data?.bills.totalCount ?? 0}
+              {t('totalLabel')} {data?.bills.totalCount ?? 0}
             </Text>
           </View>
           <View style={styles.billsGrid}>
-            <StatusChip status="Paid" label={`Paid: ${data?.bills.paidCount ?? 0}`} />
+            <StatusChip status="Paid" label={`${t('statusPaid')}: ${data?.bills.paidCount ?? 0}`} />
             <StatusChip
               status="Partially paid"
-              label={`Partial: ${data?.bills.partiallyPaidCount ?? 0}`}
+              label={`${t('statusPartiallyPaid')}: ${data?.bills.partiallyPaidCount ?? 0}`}
             />
-            <StatusChip status="Unpaid" label={`Unpaid: ${data?.bills.unpaidCount ?? 0}`} />
+            <StatusChip status="Unpaid" label={`${t('statusUnpaid')}: ${data?.bills.unpaidCount ?? 0}`} />
           </View>
         </Card>
 
@@ -201,7 +201,7 @@ export default function AdminOverviewScreen() {
                 {data?.counts.customers ?? 0}
               </Text>
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                Customers
+                {t('customersLabel')}
               </Text>
             </View>
             <View style={styles.countCell}>
@@ -209,7 +209,7 @@ export default function AdminOverviewScreen() {
                 {data?.counts.workers ?? 0}
               </Text>
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                Workers
+                {t('workersLabel')}
               </Text>
             </View>
             <View style={styles.countCell}>
@@ -217,7 +217,7 @@ export default function AdminOverviewScreen() {
                 {data?.counts.activeBuffaloes ?? 0}
               </Text>
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                Buffaloes
+                {t('buffaloesLabel')}
               </Text>
             </View>
           </View>
@@ -227,14 +227,14 @@ export default function AdminOverviewScreen() {
         <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
           <View style={styles.sectionHeader}>
             <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-              Needs Attention
+              {t('needsAttentionTitle')}
             </Text>
           </View>
           {(data?.needsAttention.highBalanceCustomers.length ?? 0) === 0 ? (
             <EmptyState
               icon="check-circle-outline"
-              title="All caught up"
-              body="No high-balance alerts. Grazing attendance alerts are deferred."
+              title={t('allCaughtUp')}
+              body={t('noOverdueBalances')}
             />
           ) : (
             data!.needsAttention.highBalanceCustomers.map((c, idx) => (
@@ -253,7 +253,7 @@ export default function AdminOverviewScreen() {
                     {c.name}
                   </Text>
                   <Text style={textStyle('body-md', lang, colors.error)}>
-                    {formatInr(c.balancePaise)} due
+                    {formatInr(c.balancePaise)} {t('due')}
                   </Text>
                 </View>
                 <MaterialIcons name="chevron-right" size={22} color={colors['on-surface-variant']} />

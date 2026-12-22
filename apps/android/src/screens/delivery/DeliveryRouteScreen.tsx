@@ -182,7 +182,7 @@ export default function DeliveryRouteScreen() {
       });
       setToast({
         tone: 'success',
-        text: `Saved ${formatLitres(quantityMl)} (${session === 'morning' ? t('morning') : t('evening')}) for ${selected.name}.`,
+        text: `${t('savedLabel')}: ${formatLitres(quantityMl)} (${session === 'morning' ? t('morning') : t('evening')}) · ${selected.name}`,
       });
       setSelected(null);
       await loadOverview();

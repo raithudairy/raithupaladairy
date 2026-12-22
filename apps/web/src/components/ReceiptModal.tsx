@@ -7,19 +7,22 @@ import {
   type ReceiptDTO,
 } from '@raithupaladairy/shared';
 
+import { useLanguage } from '../context/LanguageContext';
+
 interface ReceiptModalProps {
   receipt: ReceiptDTO;
   onClose: () => void;
 }
 
-const METHOD_LABEL: Record<ReceiptDTO['method'], string> = {
-  cash: 'Cash',
-  upi: 'UPI',
-  bank: 'Bank Transfer',
-  other: 'Other',
+const METHOD_LABEL_KEYS: Record<ReceiptDTO['method'], 'methodCash' | 'methodUpi' | 'methodBankTransfer' | 'methodOther'> = {
+  cash: 'methodCash',
+  upi: 'methodUpi',
+  bank: 'methodBankTransfer',
+  other: 'methodOther',
 };
 
 export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
+  const { t } = useLanguage();
   const handleAdminDownload = () => {
     // Only rendered when receipt.canDownload === true (Admin only)
     const lines = [
@@ -29,7 +32,7 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
       `Customer: ${receipt.customer.name} (${formatIndianPhone(receipt.customer.phone)})`,
       `Bill Month: ${formatMonthLabel(receipt.billMonth, true)}`,
       `Amount Paid: ${formatInr(receipt.amountPaise)}`,
-      `Method: ${METHOD_LABEL[receipt.method]}${receipt.reference ? ` (${receipt.reference})` : ''}`,
+      `Method: ${t(METHOD_LABEL_KEYS[receipt.method])}${receipt.reference ? ` (${receipt.reference})` : ''}`,
       `Bill Amount: ${formatInr(receipt.billFinalAmountPaise)}`,
       `Total Paid (this month): ${formatInr(receipt.totalPaidForMonthPaise)}`,
       `Total Paid (all time): ${formatInr(receipt.totalPaidSoFarPaise)}`,
@@ -62,7 +65,7 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
         <header className="flex items-start justify-between gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
           <div>
             <h2 id="receiptTitle" className="font-headline text-headline-sm text-on-surface">
-              Payment Receipt
+              {t('receiptTitle')}
             </h2>
             <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
               {receipt.receiptNumber}
@@ -71,7 +74,7 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close receipt"
+            aria-label={t('closeReceipt')}
             className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
           >
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
@@ -81,49 +84,49 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
         </header>
 
         <div className="rounded-md bg-success-container p-gutter-md text-center flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-success-container">Amount received</span>
+          <span className="font-label text-label-sm text-on-success-container">{t('amountReceived')}</span>
           <span className="font-headline text-headline-lg text-on-success-container tabular-nums">
             {formatInr(receipt.amountPaise)}
           </span>
           <span className="font-body text-body-md text-on-success-container tabular-nums">
-            {formatBusinessDate(receipt.paidOn)} · {METHOD_LABEL[receipt.method]}
+            {formatBusinessDate(receipt.paidOn)} · {t(METHOD_LABEL_KEYS[receipt.method])}
           </span>
         </div>
 
         <dl className="flex flex-col gap-gutter-xs text-body-md">
           <div className="flex justify-between gap-gutter-sm">
-            <dt className="text-on-surface-variant">Customer</dt>
+            <dt className="text-on-surface-variant">{t('customerLabel')}</dt>
             <dd className="font-label text-label-md text-on-surface text-right">
               {receipt.customer.name}
             </dd>
           </div>
           <div className="flex justify-between gap-gutter-sm">
-            <dt className="text-on-surface-variant">Phone</dt>
+            <dt className="text-on-surface-variant">{t('phoneLabel')}</dt>
             <dd className="text-on-surface tabular-nums">
               {formatIndianPhone(receipt.customer.phone)}
             </dd>
           </div>
           <div className="flex justify-between gap-gutter-sm">
-            <dt className="text-on-surface-variant">Bill month</dt>
+            <dt className="text-on-surface-variant">{t('billMonthLabel')}</dt>
             <dd className="text-on-surface tabular-nums">
               {formatMonthLabel(receipt.billMonth, true)}
             </dd>
           </div>
           {receipt.reference && (
             <div className="flex justify-between gap-gutter-sm">
-              <dt className="text-on-surface-variant">Reference</dt>
+              <dt className="text-on-surface-variant">{t('referenceLabel')}</dt>
               <dd className="text-on-surface tabular-nums">{receipt.reference}</dd>
             </div>
           )}
           <div className="border-t border-outline-variant my-1" />
           <div className="flex justify-between gap-gutter-sm">
-            <dt className="text-on-surface-variant">Total paid (all time)</dt>
+            <dt className="text-on-surface-variant">{t('totalPaidAllTime')}</dt>
             <dd className="font-label text-label-md text-on-surface tabular-nums">
               {formatInr(receipt.totalPaidSoFarPaise)}
             </dd>
           </div>
           <div className="flex justify-between gap-gutter-sm">
-            <dt className="text-on-surface-variant">Remaining balance</dt>
+            <dt className="text-on-surface-variant">{t('remainingBalance')}</dt>
             <dd
               className={`font-label text-label-md tabular-nums ${
                 receipt.remainingBalancePaise > 0 ? 'text-error' : 'text-on-surface'
@@ -133,13 +136,13 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
             </dd>
           </div>
           <div className="flex justify-between gap-gutter-sm">
-            <dt className="text-on-surface-variant">Advance balance</dt>
+            <dt className="text-on-surface-variant">{t('advanceBalance')}</dt>
             <dd className="font-label text-label-md text-primary tabular-nums">
               {formatInr(receipt.advancePaise)}
             </dd>
           </div>
           <div className="flex justify-between gap-gutter-sm">
-            <dt className="text-on-surface-variant">Recorded (IST)</dt>
+            <dt className="text-on-surface-variant">{t('recordedIst')}</dt>
             <dd className="text-on-surface-variant tabular-nums">
               {formatIstDateTime(receipt.recordedAt)}
             </dd>
@@ -149,7 +152,7 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
         <footer className="flex items-center justify-end gap-gutter-sm pt-gutter-xs border-t border-outline-variant">
           {!receipt.canDownload && (
             <span className="font-body text-label-sm text-on-surface-variant mr-auto">
-              View-only receipt
+              {t('receiptViewOnlyNote')}
             </span>
           )}
           {receipt.canDownload && (
@@ -161,7 +164,7 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                 download
               </span>
-              <span>Download</span>
+              <span>{t('commonDownload')}</span>
             </button>
           )}
           <button
@@ -169,7 +172,7 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
             onClick={onClose}
             className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md"
           >
-            Close
+            {t('commonClose')}
           </button>
         </footer>
       </div>

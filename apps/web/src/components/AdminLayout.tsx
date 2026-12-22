@@ -2,14 +2,15 @@ import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { formatIstShortDate, formatMonthLabel, getInitials, shiftMonth } from '@raithupaladairy/shared';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import NotificationBell from './NotificationBell';
 
 const NAV_ITEMS = [
-  { to: '/admin/overview', label: 'Overview', icon: 'dashboard' },
-  { to: '/admin/people', label: 'People', icon: 'groups' },
-  { to: '/admin/buffalo', label: 'Buffalo', icon: 'agriculture' },
-  { to: '/admin/global', label: 'Global', icon: 'tune' },
-  { to: '/admin/profile', label: 'Profile', icon: 'person' },
+  { to: '/admin/overview', labelKey: 'tabOverview', icon: 'dashboard' },
+  { to: '/admin/people', labelKey: 'tabPeople', icon: 'groups' },
+  { to: '/admin/buffalo', labelKey: 'tabBuffalo', icon: 'agriculture' },
+  { to: '/admin/global', labelKey: 'tabGlobal', icon: 'tune' },
+  { to: '/admin/profile', labelKey: 'tabProfile', icon: 'person' },
 ] as const;
 
 interface AdminLayoutProps {
@@ -26,6 +27,7 @@ export default function AdminLayout({
   children,
 }: AdminLayoutProps) {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const initials = getInitials(user?.name ?? 'Admin');
   const todayIst = formatIstShortDate(new Date());
   const monthLabel = formatMonthLabel(month);
@@ -42,8 +44,8 @@ export default function AdminLayout({
               </span>
             </span>
             <div className="flex flex-col">
-              <span className="font-headline text-title-md text-on-surface">RaithuPalaDairy</span>
-              <span className="font-body text-label-sm text-on-surface-variant">Admin Portal</span>
+              <span className="font-headline text-title-md text-on-surface">{t('brand')}</span>
+              <span className="font-body text-label-sm text-on-surface-variant">{t('adminPortal')}</span>
             </div>
           </Link>
 
@@ -61,14 +63,14 @@ export default function AdminLayout({
                 <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                   {item.icon}
                 </span>
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </NavLink>
             ))}
           </nav>
         </div>
 
         <div className="p-gutter-sm rounded-md bg-surface-container text-on-surface flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">Today · IST</span>
+          <span className="font-label text-label-sm text-on-surface-variant">{t('todayIstLabel')}</span>
           <span className="font-label text-label-md text-on-surface tabular-nums">{todayIst}</span>
         </div>
       </aside>
@@ -87,7 +89,7 @@ export default function AdminLayout({
               <div className="inline-flex items-center gap-0.5 min-h-[36px] px-1 rounded-full bg-surface-container border border-outline-variant">
                 <button
                   type="button"
-                  aria-label="Previous month"
+                  aria-label={t('prevMonth')}
                   onClick={() => onMonthChange(shiftMonth(month, -1))}
                   className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest"
                 >
@@ -100,7 +102,7 @@ export default function AdminLayout({
                 </span>
                 <button
                   type="button"
-                  aria-label="Next month"
+                  aria-label={t('nextMonth')}
                   onClick={() => onMonthChange(shiftMonth(month, 1))}
                   className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest"
                 >
@@ -129,7 +131,7 @@ export default function AdminLayout({
             <div className="inline-flex items-center gap-0.5 min-h-[44px] px-1.5 rounded-full bg-surface-container border border-outline-variant">
               <button
                 type="button"
-                aria-label="Previous month"
+                aria-label={t('prevMonth')}
                 onClick={() => onMonthChange?.(shiftMonth(month, -1))}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest"
               >
@@ -142,7 +144,7 @@ export default function AdminLayout({
               </span>
               <button
                 type="button"
-                aria-label="Next month"
+                aria-label={t('nextMonth')}
                 onClick={() => onMonthChange?.(shiftMonth(month, 1))}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest"
               >
@@ -191,7 +193,7 @@ export default function AdminLayout({
                 >
                   {item.icon}
                 </span>
-                <span>{item.label}</span>
+                <span>{t(item.labelKey)}</span>
               </>
             )}
           </NavLink>

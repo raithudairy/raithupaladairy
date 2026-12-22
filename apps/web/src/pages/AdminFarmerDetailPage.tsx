@@ -18,6 +18,7 @@ import {
   type PaymentMethod,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -28,6 +29,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export default function AdminFarmerDetailPage() {
+  const { t } = useLanguage();
   const { farmerId } = useParams<{ farmerId: string }>();
   const [month, setMonth] = useState(getIstMonth());
   const [data, setData] = useState<FarmerDetailResponse | null>(null);
@@ -311,7 +313,7 @@ export default function AdminFarmerDetailPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 add
               </span>
-              <span>Add Milk Supply</span>
+              <span>{t('addSupplyBtn')}</span>
             </button>
             <button
               type="button"
@@ -321,7 +323,7 @@ export default function AdminFarmerDetailPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 payments
               </span>
-              <span>Add Payment</span>
+              <span>{t('addPaymentBtn')}</span>
             </button>
           </div>
         </section>

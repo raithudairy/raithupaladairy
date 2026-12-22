@@ -9,6 +9,7 @@ import {
 } from '@raithupaladairy/shared';
 import CustomerLayout from '../components/CustomerLayout';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 interface DayRow {
@@ -21,6 +22,7 @@ interface DayRow {
 
 export default function CustomerMilkPage() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [month, setMonth] = useState(getIstMonth());
   const [data, setData] = useState<CustomerMilkEntriesResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -36,11 +38,11 @@ export default function CustomerMilkPage() {
       );
       setData(res);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load milk entries');
+      setError(err instanceof ApiError ? err.message : t('failedLoadMilk'));
     } finally {
       setLoading(false);
     }
-  }, [user, month]);
+  }, [user, month, t]);
 
   useEffect(() => {
     void load();
@@ -68,20 +70,20 @@ export default function CustomerMilkPage() {
   }, [data]);
 
   return (
-    <CustomerLayout title="Daily Milk" month={month} onMonthChange={setMonth}>
+    <CustomerLayout title={t('dailyMilkTitle')} month={month} onMonthChange={setMonth}>
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         {/* Month summary strip */}
         <section className="flex flex-wrap items-center justify-between gap-gutter-md bg-surface-container-lowest px-gutter-lg py-gutter-md rounded-lg border border-outline-variant shadow-sm">
           <div className="flex flex-wrap items-center gap-gutter-md">
             <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-              Morning: {formatLitres(data?.morningMl ?? 0)}
+              {t('morning')}: {formatLitres(data?.morningMl ?? 0)}
             </span>
             <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-              Evening: {formatLitres(data?.eveningMl ?? 0)}
+              {t('evening')}: {formatLitres(data?.eveningMl ?? 0)}
             </span>
           </div>
           <span className="font-headline text-title-md text-on-surface tabular-nums">
-            Total: {formatLitres(data?.totalMl ?? 0)}
+            {t('totalLabel')}: {formatLitres(data?.totalMl ?? 0)}
             {data?.estimatedChargesPaise != null
               ? ` (${formatInr(data.estimatedChargesPaise)})`
               : ''}
@@ -97,22 +99,22 @@ export default function CustomerMilkPage() {
         <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
           <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-sm">
             <h2 className="font-headline text-title-lg text-on-surface">
-              Day-by-Day Milk Record · {formatMonthLabel(month)}
+              {t('dayByDayRecord')} · {formatMonthLabel(month)}
             </h2>
             {data?.pricePaisePerLitre != null && (
               <span className="font-label text-label-md text-on-surface-variant tabular-nums">
-                {formatInr(data.pricePaisePerLitre)} / L
+                {formatInr(data.pricePaisePerLitre)} {t('ratePerLitre')}
               </span>
             )}
           </header>
 
           {loading ? (
             <p className="p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
-              Loading milk records...
+              {t('loadingMilkRecords')}
             </p>
           ) : dayRows.length === 0 ? (
             <p className="p-gutter-xl text-center font-body text-body-md text-on-surface-variant">
-              No entries yet for {formatMonthLabel(month, true)}.
+              {t('noEntriesYetFor')} {formatMonthLabel(month, true)}.
             </p>
           ) : (
             <div className="divide-y divide-outline-variant">
@@ -129,13 +131,13 @@ export default function CustomerMilkPage() {
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         wb_sunny
                       </span>
-                      Morning: {formatLitres(row.morningMl)}
+                      {t('morning')}: {formatLitres(row.morningMl)}
                     </span>
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container text-on-surface font-label text-label-sm">
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         dark_mode
                       </span>
-                      Evening: {formatLitres(row.eveningMl)}
+                      {t('evening')}: {formatLitres(row.eveningMl)}
                     </span>
                     <span className="font-headline text-title-md text-on-surface">
                       {formatLitres(row.totalMl)}

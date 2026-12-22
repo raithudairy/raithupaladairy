@@ -26,7 +26,7 @@ export default function CustomerAccountModals({
   onUpdated: (next: PersonSummary, message: string) => void;
   onDeleted?: () => void;
 }) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const [sub, setSub] = useState<'none' | 'edit' | 'reset' | 'toggleActive' | 'delete'>('none');
   const [name, setName] = useState(person.name);
   const [phone, setPhone] = useState(person.phone);
@@ -126,35 +126,35 @@ export default function CustomerAccountModals({
         <Pressable style={styles.backdrop} onPress={onCloseMenu}>
           <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
-              Account actions
+              {t('accountActionsTitle')}
             </Text>
             <PrimaryButton
-              label="Edit name & phone"
+              label={t('nameAndPhone')}
               variant="outline"
               icon="edit"
               onPress={() => openSub('edit')}
             />
             <PrimaryButton
-              label="Reset password"
+              label={t('resetPasswordBtn')}
               variant="outline"
               icon="lock-reset"
               onPress={() => openSub('reset')}
             />
             <PrimaryButton
-              label={person.isActive ? 'Deactivate account' : 'Reactivate account'}
+              label={person.isActive ? t('deactivateAccountBtn') : t('reactivateAccountBtn')}
               variant={person.isActive ? 'danger' : 'primary'}
               icon={person.isActive ? 'block' : 'check-circle'}
               onPress={() => openSub('toggleActive')}
             />
             {person.role === 'customer' ? (
               <PrimaryButton
-                label="Delete customer permanently"
+                label={t('deleteCustomerPermanently')}
                 variant="danger"
                 icon="delete-forever"
                 onPress={() => openSub('delete')}
               />
             ) : null}
-            <PrimaryButton label="Close" variant="ghost" onPress={onCloseMenu} />
+            <PrimaryButton label={t('commonClose')} variant="ghost" onPress={onCloseMenu} />
           </Pressable>
         </Pressable>
       </Modal>
@@ -163,13 +163,13 @@ export default function CustomerAccountModals({
       <Modal visible={sub === 'edit'} transparent animationType="fade" onRequestClose={() => setSub('none')}>
         <View style={styles.backdrop}>
           <View style={styles.sheet}>
-            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>Edit Account</Text>
+            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>{t('editAccountTitle')}</Text>
             {error ? <Banner tone="error" text={error} /> : null}
-            <TextField label="Name" value={name} onChangeText={setName} />
-            <TextField label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+            <TextField label={t('nameLabel')} value={name} onChangeText={setName} />
+            <TextField label={t('phoneLabel')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
             <View style={styles.row}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
-              <PrimaryButton label="Save" onPress={() => void handleEdit()} loading={busy} style={{ flex: 1 }} />
+              <PrimaryButton label={t('commonCancel')} variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
+              <PrimaryButton label={t('commonSave')} onPress={() => void handleEdit()} loading={busy} style={{ flex: 1 }} />
             </View>
           </View>
         </View>
@@ -278,18 +278,17 @@ export default function CustomerAccountModals({
             <View style={styles.titleRow}>
               <MaterialIcons name="delete-forever" size={22} color={colors.error} />
               <Text style={textStyle('title-lg', lang, colors.error)}>
-                Delete customer?
+                {t('deleteCustomerTitle')}
               </Text>
             </View>
             {error ? <Banner tone="error" text={error} /> : null}
             <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-              This permanently removes {person.name} along with all their milk entries, bills,
-              payments, ledger records, notifications, and login sessions. This cannot be undone.
+              {t('deleteCustomerBody')}
             </Text>
             <View style={styles.row}>
-              <PrimaryButton label="Cancel" variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
+              <PrimaryButton label={t('commonCancel')} variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
               <PrimaryButton
-                label="Delete"
+                label={t('deleteBtn')}
                 variant="danger"
                 onPress={() => void handleDeleteCustomer()}
                 loading={busy}

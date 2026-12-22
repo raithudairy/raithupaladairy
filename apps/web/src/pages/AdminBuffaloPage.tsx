@@ -16,6 +16,7 @@ import {
   BuffaloStateChip,
   BuffaloStatusChip,
 } from '../components/BuffaloStatusChip';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 type ListTab = 'active' | 'archived';
@@ -29,6 +30,7 @@ function parseLitresToMl(raw: string): number | null {
 }
 
 export default function AdminBuffaloPage() {
+  const { t } = useLanguage();
   const [month, setMonth] = useState(getIstMonth());
   const [tab, setTab] = useState<ListTab>('active');
   const [data, setData] = useState<BuffaloListResponse | null>(null);
@@ -136,7 +138,7 @@ export default function AdminBuffaloPage() {
   const buffaloes: BuffaloListItemDTO[] = data?.buffaloes ?? [];
 
   return (
-    <AdminLayout title="Buffalo" month={month} onMonthChange={setMonth}>
+    <AdminLayout title={t('tabBuffalo')} month={month} onMonthChange={setMonth}>
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-md lg:py-gutter-lg flex flex-col gap-gutter-md lg:gap-gutter-lg">
         {toast && (
           <div
@@ -195,7 +197,7 @@ export default function AdminBuffaloPage() {
                   : 'min-h-[44px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface border border-outline-variant font-label text-label-md hover:border-primary tabular-nums'
               }
             >
-              Active ({activeCount})
+              {t('activeBadge')} ({activeCount})
             </button>
             <button
               type="button"
@@ -208,7 +210,7 @@ export default function AdminBuffaloPage() {
                   : 'min-h-[44px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface border border-outline-variant font-label text-label-md hover:border-primary tabular-nums'
               }
             >
-              Sold or Deceased ({archivedCount})
+              {t('buffaloSold')} / {t('buffaloDeceased')} ({archivedCount})
             </button>
           </div>
 
@@ -220,7 +222,7 @@ export default function AdminBuffaloPage() {
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               add
             </span>
-            <span>Add Buffalo</span>
+            <span>{t('addBuffaloBtn')}</span>
           </button>
         </div>
 
@@ -266,7 +268,7 @@ export default function AdminBuffaloPage() {
                 <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                   add
                 </span>
-                <span>Add Buffalo</span>
+                <span>{t('addBuffaloBtn')}</span>
               </button>
             </section>
           ) : (

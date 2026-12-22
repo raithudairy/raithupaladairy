@@ -78,7 +78,7 @@ export default function BuffaloMilkingScreen() {
       });
       setToast({
         tone: 'success',
-        text: `Saved ${formatLitres(quantityMl)} (${session === 'morning' ? t('morning') : t('evening')}) for ${b.name}.`,
+        text: `${t('savedLabel')}: ${formatLitres(quantityMl)} (${session === 'morning' ? t('morning') : t('evening')}) · ${b.name}`,
       });
       await load();
     } catch (err) {

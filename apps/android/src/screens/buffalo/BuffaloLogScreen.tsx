@@ -76,7 +76,7 @@ export default function BuffaloLogScreen() {
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                Month {t('entriesLabel')}
+                {t('monthLabel')} · {t('entriesLabel')}
               </Text>
               <Text style={textStyle('title-md', lang, colors['on-surface'])}>
                 {summary?.entriesCount ?? 0} · {formatLitres(summary?.totalMl ?? 0)}

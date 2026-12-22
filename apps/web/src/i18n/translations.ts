@@ -1,7 +1,8 @@
-import type { PreferredLanguage } from '@raithupaladairy/shared';
+import { sharedTranslations, type PreferredLanguage } from '@raithupaladairy/shared';
 
 export const translations = {
   en: {
+    ...sharedTranslations.en,
     brand: 'RaithuPalaDairy',
     navAbout: 'About us',
     navFeatures: 'Features',
@@ -70,6 +71,7 @@ export const translations = {
     rolesFooter: 'Admin · Customer · Delivery · Grazing · Farmer · Buffalo worker',
   },
   te: {
+    ...sharedTranslations.te,
     brand: 'రైతుపాలడైరీ',
     navAbout: 'మా గురించి',
     navFeatures: 'సదుపాయాలు',

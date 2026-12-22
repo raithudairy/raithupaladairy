@@ -24,6 +24,7 @@ import {
 import NotificationBell from '../components/NotificationBell';
 import { PaymentStatusChip } from '../components/PaymentStatusChip';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 type DeliveryTab = 'route' | 'bills' | 'payments';
@@ -42,11 +43,11 @@ interface OfflineDeliveryItem {
 
 const OFFLINE_QUEUE_KEY = 'rpd_delivery_offline_queue_v1';
 const EXPIRED_MSG = 'This entry is from an earlier day. Ask the admin to add it.';
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: 'Cash',
-  upi: 'UPI',
-  bank: 'Bank Transfer',
-  other: 'Other',
+const METHOD_LABEL_KEYS: Record<PaymentMethod, 'methodCash' | 'methodUpi' | 'methodBankTransfer' | 'methodOther'> = {
+  cash: 'methodCash',
+  upi: 'methodUpi',
+  bank: 'methodBankTransfer',
+  other: 'methodOther',
 };
 
 function makeClientRequestId(): string {
@@ -76,8 +77,15 @@ function writeOfflineQueue(items: OfflineDeliveryItem[]): void {
 }
 
 export default function DeliveryDashboardPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateLanguagePreference } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
+
+  const handleToggleLang = () => {
+    const next = lang === 'en' ? 'te' : 'en';
+    setLang(next);
+    void updateLanguagePreference(next);
+  };
 
   const [tab, setTab] = useState<DeliveryTab>('route');
   const [month, setMonth] = useState(getIstMonth());
@@ -133,11 +141,11 @@ export default function DeliveryDashboardPage() {
       setBillModalMilk(milkRes);
       setBillModalPayments(payRes);
     } catch (err) {
-      setBillModalError(err instanceof ApiError ? err.message : 'Failed to load bill details');
+      setBillModalError(err instanceof ApiError ? err.message : t('failedLoadBillDetails'));
     } finally {
       setBillModalLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const openBillModal = useCallback(
     (customer: DeliveryCustomerOverviewDTO) => {
@@ -260,7 +268,7 @@ export default function DeliveryDashboardPage() {
             }),
           });
           updateQueue((prev) => prev.filter((q) => q.clientRequestId !== item.clientRequestId));
-          showToast(true, `Synced ${item.customerName} (${formatLitres(item.quantityMl)}).`);
+          showToast(true, `${t('syncedPrefix')}: ${item.customerName} (${formatLitres(item.quantityMl)}).`);
           void loadOverview();
         } catch (err) {
           if (err instanceof ApiError && err.code === 'DATE_EXPIRED') {
@@ -331,7 +339,7 @@ export default function DeliveryDashboardPage() {
   const handleSaveEntry = async () => {
     if (!selectedCustomer) return;
     if (quantityMl <= 0) {
-      showToast(false, 'Build a quantity greater than 0 L.');
+      showToast(false, t('buildQtyGtZero'));
       return;
     }
 
@@ -354,7 +362,7 @@ export default function DeliveryDashboardPage() {
       );
       showToast(
         true,
-        `Saved ${formatLitres(quantityMl)} (${session === 'morning' ? 'Morning' : 'Evening'}) for ${selectedCustomer.name}.`,
+        `${t('savedLabel')}: ${formatLitres(quantityMl)} (${session === 'morning' ? t('morning') : t('evening')}) · ${selectedCustomer.name}.`,
       );
       setSelectedCustomer(null);
       await loadOverview();
@@ -378,7 +386,7 @@ export default function DeliveryDashboardPage() {
         ]);
         showToast(
           true,
-          `Offline: saved ${selectedCustomer.name} (${formatLitres(quantityMl)}) as Pending sync.`,
+          `${t('savedOfflinePrefix')} ${selectedCustomer.name} (${formatLitres(quantityMl)}) ${t('asPendingSync')}`,
         );
         setSelectedCustomer(null);
       }
@@ -394,10 +402,10 @@ export default function DeliveryDashboardPage() {
   const totalPages = overview ? Math.max(1, Math.ceil(overview.total / overview.limit)) : 1;
   const availableMonths = payData?.availableMonths ?? [getIstMonth()];
 
-  const navItems: { id: DeliveryTab; label: string; icon: string }[] = [
-    { id: 'route', label: "Today's Route", icon: 'local_shipping' },
-    { id: 'bills', label: 'Customer Bills', icon: 'receipt_long' },
-    { id: 'payments', label: 'My Payments', icon: 'payments' },
+  const navItems: { id: DeliveryTab; label: string; mobileLabel: string; icon: string }[] = [
+    { id: 'route', label: t('todaysRoute'), mobileLabel: t('tabRoute'), icon: 'local_shipping' },
+    { id: 'bills', label: t('customerBills'), mobileLabel: t('tabBills'), icon: 'receipt_long' },
+    { id: 'payments', label: t('myPayments'), mobileLabel: t('tabPayments'), icon: 'payments' },
   ];
 
   return (
@@ -412,9 +420,9 @@ export default function DeliveryDashboardPage() {
               </span>
             </span>
             <div className="flex flex-col">
-              <span className="font-headline text-title-md text-on-surface">RaithuPalaDairy</span>
+              <span className="font-headline text-title-md text-on-surface">{t('brand')}</span>
               <span className="font-body text-label-sm text-on-surface-variant">
-                Delivery Portal
+                {t('deliveryPortal')}
               </span>
             </div>
           </div>
@@ -445,13 +453,13 @@ export default function DeliveryDashboardPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 logout
               </span>
-              <span>Sign out</span>
+              <span>{t('signOut')}</span>
             </button>
           </nav>
         </div>
 
         <div className="p-gutter-sm rounded-md bg-surface-container text-on-surface flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">Today · IST</span>
+          <span className="font-label text-label-sm text-on-surface-variant">{t('todayIstLabel')}</span>
           <span className="font-label text-label-md text-on-surface tabular-nums">
             {formatIstShortDate(new Date())}
           </span>
@@ -462,13 +470,20 @@ export default function DeliveryDashboardPage() {
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-0">
         <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-gutter-md lg:px-gutter-xl h-16 lg:h-20 flex items-center justify-between gap-gutter-sm">
           <h1 className="font-headline text-title-lg lg:text-headline-md text-on-surface truncate">
-            {navItems.find((n) => n.id === tab)?.label ?? "Today's Route"}
+            {navItems.find((n) => n.id === tab)?.label ?? t('todaysRoute')}
           </h1>
 
           <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleLang}
+              className="min-h-[40px] px-3 rounded-full bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface hover:border-primary whitespace-nowrap"
+            >
+              {lang === 'en' ? 'తెలుగు' : 'EN'}
+            </button>
             {!isOnline && (
               <span className="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-                Offline
+                {t('offlineBadge')}
               </span>
             )}
             <NotificationBell compact />
@@ -488,7 +503,7 @@ export default function DeliveryDashboardPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 sync
               </span>
-              <span>Connecting... The server may be waking up. Please wait a moment.</span>
+              <span>{t('connectingWakeup')}</span>
             </div>
           )}
 
@@ -513,14 +528,14 @@ export default function DeliveryDashboardPage() {
             >
               <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                 <h2 className="font-headline text-title-md text-on-surface">
-                  Offline Queue ({offlineQueue.length})
+                  {t('offlineQueueTitle')} ({offlineQueue.length})
                 </h2>
                 <button
                   type="button"
                   onClick={() => void syncOfflineQueue()}
                   className="min-h-[36px] px-3 rounded-md bg-primary text-on-primary font-label text-label-sm"
                 >
-                  Retry sync
+                  {t('retrySyncBtn')}
                 </button>
               </div>
               <ul className="divide-y divide-outline-variant">
@@ -531,12 +546,12 @@ export default function DeliveryDashboardPage() {
                   >
                     <div className="flex flex-col gap-0.5">
                       <span className="font-label text-label-md text-on-surface tabular-nums">
-                        {item.customerName} · {item.session === 'morning' ? 'Morning' : 'Evening'} ·{' '}
+                        {item.customerName} · {item.session === 'morning' ? t('morning') : t('evening')} ·{' '}
                         {formatLitres(item.quantityMl)} ({item.queuedDateIst})
                       </span>
                       {item.status === 'expired' ? (
                         <span className="font-body text-label-sm text-error">
-                          {item.errorMessage || EXPIRED_MSG}
+                          {t('expiredEntryMsg')}
                         </span>
                       ) : item.errorMessage ? (
                         <span className="font-body text-label-sm text-error">
@@ -553,10 +568,10 @@ export default function DeliveryDashboardPage() {
                         }
                       >
                         {item.status === 'expired'
-                          ? 'Expired'
+                          ? t('expiredEntry')
                           : item.status === 'failed'
-                            ? 'Retry needed'
-                            : 'Pending sync'}
+                            ? t('failedSync')
+                            : t('pendingSync')}
                       </span>
                       {(item.status === 'expired' || item.status === 'failed') && (
                         <button
@@ -564,7 +579,7 @@ export default function DeliveryDashboardPage() {
                           onClick={() => dismissQueuedItem(item.clientRequestId)}
                           className="min-h-[36px] px-3 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm"
                         >
-                          Dismiss
+                          {t('dismissBtn')}
                         </button>
                       )}
                     </div>
@@ -581,10 +596,10 @@ export default function DeliveryDashboardPage() {
                 <div className="flex flex-wrap items-center gap-gutter-lg bg-surface-container rounded-lg px-gutter-lg py-gutter-md">
                   <div>
                     <span className="font-label text-label-sm text-on-surface-variant">
-                      Delivered today ({formatBusinessDate(overview?.todayIst ?? getIstDate())})
+                      {t('deliveredToday')} ({formatBusinessDate(overview?.todayIst ?? getIstDate())})
                     </span>
                     <p className="font-headline text-headline-sm text-on-success-container tabular-nums">
-                      {overview?.todayDeliveredCount ?? 0} households ·{' '}
+                      {overview?.todayDeliveredCount ?? 0} {t('householdsLabel')} ·{' '}
                       {formatLitres(overview?.todayTotalMl ?? 0)}
                     </p>
                   </div>
@@ -607,7 +622,7 @@ export default function DeliveryDashboardPage() {
                     <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                       wb_sunny
                     </span>
-                    <span>Morning</span>
+                    <span>{t('morning')}</span>
                   </button>
                   <button
                     type="button"
@@ -621,7 +636,7 @@ export default function DeliveryDashboardPage() {
                     <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                       dark_mode
                     </span>
-                    <span>Evening</span>
+                    <span>{t('evening')}</span>
                   </button>
                 </div>
               </section>
@@ -632,17 +647,17 @@ export default function DeliveryDashboardPage() {
                   <div className="flex items-start justify-between gap-gutter-sm">
                     <div>
                       <h2 className="font-headline text-title-lg text-on-surface">
-                        Add {session === 'morning' ? 'Morning' : 'Evening'} Milk ·{' '}
+                        {t('addMilkTitle')} ({session === 'morning' ? t('morning') : t('evening')}) ·{' '}
                         {selectedCustomer.name}
                       </h2>
                       <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                        {formatIndianPhone(selectedCustomer.phone)} · Date is fixed to today (IST)
+                        {formatIndianPhone(selectedCustomer.phone)} · {t('fixedTodayIst')}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setSelectedCustomer(null)}
-                      aria-label="Cancel selection"
+                      aria-label={t('commonCancel')}
                       className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
                     >
                       <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
@@ -653,7 +668,7 @@ export default function DeliveryDashboardPage() {
 
                   <div className="flex flex-wrap items-center justify-between gap-gutter-sm bg-surface-container rounded-md px-gutter-md py-gutter-sm">
                     <span className="font-label text-label-md text-on-surface-variant">
-                      Selected quantity
+                      {t('selectedQuantity')}
                     </span>
                     <div className="flex items-center gap-gutter-sm">
                       <span className="font-headline text-headline-sm text-on-surface tabular-nums">
@@ -664,7 +679,7 @@ export default function DeliveryDashboardPage() {
                         onClick={() => setQuantityMl(0)}
                         className="min-h-[36px] px-3 rounded-md bg-surface-container-lowest border border-outline-variant font-label text-label-sm text-on-surface"
                       >
-                        Reset
+                        {t('resetBtn')}
                       </button>
                     </div>
                   </div>
@@ -688,7 +703,7 @@ export default function DeliveryDashboardPage() {
                       onClick={() => setSelectedCustomer(null)}
                       className="min-h-[48px] px-gutter-lg rounded-md bg-surface-container text-on-surface font-label text-label-md"
                     >
-                      Cancel
+                      {t('commonCancel')}
                     </button>
                     <button
                       type="button"
@@ -697,8 +712,8 @@ export default function DeliveryDashboardPage() {
                       className="min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm disabled:opacity-50"
                     >
                       {saving
-                        ? 'Saving...'
-                        : `Save ${session === 'morning' ? 'Morning' : 'Evening'} (${formatLitres(quantityMl)})`}
+                        ? t('commonSaving')
+                        : `${t('commonSave')} (${session === 'morning' ? t('morning') : t('evening')} · ${formatLitres(quantityMl)})`}
                     </button>
                   </div>
                 </section>
@@ -708,7 +723,7 @@ export default function DeliveryDashboardPage() {
               <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
                   <h2 className="font-headline text-title-lg text-on-surface">
-                    Active Customers ({overview?.total ?? 0})
+                    {t('activeCustomers')} ({overview?.total ?? 0})
                   </h2>
                   <input
                     type="search"
@@ -717,18 +732,18 @@ export default function DeliveryDashboardPage() {
                       setSearch(e.target.value);
                       setPage(1);
                     }}
-                    placeholder="Search name or phone..."
+                    placeholder={t('searchNameOrPhone')}
                     className="w-full sm:w-72 min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
 
                 {loading && !overview ? (
                   <p className="font-body text-body-md text-on-surface-variant">
-                    Loading customers...
+                    {t('loadingCustomers')}
                   </p>
                 ) : (overview?.customers.length ?? 0) === 0 ? (
                   <p className="font-body text-body-md text-on-surface-variant">
-                    No active customers match your search.
+                    {t('noCustomersMatch')}
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
@@ -760,11 +775,11 @@ export default function DeliveryDashboardPage() {
                           </div>
                           {alreadyDelivered ? (
                             <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0 tabular-nums">
-                              {formatLitres(sessionMl)} saved
+                              {formatLitres(sessionMl)} {t('savedLabel')}
                             </span>
                           ) : (
                             <span className="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">
-                              Pending
+                              {t('pendingLabel')}
                             </span>
                           )}
                         </button>
@@ -781,10 +796,10 @@ export default function DeliveryDashboardPage() {
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                       className="min-h-[40px] px-gutter-md rounded-md bg-surface-container border border-outline-variant font-label text-label-sm disabled:opacity-50"
                     >
-                      Previous
+                      {t('previousBtn')}
                     </button>
                     <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                      Page {page} of {totalPages}
+                      {t('pageOfLabel')} {page} {t('ofLabel')} {totalPages}
                     </span>
                     <button
                       type="button"
@@ -792,7 +807,7 @@ export default function DeliveryDashboardPage() {
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       className="min-h-[40px] px-gutter-md rounded-md bg-surface-container border border-outline-variant font-label text-label-sm disabled:opacity-50"
                     >
-                      Next
+                      {t('nextBtn')}
                     </button>
                   </div>
                 )}
@@ -806,15 +821,15 @@ export default function DeliveryDashboardPage() {
               <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div>
                   <h2 className="font-headline text-title-lg text-on-surface">
-                    Customer Bills · {formatMonthLabel(month)}
+                    {t('customerBills')} · {formatMonthLabel(month)}
                   </h2>
-                  <p className="font-body text-label-sm text-on-surface-variant">Read-only view</p>
+                  <p className="font-body text-label-sm text-on-surface-variant">{t('readOnlyView')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-gutter-sm w-full sm:w-auto">
                   <div className="inline-flex items-center gap-0.5 min-h-[44px] px-1 rounded-full bg-surface-container border border-outline-variant">
                     <button
                       type="button"
-                      aria-label="Previous billing month"
+                      aria-label={t('prevMonth')}
                       onClick={() => {
                         setMonth((m) => shiftMonth(m, -1));
                         setPage(1);
@@ -830,7 +845,7 @@ export default function DeliveryDashboardPage() {
                     </span>
                     <button
                       type="button"
-                      aria-label="Next billing month"
+                      aria-label={t('nextMonth')}
                       disabled={month >= getIstMonth()}
                       onClick={() => {
                         setMonth((m) => shiftMonth(m, 1));
@@ -851,7 +866,7 @@ export default function DeliveryDashboardPage() {
                       setSearch(e.target.value);
                       setPage(1);
                     }}
-                    placeholder="Search customer..."
+                    placeholder={t('searchCustomerPlaceholder')}
                     className="w-full sm:w-64 min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md"
                   />
                 </div>
@@ -860,17 +875,17 @@ export default function DeliveryDashboardPage() {
                 <table className="w-full text-left border-collapse">
                   <thead className="bg-surface-container text-on-surface">
                     <tr>
-                      <th className="px-gutter-md py-3 font-label text-label-sm">Customer</th>
+                      <th className="px-gutter-md py-3 font-label text-label-sm">{t('customerLabel')}</th>
                       <th className="px-gutter-md py-3 font-label text-label-sm tabular-nums">
-                        Month Bill
+                        {t('monthBillCol')}
                       </th>
                       <th className="px-gutter-md py-3 font-label text-label-sm tabular-nums">
-                        Paid
+                        {t('paidLabel')}
                       </th>
                       <th className="px-gutter-md py-3 font-label text-label-sm tabular-nums">
-                        Due / Advance
+                        {t('dueAdvanceCol')}
                       </th>
-                      <th className="px-gutter-md py-3 font-label text-label-sm">Status</th>
+                      <th className="px-gutter-md py-3 font-label text-label-sm">{t('statusLabel')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-outline-variant">
@@ -904,7 +919,7 @@ export default function DeliveryDashboardPage() {
                               {c.duePaise > 0
                                 ? formatInr(c.duePaise)
                                 : c.advancePaise > 0
-                                  ? `- ${formatInr(c.advancePaise)} adv`
+                                  ? `- ${formatInr(c.advancePaise)} ${t('advance')}`
                                   : '₹0'}
                             </span>
                             <button
@@ -918,7 +933,7 @@ export default function DeliveryDashboardPage() {
                               >
                                 visibility
                               </span>
-                              <span>View bill</span>
+                              <span>{t('viewBillBtn')}</span>
                             </button>
                           </div>
                         </td>
@@ -927,7 +942,7 @@ export default function DeliveryDashboardPage() {
                             <PaymentStatusChip status={c.paymentStatus} />
                           ) : (
                             <span className="px-2.5 py-0.5 rounded-full bg-muted text-on-muted font-label text-label-sm">
-                              No bill
+                              {t('noBillShort')}
                             </span>
                           )}
                         </td>
@@ -945,14 +960,14 @@ export default function DeliveryDashboardPage() {
               <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div>
                   <h2 className="font-headline text-title-lg text-on-surface">
-                    My Payments · {formatMonthLabel(month)}
+                    {t('myPayments')} · {formatMonthLabel(month)}
                   </h2>
                   <p className="font-body text-label-sm text-on-surface-variant tabular-nums">
-                    Total received this month: {formatInr(payData?.totalPaidPaise ?? 0)}
+                    {t('totalReceivedMonth')}: {formatInr(payData?.totalPaidPaise ?? 0)}
                   </p>
                 </div>
                 <select
-                  aria-label="Select payment month"
+                  aria-label={t('selectMonthLabel')}
                   value={month}
                   onChange={(e) => setMonth(e.target.value)}
                   className="min-h-[40px] px-3 rounded-full bg-surface-container border border-outline-variant font-label text-label-sm tabular-nums"
@@ -967,7 +982,7 @@ export default function DeliveryDashboardPage() {
 
               {(payData?.payments.length ?? 0) === 0 ? (
                 <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                  No payments recorded for {formatMonthLabel(month, true)}.
+                  {t('noPaymentsYetFor')} {formatMonthLabel(month, true)}.
                 </p>
               ) : (
                 <div className="divide-y divide-outline-variant">
@@ -978,11 +993,11 @@ export default function DeliveryDashboardPage() {
                     >
                       <div>
                         <p className="font-headline text-title-md text-on-surface tabular-nums">
-                          {formatBusinessDate(p.paidOn)} · {METHOD_LABELS[p.method]}
+                          {formatBusinessDate(p.paidOn)} · {t(METHOD_LABEL_KEYS[p.method])}
                         </p>
                         {p.reference && (
                           <p className="font-body text-label-sm text-on-surface-variant">
-                            Ref: {p.reference}
+                            {t('refShort')}: {p.reference}
                           </p>
                         )}
                       </div>
@@ -1021,7 +1036,7 @@ export default function DeliveryDashboardPage() {
                     {billModalCustomer.name}
                   </h2>
                   <span className="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">
-                    Read-only
+                    {t('readOnlyLabel')}
                   </span>
                 </div>
                 <p className="font-body text-body-md text-on-surface-variant tabular-nums">
@@ -1033,7 +1048,7 @@ export default function DeliveryDashboardPage() {
                 <div className="inline-flex items-center gap-0.5 min-h-[36px] px-1 rounded-full bg-surface-container border border-outline-variant">
                   <button
                     type="button"
-                    aria-label="Previous bill month"
+                    aria-label={t('prevMonth')}
                     disabled={billModalLoading}
                     onClick={() => changeBillModalMonth(shiftMonth(billModalMonth, -1))}
                     className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest disabled:opacity-40"
@@ -1047,7 +1062,7 @@ export default function DeliveryDashboardPage() {
                   </span>
                   <button
                     type="button"
-                    aria-label="Next bill month"
+                    aria-label={t('nextMonth')}
                     disabled={billModalLoading || billModalMonth >= getIstMonth()}
                     onClick={() => changeBillModalMonth(shiftMonth(billModalMonth, 1))}
                     className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest disabled:opacity-40"
@@ -1061,7 +1076,7 @@ export default function DeliveryDashboardPage() {
                 <button
                   type="button"
                   onClick={() => setBillModalCustomer(null)}
-                  aria-label="Close bill view"
+                  aria-label={t('commonClose')}
                   className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
                 >
                   <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
@@ -1082,7 +1097,7 @@ export default function DeliveryDashboardPage() {
 
             {billModalLoading ? (
               <p className="py-gutter-lg text-center font-body text-body-md text-on-surface-variant">
-                Loading bill details for {formatMonthLabel(billModalMonth)}...
+                {t('loadingBillDetails')} {formatMonthLabel(billModalMonth)}...
               </p>
             ) : (
               <>
@@ -1091,14 +1106,14 @@ export default function DeliveryDashboardPage() {
                   <section className="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-sm">
                     <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                       <span className="font-headline text-title-md text-on-surface">
-                        {formatMonthLabel(billModalBill.month, true)} Bill Summary
+                        {formatMonthLabel(billModalBill.month, true)} · {t('billSummary')}
                       </span>
                       <PaymentStatusChip status={billModalBill.paymentStatus} />
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm text-body-md tabular-nums">
                       <div>
                         <span className="block text-label-sm text-on-surface-variant">
-                          Total Milk
+                          {t('totalThisMonth')}
                         </span>
                         <span className="font-label text-label-lg text-on-surface">
                           {formatLitres(billModalBill.totalMl)}
@@ -1106,7 +1121,7 @@ export default function DeliveryDashboardPage() {
                       </div>
                       <div>
                         <span className="block text-label-sm text-on-surface-variant">
-                          Price / L
+                          {t('pricePerLitre')}
                         </span>
                         <span className="font-label text-label-lg text-on-surface">
                           {formatInr(billModalBill.priceSnapshotPaise)}
@@ -1114,7 +1129,7 @@ export default function DeliveryDashboardPage() {
                       </div>
                       <div>
                         <span className="block text-label-sm text-on-surface-variant">
-                          Milk Charges
+                          {t('milkCharges')}
                         </span>
                         <span className="font-label text-label-lg text-on-surface">
                           {formatInr(billModalBill.milkChargesPaise)}
@@ -1122,7 +1137,7 @@ export default function DeliveryDashboardPage() {
                       </div>
                       <div>
                         <span className="block text-label-sm text-on-surface-variant">
-                          Previous Due
+                          {t('previousDue')}
                         </span>
                         <span className="font-label text-label-lg text-on-surface">
                           {formatInr(billModalBill.previousDuePaise)}
@@ -1130,7 +1145,7 @@ export default function DeliveryDashboardPage() {
                       </div>
                       <div>
                         <span className="block text-label-sm text-on-surface-variant">
-                          Advance Applied
+                          {t('advanceApplied')}
                         </span>
                         <span className="font-label text-label-lg text-primary">
                           - {formatInr(billModalBill.advanceAppliedPaise)}
@@ -1138,7 +1153,7 @@ export default function DeliveryDashboardPage() {
                       </div>
                       <div>
                         <span className="block text-label-sm text-on-surface-variant">
-                          Final Amount
+                          {t('finalAmount')}
                         </span>
                         <span className="font-headline text-title-md text-on-surface">
                           {formatInr(billModalBill.finalAmountPaise)}
@@ -1146,7 +1161,7 @@ export default function DeliveryDashboardPage() {
                       </div>
                       <div>
                         <span className="block text-label-sm text-on-surface-variant">
-                          Paid (this month)
+                          {t('paidLabel')}
                         </span>
                         <span className="font-label text-label-lg text-on-success-container">
                           {formatInr(billModalBill.paidForMonthPaise)}
@@ -1154,7 +1169,7 @@ export default function DeliveryDashboardPage() {
                       </div>
                       <div>
                         <span className="block text-label-sm text-on-surface-variant">
-                          Remaining Due
+                          {t('remainingBalance')}
                         </span>
                         <span
                           className={`font-label text-label-lg ${
@@ -1172,16 +1187,16 @@ export default function DeliveryDashboardPage() {
                   <section className="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-1">
                     <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
                       <span className="font-headline text-title-md text-on-surface">
-                        No bill generated yet for {formatMonthLabel(billModalMonth)}
+                        {t('noBillGeneratedYetFor')} {formatMonthLabel(billModalMonth)}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-full bg-muted text-on-muted font-label text-label-sm">
-                        No bill
+                        {t('noBillShort')}
                       </span>
                     </div>
                     <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                      Milk recorded: {formatLitres(billModalMilk?.totalMl ?? 0)} (
-                      {formatLitres(billModalMilk?.morningMl ?? 0)} Morning ·{' '}
-                      {formatLitres(billModalMilk?.eveningMl ?? 0)} Evening)
+                      {t('milkRecordedLabel')}: {formatLitres(billModalMilk?.totalMl ?? 0)} (
+                      {formatLitres(billModalMilk?.morningMl ?? 0)} {t('morning')} ·{' '}
+                      {formatLitres(billModalMilk?.eveningMl ?? 0)} {t('evening')})
                     </p>
                   </section>
                 )}
@@ -1190,7 +1205,7 @@ export default function DeliveryDashboardPage() {
                 {billModalPayments && (
                   <div className="rounded-md bg-surface-container px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm tabular-nums">
                     <span className="font-label text-label-md text-on-surface-variant">
-                      Overall account balance
+                      {t('accountBalance')}
                     </span>
                     <span
                       className={`font-headline text-title-md ${
@@ -1200,8 +1215,8 @@ export default function DeliveryDashboardPage() {
                       }`}
                     >
                       {billModalPayments.ledger.advancePaise > 0
-                        ? `${formatInr(billModalPayments.ledger.advancePaise)} advance`
-                        : `${formatInr(billModalPayments.ledger.duePaise)} due`}
+                        ? `${formatInr(billModalPayments.ledger.advancePaise)} ${t('advance')}`
+                        : `${formatInr(billModalPayments.ledger.duePaise)} ${t('due')}`}
                     </span>
                   </div>
                 )}
@@ -1210,28 +1225,28 @@ export default function DeliveryDashboardPage() {
                 <section className="border border-outline-variant rounded-md overflow-hidden">
                   <header className="px-gutter-md py-2 bg-surface-container flex items-center justify-between">
                     <h3 className="font-label text-label-md text-on-surface">
-                      Daily Milk Entries · {formatMonthLabel(billModalMonth)}
+                      {t('dailyMilkEntriesTitle')} · {formatMonthLabel(billModalMonth)}
                     </h3>
                     <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                      {billModalMilk?.entries.length ?? 0} entries
+                      {billModalMilk?.entries.length ?? 0} {t('entriesCountLabel')}
                     </span>
                   </header>
                   {(billModalMilk?.entries.length ?? 0) === 0 ? (
                     <p className="p-gutter-md font-body text-body-md text-on-surface-variant">
-                      No milk entries recorded for {formatMonthLabel(billModalMonth)}.
+                      {t('noEntriesFor')} {formatMonthLabel(billModalMonth)}.
                     </p>
                   ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-left border-collapse">
                         <thead className="bg-surface-container-low text-on-surface-variant">
                           <tr>
-                            <th className="px-gutter-md py-2 font-label text-label-sm">Date</th>
-                            <th className="px-gutter-md py-2 font-label text-label-sm">Session</th>
+                            <th className="px-gutter-md py-2 font-label text-label-sm">{t('dateLabel')}</th>
+                            <th className="px-gutter-md py-2 font-label text-label-sm">{t('sessionLabel')}</th>
                             <th className="px-gutter-md py-2 font-label text-label-sm tabular-nums">
-                              Qty
+                              {t('quantityLabel')}
                             </th>
                             <th className="px-gutter-md py-2 font-label text-label-sm text-right tabular-nums">
-                              Amount
+                              {t('amountLabel')}
                             </th>
                           </tr>
                         </thead>
@@ -1242,7 +1257,7 @@ export default function DeliveryDashboardPage() {
                                 {formatBusinessDate(entry.date)}
                               </td>
                               <td className="px-gutter-md py-2 font-body text-body-md text-on-surface">
-                                {entry.session === 'morning' ? 'Morning' : 'Evening'}
+                                {entry.session === 'morning' ? t('morning') : t('evening')}
                               </td>
                               <td className="px-gutter-md py-2 font-label text-label-md text-on-surface tabular-nums">
                                 {formatLitres(entry.quantityMl)}
@@ -1262,7 +1277,7 @@ export default function DeliveryDashboardPage() {
                 <section className="border border-outline-variant rounded-md overflow-hidden">
                   <header className="px-gutter-md py-2 bg-surface-container flex items-center justify-between">
                     <h3 className="font-label text-label-md text-on-surface">
-                      Payments · {formatMonthLabel(billModalMonth)}
+                      {t('tabPayments')} · {formatMonthLabel(billModalMonth)}
                     </h3>
                     <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
                       {formatInr(billModalPayments?.monthPaidPaise ?? 0)}
@@ -1270,7 +1285,7 @@ export default function DeliveryDashboardPage() {
                   </header>
                   {(billModalPayments?.payments.length ?? 0) === 0 ? (
                     <p className="p-gutter-md font-body text-body-md text-on-surface-variant">
-                      No payments recorded for {formatMonthLabel(billModalMonth)}.
+                      {t('noPaymentsYetFor')} {formatMonthLabel(billModalMonth)}.
                     </p>
                   ) : (
                     <div className="divide-y divide-outline-variant">
@@ -1281,11 +1296,11 @@ export default function DeliveryDashboardPage() {
                         >
                           <div>
                             <p className="font-label text-label-md text-on-surface">
-                              {formatBusinessDate(p.paidOn)} · {METHOD_LABELS[p.method]}
+                              {formatBusinessDate(p.paidOn)} · {t(METHOD_LABEL_KEYS[p.method])}
                             </p>
                             <p className="font-body text-label-sm text-on-surface-variant">
                               {p.receiptNumber}
-                              {p.reference ? ` · Ref: ${p.reference}` : ''}
+                              {p.reference ? ` · ${t('refShort')}: ${p.reference}` : ''}
                             </p>
                           </div>
                           <span className="font-label text-label-md text-on-success-container">
@@ -1301,7 +1316,7 @@ export default function DeliveryDashboardPage() {
                 {billModalAllBills.length > 1 && (
                   <div className="flex flex-wrap items-center gap-gutter-xs">
                     <span className="font-label text-label-sm text-on-surface-variant mr-1">
-                      Other bills:
+                      {t('otherBillsLabel')}:
                     </span>
                     {billModalAllBills.map((b) => (
                       <button
@@ -1328,7 +1343,7 @@ export default function DeliveryDashboardPage() {
                 onClick={() => setBillModalCustomer(null)}
                 className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md"
               >
-                Close
+                {t('commonClose')}
               </button>
             </footer>
           </div>
@@ -1354,7 +1369,7 @@ export default function DeliveryDashboardPage() {
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               {item.icon}
             </span>
-            <span>{item.label.replace("Today's ", '').replace('Customer ', '').replace('My ', '')}</span>
+            <span>{item.mobileLabel}</span>
           </button>
         ))}
         <button
@@ -1365,7 +1380,7 @@ export default function DeliveryDashboardPage() {
           <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
             logout
           </span>
-          <span>Sign out</span>
+          <span>{t('signOut')}</span>
         </button>
       </nav>
     </div>

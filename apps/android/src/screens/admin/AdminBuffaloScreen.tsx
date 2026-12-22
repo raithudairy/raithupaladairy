@@ -42,7 +42,7 @@ function mapStatusChip(status: BuffaloStatus): StatusKey {
 
 export default function AdminBuffaloScreen() {
   const { user } = useAuth();
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
   const [filter, setFilter] = useState<BuffaloStateFilter>('active');
   const [data, setData] = useState<BuffaloListResponse | null>(null);
@@ -117,7 +117,7 @@ export default function AdminBuffaloScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <AppHeader
-        title="Buffalo"
+        title={t('tabBuffalo')}
         userName={user?.name}
         showBell
         rightSlot={
@@ -127,7 +127,7 @@ export default function AdminBuffaloScreen() {
               setAddOpen(true);
             }}
             style={styles.addBtn}
-            accessibilityLabel="Add buffalo"
+            accessibilityLabel={t('addBuffaloBtn')}
           >
             <MaterialIcons name="add" size={22} color={colors['on-primary']} />
           </Pressable>
@@ -153,7 +153,7 @@ export default function AdminBuffaloScreen() {
             <Text
               style={textStyle('label-md', lang, filter === 'active' ? colors['on-primary'] : colors['on-surface'])}
             >
-              Active{data?.counts ? ` (${data.counts.active})` : ''}
+              {t('activeBadge')}{data?.counts ? ` (${data.counts.active})` : ''}
             </Text>
           </Pressable>
           <Pressable
@@ -163,7 +163,7 @@ export default function AdminBuffaloScreen() {
             <Text
               style={textStyle('label-md', lang, filter === 'archived' ? colors['on-primary'] : colors['on-surface'])}
             >
-              Sold / Deceased{data?.counts ? ` (${data.counts.soldOrDeceased})` : ''}
+              {t('buffaloSold')} / {t('buffaloDeceased')}{data?.counts ? ` (${data.counts.soldOrDeceased})` : ''}
             </Text>
           </Pressable>
         </View>
@@ -172,7 +172,7 @@ export default function AdminBuffaloScreen() {
 
         {loading ? (
           <Card>
-            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>Loading...</Text>
+            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>{t('commonLoading')}</Text>
           </Card>
         ) : (data?.buffaloes.length ?? 0) === 0 ? (
           <Card>

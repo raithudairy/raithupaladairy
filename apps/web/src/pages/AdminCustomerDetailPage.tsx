@@ -29,6 +29,7 @@ import {
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
 import { PaymentStatusChip } from '../components/PaymentStatusChip';
+import { useLanguage } from '../context/LanguageContext';
 import ReceiptModal from '../components/ReceiptModal';
 import { ApiError, apiFetch, downloadAuthorizedFile } from '../lib/api';
 
@@ -42,6 +43,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export default function AdminCustomerDetailPage() {
+  const { t } = useLanguage();
   const { customerId } = useParams<{ customerId: string }>();
   const [month, setMonth] = useState(getIstMonth());
 
@@ -515,7 +517,7 @@ export default function AdminCustomerDetailPage() {
                           : 'px-3 py-1 rounded-full bg-muted text-on-muted font-label text-label-sm'
                       }
                     >
-                      {person.isActive ? 'Active' : 'Deactivated'}
+                      {person.isActive ? t('activeBadge') : t('deactivatedBadge')}
                     </span>
                   </div>
                   <p className="font-body text-body-md text-on-surface-variant tabular-nums">
@@ -534,7 +536,7 @@ export default function AdminCustomerDetailPage() {
                     <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                       add
                     </span>
-                    <span>Add Milk</span>
+                    <span>{t('addMilkTitle')}</span>
                   </button>
                   <button
                     type="button"
@@ -545,7 +547,7 @@ export default function AdminCustomerDetailPage() {
                     <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                       receipt_long
                     </span>
-                    <span>{bill ? 'Regenerate Bill' : 'Generate Bill'}</span>
+                    <span>{bill ? t('regenerateBillBtn') : t('generateBillBtn')}</span>
                   </button>
                   <button
                     type="button"
@@ -556,7 +558,7 @@ export default function AdminCustomerDetailPage() {
                     <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                       payments
                     </span>
-                    <span>Add Payment</span>
+                    <span>{t('addPaymentBtn')}</span>
                   </button>
                   {bill && (
                     <button

@@ -15,20 +15,28 @@ import {
 } from '@raithupaladairy/shared';
 import NotificationBell from '../components/NotificationBell';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 type FarmerTab = 'overview' | 'supply' | 'payments';
 
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: 'Cash',
-  upi: 'UPI',
-  bank: 'Bank Transfer',
-  other: 'Other',
+const METHOD_LABEL_KEYS: Record<PaymentMethod, 'methodCash' | 'methodUpi' | 'methodBankTransfer' | 'methodOther'> = {
+  cash: 'methodCash',
+  upi: 'methodUpi',
+  bank: 'methodBankTransfer',
+  other: 'methodOther',
 };
 
 export default function FarmerDashboardPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateLanguagePreference } = useAuth();
+  const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
+
+  const handleToggleLang = () => {
+    const next = lang === 'en' ? 'te' : 'en';
+    setLang(next);
+    void updateLanguagePreference(next);
+  };
 
   const [tab, setTab] = useState<FarmerTab>('overview');
   const [month, setMonth] = useState(getIstMonth());
@@ -51,11 +59,11 @@ export default function FarmerDashboardPage() {
       setSupplyData(sup);
       setPaymentsData(pay);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to load farmer data');
+      setError(err instanceof ApiError ? err.message : t('failedLoadFarmer'));
     } finally {
       setLoading(false);
     }
-  }, [user, month]);
+  }, [user, month, t]);
 
   useEffect(() => {
     void load();
@@ -69,9 +77,9 @@ export default function FarmerDashboardPage() {
   const todayEntry = supplyData?.entries[0] ?? null;
 
   const navItems: { id: FarmerTab; label: string; icon: string }[] = [
-    { id: 'overview', label: 'Overview', icon: 'home' },
-    { id: 'supply', label: 'Milk Supply', icon: 'agriculture' },
-    { id: 'payments', label: 'Payments', icon: 'payments' },
+    { id: 'overview', label: t('tabOverview'), icon: 'home' },
+    { id: 'supply', label: t('tabSupply'), icon: 'agriculture' },
+    { id: 'payments', label: t('tabPayments'), icon: 'payments' },
   ];
 
   return (
@@ -86,8 +94,8 @@ export default function FarmerDashboardPage() {
               </span>
             </span>
             <div className="flex flex-col">
-              <span className="font-headline text-title-md text-on-surface">RaithuPalaDairy</span>
-              <span className="font-body text-label-sm text-on-surface-variant">Farmer Portal</span>
+              <span className="font-headline text-title-md text-on-surface">{t('brand')}</span>
+              <span className="font-body text-label-sm text-on-surface-variant">{t('farmerPortal')}</span>
             </div>
           </div>
 
@@ -117,13 +125,13 @@ export default function FarmerDashboardPage() {
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 logout
               </span>
-              <span>Sign out</span>
+              <span>{t('signOut')}</span>
             </button>
           </nav>
         </div>
 
         <div className="p-gutter-sm rounded-md bg-surface-container text-on-surface flex flex-col gap-1">
-          <span className="font-label text-label-sm text-on-surface-variant">Today · IST</span>
+          <span className="font-label text-label-sm text-on-surface-variant">{t('todayIstLabel')}</span>
           <span className="font-label text-label-md text-on-surface tabular-nums">
             {formatIstShortDate(new Date())}
           </span>
@@ -134,12 +142,19 @@ export default function FarmerDashboardPage() {
       <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-0">
         <header className="sticky top-0 z-20 bg-surface border-b border-outline-variant px-gutter-md lg:px-gutter-xl h-16 lg:h-20 flex items-center justify-between gap-gutter-sm">
           <h1 className="font-headline text-title-lg lg:text-headline-md text-on-surface truncate">
-            My Milk Supply
+            {t('myMilkSupply')}
           </h1>
 
           <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleLang}
+              className="min-h-[40px] px-3 rounded-full bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface hover:border-primary whitespace-nowrap"
+            >
+              {lang === 'en' ? 'తెలుగు' : 'EN'}
+            </button>
             <select
-              aria-label="Select month"
+              aria-label={t('selectMonthLabel')}
               value={month}
               onChange={(e) => setMonth(e.target.value)}
               className="min-h-[40px] px-3 rounded-full bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface tabular-nums"
@@ -171,34 +186,34 @@ export default function FarmerDashboardPage() {
           <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
             <article className="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-xs">
               <span className="font-label text-label-md text-on-surface-variant">
-                Supplied ({formatMonthLabel(month)})
+                {t('suppliedLabel')} ({formatMonthLabel(month)})
               </span>
               <span className="font-headline text-headline-lg text-on-surface tabular-nums">
                 {loading ? '—' : formatLitres(supplyData?.totalMl ?? 0)}
               </span>
               <span className="font-body text-body-md text-on-surface-variant tabular-nums">
                 {todayEntry
-                  ? `Latest: ${formatLitres(todayEntry.quantityMl)} · ${todayEntry.lactometer} CLR · ${todayEntry.thermometer}°C`
-                  : 'No supply entries yet this month.'}
+                  ? `${t('latestLabel')}: ${formatLitres(todayEntry.quantityMl)} · ${todayEntry.lactometer} CLR · ${todayEntry.thermometer}°C`
+                  : t('noSupplyEntriesMonth')}
               </span>
             </article>
 
             <article className="h-full bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col justify-between gap-gutter-xs">
               <span className="font-label text-label-md text-on-surface-variant">
-                Total earned ({formatMonthLabel(month)})
+                {t('totalEarnedLabel')} ({formatMonthLabel(month)})
               </span>
               <span className="font-headline text-headline-lg text-on-surface tabular-nums">
                 {loading ? '—' : formatInr(earnedThisMonth)}
               </span>
               <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-                {formatInr(paidThisMonth)} received · {formatInr(Math.max(0, remainingThisMonth))}{' '}
-                pending
+                {formatInr(paidThisMonth)} {t('receivedLabel')} · {formatInr(Math.max(0, remainingThisMonth))}{' '}
+                {t('pendingLabel')}
               </span>
             </article>
 
             <article className="h-full bg-surface-container rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-xs">
               <span className="font-label text-label-md text-on-surface-variant">
-                Balance to receive ({formatMonthLabel(month)})
+                {t('balanceToReceive')} ({formatMonthLabel(month)})
               </span>
               <div className="flex items-baseline justify-between gap-gutter-sm">
                 <span className="font-headline text-headline-lg text-on-success-container tabular-nums">
@@ -214,12 +229,12 @@ export default function FarmerDashboardPage() {
                   }
                 >
                   {earnedThisMonth === 0
-                    ? 'No supply'
+                    ? t('noSupplyStatus')
                     : remainingThisMonth <= 0
-                      ? 'Paid'
+                      ? t('statusPaid')
                       : paidThisMonth > 0
-                        ? 'Partially paid'
-                        : 'Unpaid'}
+                        ? t('statusPartiallyPaid')
+                        : t('statusUnpaid')}
                 </span>
               </div>
               <span className="font-body text-body-md text-on-surface-variant tabular-nums">
@@ -233,20 +248,20 @@ export default function FarmerDashboardPage() {
             <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
               <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-sm">
                 <h2 className="font-headline text-title-lg text-on-surface">
-                  Milk Supply &amp; Readings · {formatMonthLabel(month)}
+                  {t('milkSupplyReadings')} · {formatMonthLabel(month)}
                 </h2>
                 <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                  {supplyData?.entries.length ?? 0} entries
+                  {supplyData?.entries.length ?? 0} {t('entriesCountLabel')}
                 </span>
               </header>
 
               {loading ? (
                 <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                  Loading supply entries...
+                  {t('loadingSupplyEntries')}
                 </p>
               ) : (supplyData?.entries.length ?? 0) === 0 ? (
                 <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                  No supply entries recorded for {formatMonthLabel(month, true)}.
+                  {t('noSupplyEntriesFor')} {formatMonthLabel(month, true)}.
                 </p>
               ) : (
                 <div className="divide-y divide-outline-variant">
@@ -270,11 +285,11 @@ export default function FarmerDashboardPage() {
                         <div>
                           <p className="font-headline text-title-md text-on-surface tabular-nums">
                             {formatBusinessDate(entry.date)} ·{' '}
-                            {entry.session === 'morning' ? 'Morning' : 'Evening'}
+                            {entry.session === 'morning' ? t('morning') : t('evening')}
                           </p>
                           <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                            Temp {entry.thermometer}°C · Lactometer {entry.lactometer} CLR · Rate{' '}
-                            {formatInr(entry.pricePaisePerLitre)} / L
+                            {t('tempLabel')} {entry.thermometer}°C · {t('lactometerLabel')} {entry.lactometer} CLR · {t('rateLabel')}{' '}
+                            {formatInr(entry.pricePaisePerLitre)} {t('ratePerLitre')}
                           </p>
                         </div>
                       </div>
@@ -293,36 +308,36 @@ export default function FarmerDashboardPage() {
               {/* All Previous Months Summary */}
               <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
                 <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-sm">
-                  <h2 className="font-headline text-title-lg text-on-surface">Monthly Summary</h2>
+                  <h2 className="font-headline text-title-lg text-on-surface">{t('monthlySummary')}</h2>
                   <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                    All months
+                    {t('allMonthsLabel')}
                   </span>
                 </header>
                 {loading ? (
                   <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                    Loading summary...
+                    {t('loadingSummary')}
                   </p>
                 ) : (paymentsData?.monthSummaries.length ?? 0) === 0 ? (
                   <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                    No monthly history yet.
+                    {t('noMonthlyHistory')}
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead className="bg-surface-container text-on-surface">
                         <tr>
-                          <th className="px-gutter-md py-3 font-label text-label-sm">Month</th>
+                          <th className="px-gutter-md py-3 font-label text-label-sm">{t('monthLabel')}</th>
                           <th className="px-gutter-md py-3 font-label text-label-sm tabular-nums">
-                            Litres
+                            {t('litresLabel')}
                           </th>
                           <th className="px-gutter-md py-3 font-label text-label-sm tabular-nums">
-                            Earned
+                            {t('earnedLabel')}
                           </th>
                           <th className="px-gutter-md py-3 font-label text-label-sm tabular-nums">
-                            Paid
+                            {t('paidLabel')}
                           </th>
                           <th className="px-gutter-md py-3 font-label text-label-sm tabular-nums">
-                            Remaining
+                            {t('remainingLabel')}
                           </th>
                         </tr>
                       </thead>
@@ -361,18 +376,18 @@ export default function FarmerDashboardPage() {
               {/* Payments Received */}
               <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
                 <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
-                  <h2 className="font-headline text-title-lg text-on-surface">Payments Received</h2>
+                  <h2 className="font-headline text-title-lg text-on-surface">{t('paymentReceipts')}</h2>
                   <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                    Total {formatInr(paymentsData?.totals.paidPaise ?? 0)}
+                    {t('totalLabel')} {formatInr(paymentsData?.totals.paidPaise ?? 0)}
                   </span>
                 </header>
                 {loading ? (
                   <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                    Loading payments...
+                    {t('loadingPayments')}
                   </p>
                 ) : (paymentsData?.payments.length ?? 0) === 0 ? (
                   <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
-                    No payments recorded yet.
+                    {t('noPaymentsRecordedYet')}
                   </p>
                 ) : (
                   <div className="divide-y divide-outline-variant">
@@ -383,10 +398,10 @@ export default function FarmerDashboardPage() {
                       >
                         <div>
                           <p className="font-headline text-title-md text-on-surface tabular-nums">
-                            {formatBusinessDate(p.paidOn)} · {METHOD_LABELS[p.method]}
+                            {formatBusinessDate(p.paidOn)} · {t(METHOD_LABEL_KEYS[p.method])}
                           </p>
                           <p className="font-body text-label-sm text-on-surface-variant tabular-nums">
-                            For {formatMonthLabel(p.month)}
+                            {t('forLabel')} {formatMonthLabel(p.month)}
                             {p.reference ? ` · ${p.reference}` : ''}
                           </p>
                         </div>
@@ -433,7 +448,7 @@ export default function FarmerDashboardPage() {
           <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
             logout
           </span>
-          <span>Sign out</span>
+          <span>{t('signOut')}</span>
         </button>
       </nav>
     </div>

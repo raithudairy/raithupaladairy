@@ -20,10 +20,23 @@ import {
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
 import AdminSettingsExportsSection from '../components/AdminSettingsExportsSection';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 import { getNotificationVisual } from '../lib/notifications';
 
+const NOTIF_LABEL_KEYS: Record<NotificationDTO['type'], 'notifNewCustomer' | 'notifMilkEntry' | 'notifGrazingAbsent' | 'notifBillGenerated' | 'notifPaymentRecorded' | 'notifWorkerPayment' | 'notifFarmerSupply' | 'notifFarmerPayment'> = {
+  new_customer: 'notifNewCustomer',
+  milk_entry: 'notifMilkEntry',
+  grazing_absent: 'notifGrazingAbsent',
+  bill_generated: 'notifBillGenerated',
+  payment_recorded: 'notifPaymentRecorded',
+  worker_payment_recorded: 'notifWorkerPayment',
+  farmer_supply_recorded: 'notifFarmerSupply',
+  farmer_payment_recorded: 'notifFarmerPayment',
+};
+
 export default function AdminGlobalPage() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const initialMonthParam = searchParams.get('month');
   const initialMonth =
@@ -302,16 +315,15 @@ export default function AdminGlobalPage() {
   const previousHistory = (priceData?.history ?? []).filter((h) => h.month !== month);
 
   return (
-    <AdminLayout title="Global" month={month} onMonthChange={setMonth}>
+    <AdminLayout title={t('tabGlobal')} month={month} onMonthChange={setMonth}>
       <main className="max-w-6xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         {/* (1) Generate Bills Card (matches docs/design/admin_global/code.html) */}
         <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
           <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
             <div>
-              <h2 className="font-headline text-title-lg text-on-surface">Generate Bills</h2>
+              <h2 className="font-headline text-title-lg text-on-surface">{t('bulkBillsTitle')}</h2>
               <p className="font-body text-body-md text-on-surface-variant">
-                Preview and generate monthly bills for all active eligible customers. Existing bills
-                are skipped safely.
+                {t('generateEligibleBills')}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-gutter-sm">
@@ -382,17 +394,17 @@ export default function AdminGlobalPage() {
               <table className="w-full text-left border-collapse">
                 <thead className="bg-surface-container text-on-surface">
                   <tr>
-                    <th className="px-gutter-md py-3 font-label text-label-md">Customer</th>
+                    <th className="px-gutter-md py-3 font-label text-label-md">{t('customerLabel')}</th>
                     <th className="px-gutter-md py-3 font-label text-label-md tabular-nums">
-                      Milk (L)
+                      {t('tabMilk')} (L)
                     </th>
                     <th className="px-gutter-md py-3 font-label text-label-md tabular-nums">
-                      Prev. Due / Adv.
+                      {t('previousDue')} / {t('advance')}
                     </th>
                     <th className="px-gutter-md py-3 font-label text-label-md tabular-nums">
-                      Bill Amount
+                      {t('finalAmount')}
                     </th>
-                    <th className="px-gutter-md py-3 font-label text-label-md">Status</th>
+                    <th className="px-gutter-md py-3 font-label text-label-md">{t('statusLabel')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant">
@@ -446,7 +458,7 @@ export default function AdminGlobalPage() {
           <div className="flex flex-col gap-gutter-md">
             <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
               <div>
-                <h2 className="font-headline text-title-lg text-on-surface">Milk price</h2>
+                <h2 className="font-headline text-title-lg text-on-surface">{t('milkPriceTitle')}</h2>
                 <p className="font-body text-body-md text-on-surface-variant">
                   {isPastMonth && !hasExactSavedRow
                     ? `No price is saved for ${formatMonthLabel(month, true)} yet. Set its initial price once to generate bills — after saving, it cannot be changed.`
@@ -510,7 +522,7 @@ export default function AdminGlobalPage() {
                 className="min-h-[48px] px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
               >
                 <span>
-                  {saving ? 'Saving...' : isCurrentMonth ? 'Update' : 'Save price'}
+                  {saving ? t('commonSaving') : isCurrentMonth ? t('setMilkPriceBtn') : t('commonSave')}
                 </span>
               </button>
             </form>
@@ -540,10 +552,10 @@ export default function AdminGlobalPage() {
         >
           <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
             <div className="flex items-center gap-gutter-sm">
-              <h2 className="font-headline text-title-lg text-on-surface">Notifications</h2>
+              <h2 className="font-headline text-title-lg text-on-surface">{t('notificationsTitle')}</h2>
               {unreadCount > 0 && (
                 <span className="px-2.5 py-0.5 rounded-full bg-error text-on-error font-label text-label-sm tabular-nums">
-                  {unreadCount} unread
+                  {unreadCount} {t('unreadLabel')}
                 </span>
               )}
             </div>
@@ -558,7 +570,7 @@ export default function AdminGlobalPage() {
                     : 'min-h-[40px] px-3 rounded-full bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm'
                 }
               >
-                Unread only
+                {t('unreadLabel')}
               </button>
               <button
                 type="button"
@@ -566,7 +578,7 @@ export default function AdminGlobalPage() {
                 onClick={() => void handleMarkAllRead()}
                 className="min-h-[40px] px-3 rounded-md text-primary font-label text-label-md hover:bg-success-container disabled:opacity-50"
               >
-                {markingAll ? 'Marking...' : 'Mark all as read'}
+                {markingAll ? t('markingAllRead') : t('markAllRead')}
               </button>
             </div>
           </header>
@@ -606,7 +618,7 @@ export default function AdminGlobalPage() {
                           {item.message}
                         </span>
                         <span className="font-label text-label-sm text-on-surface-variant">
-                          {visual.label}
+                          {t(NOTIF_LABEL_KEYS[item.type] ?? 'notifMilkEntry')}
                         </span>
                       </div>
                     </div>
@@ -635,9 +647,9 @@ export default function AdminGlobalPage() {
         <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
           <header className="flex flex-wrap items-center justify-between gap-gutter-sm">
             <div>
-              <h2 className="font-headline text-title-lg text-on-surface">Email delivery status</h2>
+              <h2 className="font-headline text-title-lg text-on-surface">{t('emailDeliveryStatus')}</h2>
               <p className="font-body text-body-md text-on-surface-variant">
-                Brevo queue summary for bills, receipts, registration alerts, and OTPs.
+                {t('emailQueueSub')}
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -651,7 +663,7 @@ export default function AdminGlobalPage() {
                   <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
                     delete_sweep
                   </span>
-                  <span>{clearingFailed ? 'Clearing...' : 'Clear failed'}</span>
+                  <span>{clearingFailed ? t('clearingBtn') : t('clearFailedBtn')}</span>
                 </button>
               )}
               <button
@@ -662,7 +674,7 @@ export default function AdminGlobalPage() {
                 <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
                   refresh
                 </span>
-                <span>Refresh</span>
+                <span>{t('refreshBtn')}</span>
               </button>
             </div>
           </header>
@@ -689,7 +701,7 @@ export default function AdminGlobalPage() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
                 <div className="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant">
                   <span className="font-label text-label-sm text-on-surface-variant">
-                    Sent today (IST)
+                    {t('sentTodayIst')}
                   </span>
                   <p className="font-headline text-headline-sm text-on-surface tabular-nums mt-1">
                     {emailSummary.sentTodayCount} / {emailSummary.dailyLimit}
@@ -697,13 +709,13 @@ export default function AdminGlobalPage() {
                 </div>
                 <div className="p-gutter-md rounded-md bg-surface-container-low border border-outline-variant">
                   <span className="font-label text-label-sm text-on-surface-variant">
-                    Pending in queue
+                    {t('pendingInQueue')}
                   </span>
                   <p className="font-headline text-headline-sm text-on-surface tabular-nums mt-1">
                     {emailSummary.pendingCount + emailSummary.processingCount}
                     {emailSummary.retryingCount > 0 && (
                       <span className="font-label text-label-sm text-secondary ml-2">
-                        ({emailSummary.retryingCount} retrying)
+                        ({emailSummary.retryingCount} {t('retryingSuffix')})
                       </span>
                     )}
                   </p>
@@ -715,7 +727,7 @@ export default function AdminGlobalPage() {
                       : 'bg-success-container border-outline-variant text-on-success-container'
                   }`}
                 >
-                  <span className="font-label text-label-sm">Failed emails</span>
+                  <span className="font-label text-label-sm">{t('failedEmailsLabel')}</span>
                   <p className="font-headline text-headline-sm tabular-nums mt-1">
                     {emailSummary.failedCount}
                   </p>
@@ -727,16 +739,16 @@ export default function AdminGlobalPage() {
                   <table className="w-full text-left border-collapse">
                     <thead className="bg-surface-container text-on-surface">
                       <tr>
-                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Recipient</th>
-                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Subject</th>
-                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Status</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">{t('recipientCol')}</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">{t('subjectCol')}</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">{t('statusLabel')}</th>
                         <th className="px-gutter-md py-2.5 font-label text-label-sm tabular-nums">
-                          Attempts
+                          {t('attemptsCol')}
                         </th>
-                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Last error</th>
-                        <th className="px-gutter-md py-2.5 font-label text-label-sm">Next retry</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">{t('lastErrorCol')}</th>
+                        <th className="px-gutter-md py-2.5 font-label text-label-sm">{t('nextRetryCol')}</th>
                         <th className="px-gutter-md py-2.5 font-label text-label-sm text-right">
-                          Action
+                          {t('actionCol')}
                         </th>
                       </tr>
                     </thead>
@@ -757,7 +769,7 @@ export default function AdminGlobalPage() {
                                   : 'px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm'
                               }
                             >
-                              {f.status === 'failed' ? 'Failed' : 'Retrying'}
+                              {f.status === 'failed' ? t('failedStatus') : t('retryingStatus')}
                             </span>
                           </td>
                           <td className="px-gutter-md py-2.5 font-label text-label-sm text-on-surface tabular-nums whitespace-nowrap">
@@ -781,7 +793,7 @@ export default function AdminGlobalPage() {
                                   onClick={() => void handleRetryEmail(f.id)}
                                   className="min-h-[36px] px-3 rounded-md bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
                                 >
-                                  {retryingId === f.id ? 'Retrying...' : 'Retry'}
+                                  {retryingId === f.id ? t('retryingBtn') : t('retryBtn')}
                                 </button>
                                 <button
                                   type="button"
@@ -789,12 +801,12 @@ export default function AdminGlobalPage() {
                                   onClick={() => void handleDeleteFailedEmail(f.id)}
                                   className="min-h-[36px] px-3 rounded-md border border-error text-error font-label text-label-sm hover:bg-error-container/40 disabled:opacity-50"
                                 >
-                                  {deletingEmailId === f.id ? 'Removing...' : 'Clear'}
+                                  {deletingEmailId === f.id ? t('removingBtn') : t('clearBtn')}
                                 </button>
                               </div>
                             ) : (
                               <span className="font-label text-label-sm text-on-surface-variant">
-                                Scheduled
+                                {t('scheduledLabel')}
                               </span>
                             )}
                           </td>

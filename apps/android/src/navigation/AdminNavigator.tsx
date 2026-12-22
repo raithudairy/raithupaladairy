@@ -44,19 +44,19 @@ function AdminGrazingDeferredScreen({
   route: { params: { name: string } };
   navigation: { goBack: () => void };
 }) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   return (
     <SafeAreaView style={noticeStyles.safe}>
       <Pressable onPress={() => navigation.goBack()} style={noticeStyles.backBtn}>
         <MaterialIcons name="arrow-back" size={24} color={colors['on-surface']} />
-        <Text style={textStyle('title-md', lang, colors['on-surface'])}>Back</Text>
+        <Text style={textStyle('title-md', lang, colors['on-surface'])}>{t('commonBack')}</Text>
       </Pressable>
       <View style={noticeStyles.body}>
         <Text style={textStyle('headline-sm', lang, colors['on-surface'])}>
           {route.params.name}
         </Text>
         <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-          Grazing worker detail (attendance, photos, wages — Phase 4B) is intentionally deferred.
+          {t('grazingDeferredNote')}
         </Text>
       </View>
     </SafeAreaView>
@@ -77,7 +77,7 @@ const noticeStyles = StyleSheet.create({
 });
 
 function AdminTabsNavigator() {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const insets = useSafeAreaInsets();
   const bottomPad = Math.max(insets.bottom, 8);
 
@@ -105,7 +105,7 @@ function AdminTabsNavigator() {
         name="Overview"
         component={AdminOverviewScreen}
         options={{
-          title: 'Overview',
+          title: t('tabOverview'),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="dashboard" size={size} color={color} />
           ),
@@ -115,7 +115,7 @@ function AdminTabsNavigator() {
         name="People"
         component={AdminPeopleScreen}
         options={{
-          title: 'People',
+          title: t('tabPeople'),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="groups" size={size} color={color} />
           ),
@@ -125,7 +125,7 @@ function AdminTabsNavigator() {
         name="Buffalo"
         component={AdminBuffaloScreen}
         options={{
-          title: 'Buffalo',
+          title: t('tabBuffalo'),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="agriculture" size={size} color={color} />
           ),
@@ -135,7 +135,7 @@ function AdminTabsNavigator() {
         name="Global"
         component={AdminGlobalScreen}
         options={{
-          title: 'Global',
+          title: t('tabGlobal'),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="tune" size={size} color={color} />
           ),
@@ -145,7 +145,7 @@ function AdminTabsNavigator() {
         name="Profile"
         component={AdminProfileScreen}
         options={{
-          title: 'Profile',
+          title: t('tabProfile'),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="person" size={size} color={color} />
           ),
