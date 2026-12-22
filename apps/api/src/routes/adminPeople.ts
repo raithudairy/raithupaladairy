@@ -24,8 +24,17 @@ import {
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
+import { BillModel } from '../models/Bill.js';
 import { BuffaloWorkerSalaryModel } from '../models/BuffaloWorkerSalary.js';
+import { CustomerLedgerModel } from '../models/CustomerLedger.js';
+import { CustomerMilkEntryModel } from '../models/CustomerMilkEntry.js';
+import { CustomerPaymentModel } from '../models/CustomerPayment.js';
+import { EmailQueueModel } from '../models/EmailQueue.js';
+import { FinancialAuditLogModel } from '../models/FinancialAuditLog.js';
 import { LoginLockoutModel } from '../models/LoginLockout.js';
+import { NotificationModel } from '../models/Notification.js';
+import { OtpCodeModel } from '../models/OtpCode.js';
+import { PushTokenModel } from '../models/PushToken.js';
 import { RefreshTokenModel } from '../models/RefreshToken.js';
 import { UserModel, type IUser } from '../models/User.js';
 import { WageModel } from '../models/Wage.js';
@@ -515,4 +524,98 @@ adminPeopleRouter.post(
     }
   },
 );
-// Intentionally NO DELETE /admin/people/:userId route — accounts are never deleted.
+// DELETE /admin/people/:userId — Permanently delete a customer and all related records
+adminPeopleRouter.delete('/:userId', async (req, res, next) => {
+  const session = await mongoose.startSession();
+  try {
+    const admin = req.user!;
+    const userId = parseUserIdOrThrow(req.params.userId);
+
+    if (userId.equals(admin._id)) {
+      throw new HttpError(400, 'You cannot delete your own account', {
+        code: 'CANNOT_DELETE_SELF',
+      });
+    }
+
+    let summary = {
+      deletedCustomerId: userId.toString(),
+      deleted: {
+        bills: 0,
+        payments: 0,
+        ledgerEntries: 0,
+        milkEntries: 0,
+      },
+    };
+
+    await session.withTransaction(async () => {
+      const target = await UserModel.findById(userId).session(session).lean<UserLean>().exec();
+      if (!target) {
+        throw new HttpError(404, 'Person not found', { code: 'NOT_FOUND' });
+      }
+      if (target.role !== 'customer') {
+        throw new HttpError(
+          400,
+          'Only customer accounts can be permanently deleted. Deactivate staff accounts instead.',
+          { code: 'CANNOT_DELETE_NON_CUSTOMER' },
+        );
+      }
+
+      const [billDocs, paymentDocs] = await Promise.all([
+        BillModel.find({ customerId: userId }).select('_id').session(session).lean<{ _id: Types.ObjectId }[]>().exec(),
+        CustomerPaymentModel.find({ customerId: userId }).select('_id').session(session).lean<{ _id: Types.ObjectId }[]>().exec(),
+      ]);
+
+      const billIds = billDocs.map((d) => d._id);
+      const paymentIds = paymentDocs.map((d) => d._id);
+
+      const emailOr: Record<string, unknown>[] = [
+        { 'payload.customerId': userId.toString() },
+      ];
+      if (target.email) {
+        emailOr.push({ to: target.email.toLowerCase() });
+      }
+
+      const auditOr: Record<string, unknown>[] = [];
+      if (billIds.length > 0) {
+        auditOr.push({ entityType: 'bill', entityId: { $in: billIds } });
+      }
+      if (paymentIds.length > 0) {
+        auditOr.push({ entityType: 'customer_payment', entityId: { $in: paymentIds } });
+      }
+
+      const [billsRes, paymentsRes, ledgerRes, milkRes] = await Promise.all([
+        BillModel.deleteMany({ customerId: userId }, { session }).exec(),
+        CustomerPaymentModel.deleteMany({ customerId: userId }, { session }).exec(),
+        CustomerLedgerModel.deleteMany({ customerId: userId }, { session }).exec(),
+        CustomerMilkEntryModel.deleteMany({ customerId: userId }, { session }).exec(),
+        auditOr.length > 0
+          ? FinancialAuditLogModel.deleteMany({ $or: auditOr }, { session }).exec()
+          : Promise.resolve(null),
+        NotificationModel.deleteMany({ userId }, { session }).exec(),
+        PushTokenModel.deleteMany({ userId }, { session }).exec(),
+        RefreshTokenModel.deleteMany({ userId }, { session }).exec(),
+        OtpCodeModel.deleteMany({ userId }, { session }).exec(),
+        LoginLockoutModel.deleteMany({ phone: target.phone }, { session }).exec(),
+        EmailQueueModel.deleteMany({ $or: emailOr }, { session }).exec(),
+      ]);
+
+      await UserModel.deleteOne({ _id: userId, role: 'customer' }, { session }).exec();
+
+      summary = {
+        deletedCustomerId: userId.toString(),
+        deleted: {
+          bills: billsRes.deletedCount ?? 0,
+          payments: paymentsRes.deletedCount ?? 0,
+          ledgerEntries: ledgerRes.deletedCount ?? 0,
+          milkEntries: milkRes.deletedCount ?? 0,
+        },
+      };
+    });
+
+    res.status(200).json({ ok: true, ...summary });
+  } catch (err) {
+    next(err);
+  } finally {
+    await session.endSession();
+  }
+});

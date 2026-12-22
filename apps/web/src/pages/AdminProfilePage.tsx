@@ -6,6 +6,7 @@ import {
   formatIndianPhone,
   getIstMonth,
   getUtf8ByteLength,
+  getInitials,
   type AuthResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
@@ -13,13 +14,6 @@ import EmailVerificationCard from '../components/EmailVerificationCard';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'AD';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
-}
 
 export default function AdminProfilePage() {
   const { user, logout, setSession, updateUser, updateLanguagePreference } = useAuth();

@@ -58,6 +58,8 @@ export default function AdminGlobalPage() {
   const [emailSummary, setEmailSummary] = useState<EmailQueueSummaryDTO | null>(null);
   const [emailLoading, setEmailLoading] = useState(true);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [clearingFailed, setClearingFailed] = useState(false);
+  const [deletingEmailId, setDeletingEmailId] = useState<string | null>(null);
   const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   const monthOptions = [0, -1, -2, -3, -4, -5].map((d) => shiftMonth(getIstMonth(), d));
@@ -178,6 +180,50 @@ export default function AdminGlobalPage() {
       });
     } finally {
       setRetryingId(null);
+    }
+  };
+
+  const handleClearFailedEmails = async () => {
+    setEmailMsg(null);
+    setClearingFailed(true);
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        deletedCount: number;
+        summary: EmailQueueSummaryDTO;
+      }>('/admin/email-queue/failed', { method: 'DELETE' });
+      setEmailSummary(res.summary);
+      setEmailMsg({
+        ok: true,
+        text: `Cleared ${res.deletedCount} failed email${res.deletedCount === 1 ? '' : 's'}.`,
+      });
+    } catch (err) {
+      setEmailMsg({
+        ok: false,
+        text: err instanceof ApiError ? err.message : 'Could not clear failed emails.',
+      });
+    } finally {
+      setClearingFailed(false);
+    }
+  };
+
+  const handleDeleteFailedEmail = async (id: string) => {
+    setEmailMsg(null);
+    setDeletingEmailId(id);
+    try {
+      const res = await apiFetch<{ ok: boolean; summary: EmailQueueSummaryDTO }>(
+        `/admin/email-queue/${id}`,
+        { method: 'DELETE' },
+      );
+      setEmailSummary(res.summary);
+      setEmailMsg({ ok: true, text: 'Removed failed email entry.' });
+    } catch (err) {
+      setEmailMsg({
+        ok: false,
+        text: err instanceof ApiError ? err.message : 'Could not remove failed email.',
+      });
+    } finally {
+      setDeletingEmailId(null);
     }
   };
 
@@ -594,16 +640,31 @@ export default function AdminGlobalPage() {
                 Brevo queue summary for bills, receipts, registration alerts, and OTPs.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => void loadEmailSummary()}
-              className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm hover:border-primary"
-            >
-              <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
-                refresh
-              </span>
-              <span>Refresh</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {emailSummary && emailSummary.failedCount > 0 && (
+                <button
+                  type="button"
+                  disabled={clearingFailed}
+                  onClick={() => void handleClearFailedEmails()}
+                  className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-md bg-error-container text-on-error-container border border-error font-label text-label-sm hover:opacity-90 disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                    delete_sweep
+                  </span>
+                  <span>{clearingFailed ? 'Clearing...' : 'Clear failed'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void loadEmailSummary()}
+                className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm hover:border-primary"
+              >
+                <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                  refresh
+                </span>
+                <span>Refresh</span>
+              </button>
+            </div>
           </header>
 
           {emailMsg && (
@@ -713,14 +774,24 @@ export default function AdminGlobalPage() {
                           </td>
                           <td className="px-gutter-md py-2.5 text-right">
                             {f.status === 'failed' ? (
-                              <button
-                                type="button"
-                                disabled={retryingId === f.id}
-                                onClick={() => void handleRetryEmail(f.id)}
-                                className="min-h-[36px] px-3 rounded-md bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
-                              >
-                                {retryingId === f.id ? 'Retrying...' : 'Retry'}
-                              </button>
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={retryingId === f.id || deletingEmailId === f.id}
+                                  onClick={() => void handleRetryEmail(f.id)}
+                                  className="min-h-[36px] px-3 rounded-md bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+                                >
+                                  {retryingId === f.id ? 'Retrying...' : 'Retry'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={deletingEmailId === f.id || retryingId === f.id}
+                                  onClick={() => void handleDeleteFailedEmail(f.id)}
+                                  className="min-h-[36px] px-3 rounded-md border border-error text-error font-label text-label-sm hover:bg-error-container/40 disabled:opacity-50"
+                                >
+                                  {deletingEmailId === f.id ? 'Removing...' : 'Clear'}
+                                </button>
+                              </div>
                             ) : (
                               <span className="font-label text-label-sm text-on-surface-variant">
                                 Scheduled

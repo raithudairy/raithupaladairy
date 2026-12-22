@@ -17,15 +17,17 @@ export default function CustomerAccountModals({
   menuVisible,
   onCloseMenu,
   onUpdated,
+  onDeleted,
 }: {
   person: PersonSummary;
   owedPaise: number;
   menuVisible: boolean;
   onCloseMenu: () => void;
   onUpdated: (next: PersonSummary, message: string) => void;
+  onDeleted?: () => void;
 }) {
   const { lang } = useLanguage();
-  const [sub, setSub] = useState<'none' | 'edit' | 'reset' | 'toggleActive'>('none');
+  const [sub, setSub] = useState<'none' | 'edit' | 'reset' | 'toggleActive' | 'delete'>('none');
   const [name, setName] = useState(person.name);
   const [phone, setPhone] = useState(person.phone);
   const [reason, setReason] = useState('');
@@ -34,7 +36,7 @@ export default function CustomerAccountModals({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const openSub = (next: 'edit' | 'reset' | 'toggleActive') => {
+  const openSub = (next: 'edit' | 'reset' | 'toggleActive' | 'delete') => {
     setError(null);
     setTempPassword(null);
     setNewPassword('');
@@ -103,6 +105,20 @@ export default function CustomerAccountModals({
     }
   };
 
+  const handleDeleteCustomer = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await apiFetch(`/admin/people/${person.id}`, { method: 'DELETE' });
+      setSub('none');
+      onDeleted?.();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete customer.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <>
       {/* Account Menu Sheet */}
@@ -130,6 +146,14 @@ export default function CustomerAccountModals({
               icon={person.isActive ? 'block' : 'check-circle'}
               onPress={() => openSub('toggleActive')}
             />
+            {person.role === 'customer' ? (
+              <PrimaryButton
+                label="Delete customer permanently"
+                variant="danger"
+                icon="delete-forever"
+                onPress={() => openSub('delete')}
+              />
+            ) : null}
             <PrimaryButton label="Close" variant="ghost" onPress={onCloseMenu} />
           </Pressable>
         </Pressable>
@@ -239,6 +263,35 @@ export default function CustomerAccountModals({
                 label={person.isActive ? 'Deactivate' : 'Reactivate'}
                 variant={person.isActive ? 'danger' : 'primary'}
                 onPress={() => void handleToggleActive()}
+                loading={busy}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Delete Customer Permanently Modal */}
+      <Modal visible={sub === 'delete'} transparent animationType="fade" onRequestClose={() => setSub('none')}>
+        <View style={styles.backdrop}>
+          <View style={styles.sheet}>
+            <View style={styles.titleRow}>
+              <MaterialIcons name="delete-forever" size={22} color={colors.error} />
+              <Text style={textStyle('title-lg', lang, colors.error)}>
+                Delete customer?
+              </Text>
+            </View>
+            {error ? <Banner tone="error" text={error} /> : null}
+            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+              This permanently removes {person.name} along with all their milk entries, bills,
+              payments, ledger records, notifications, and login sessions. This cannot be undone.
+            </Text>
+            <View style={styles.row}>
+              <PrimaryButton label="Cancel" variant="outline" onPress={() => setSub('none')} style={{ flex: 1 }} />
+              <PrimaryButton
+                label="Delete"
+                variant="danger"
+                onPress={() => void handleDeleteCustomer()}
                 loading={busy}
                 style={{ flex: 1 }}
               />

@@ -107,15 +107,46 @@ export default function AdminOverviewScreen() {
 
             {milkExpanded && data ? (
               <View style={styles.breakdown}>
-                <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                  Breakdown by quantity
-                </Text>
-                <View style={styles.sizeGrid}>
-                  <SizePill label="¼ L" count={data.todayMilk.bySize.ml250} lang={lang} />
-                  <SizePill label="½ L" count={data.todayMilk.bySize.ml500} lang={lang} />
-                  <SizePill label="¾ L" count={data.todayMilk.bySize.ml750} lang={lang} />
-                  <SizePill label="1 L" count={data.todayMilk.bySize.ml1000} lang={lang} />
-                  <SizePill label="Other" count={data.todayMilk.bySize.other} lang={lang} />
+                <View style={styles.sessionBlock}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.sessionTitleRow}>
+                      <MaterialIcons name="wb-sunny" size={16} color={colors.accent} />
+                      <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                        Morning
+                      </Text>
+                    </View>
+                    <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                      {formatLitres(data.todayMilk.morningMl)} ({data.todayMilk.morningEntryCount ?? 0})
+                    </Text>
+                  </View>
+                  <View style={styles.sizeGrid}>
+                    <SizePill label="¼ L" count={data.todayMilk.morningBySize?.ml250 ?? 0} lang={lang} />
+                    <SizePill label="½ L" count={data.todayMilk.morningBySize?.ml500 ?? 0} lang={lang} />
+                    <SizePill label="¾ L" count={data.todayMilk.morningBySize?.ml750 ?? 0} lang={lang} />
+                    <SizePill label="1 L" count={data.todayMilk.morningBySize?.ml1000 ?? 0} lang={lang} />
+                    <SizePill label="Other" count={data.todayMilk.morningBySize?.other ?? 0} lang={lang} />
+                  </View>
+                </View>
+
+                <View style={[styles.sessionBlock, styles.sessionDivider]}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.sessionTitleRow}>
+                      <MaterialIcons name="dark-mode" size={16} color={colors.secondary} />
+                      <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                        Evening
+                      </Text>
+                    </View>
+                    <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                      {formatLitres(data.todayMilk.eveningMl)} ({data.todayMilk.eveningEntryCount ?? 0})
+                    </Text>
+                  </View>
+                  <View style={styles.sizeGrid}>
+                    <SizePill label="¼ L" count={data.todayMilk.eveningBySize?.ml250 ?? 0} lang={lang} />
+                    <SizePill label="½ L" count={data.todayMilk.eveningBySize?.ml500 ?? 0} lang={lang} />
+                    <SizePill label="¾ L" count={data.todayMilk.eveningBySize?.ml750 ?? 0} lang={lang} />
+                    <SizePill label="1 L" count={data.todayMilk.eveningBySize?.ml1000 ?? 0} lang={lang} />
+                    <SizePill label="Other" count={data.todayMilk.eveningBySize?.other ?? 0} lang={lang} />
+                  </View>
                 </View>
               </View>
             ) : null}
@@ -264,7 +295,20 @@ const styles = StyleSheet.create({
     paddingTop: spacing['gutter-sm'],
     borderTopWidth: 1,
     borderTopColor: colors['outline-variant'],
-    gap: spacing['gutter-xs'],
+    gap: spacing['gutter-sm'],
+  },
+  sessionBlock: {
+    gap: 6,
+  },
+  sessionDivider: {
+    paddingTop: spacing['gutter-sm'],
+    borderTopWidth: 1,
+    borderTopColor: colors['outline-variant'],
+  },
+  sessionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   sizeGrid: {
     flexDirection: 'row',

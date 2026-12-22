@@ -17,6 +17,8 @@ import { validateBody, validateQuery } from '../middleware/validate.js';
 import { NotificationModel } from '../models/Notification.js';
 import { PushTokenModel } from '../models/PushToken.js';
 import {
+  clearFailedEmails,
+  deleteFailedEmail,
   getEmailQueueSummary,
   retryFailedEmail,
 } from '../services/emailQueueService.js';
@@ -195,6 +197,42 @@ notificationsRouter.post(
       const id = parseObjectId(req.params.id, 'email queue ID');
       const requeued = await retryFailedEmail(id);
       if (!requeued) {
+        throw new HttpError(404, 'Failed email job not found', { code: 'NOT_FOUND' });
+      }
+      const summary = await getEmailQueueSummary();
+      res.status(200).json({ ok: true, summary });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// DELETE /admin/email-queue/failed — Admin only; clears all permanently failed rows
+notificationsRouter.delete(
+  '/admin/email-queue/failed',
+  requireAuth,
+  requireRole('admin'),
+  async (_req, res, next) => {
+    try {
+      const deletedCount = await clearFailedEmails();
+      const summary = await getEmailQueueSummary();
+      res.status(200).json({ ok: true, deletedCount, summary });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// DELETE /admin/email-queue/:id — Admin only; deletes a single failed row
+notificationsRouter.delete(
+  '/admin/email-queue/:id',
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      const id = parseObjectId(req.params.id, 'email queue ID');
+      const deleted = await deleteFailedEmail(id);
+      if (!deleted) {
         throw new HttpError(404, 'Failed email job not found', { code: 'NOT_FOUND' });
       }
       const summary = await getEmailQueueSummary();

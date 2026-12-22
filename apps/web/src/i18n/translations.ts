@@ -14,6 +14,9 @@ export const translations = {
       'Daily morning and evening buffalo milk delivered to your doorstep, with clear rupee bills and payment records you can check anytime.',
     register: 'Register',
     login: 'Login',
+    downloadApp: 'Download Android App',
+    downloadAppHint: 'After downloading, open the APK file and tap Install (allow unknown apps if asked).',
+    downloadAppUnavailable: 'Android APK link is coming soon. Please contact the dairy office for the install link.',
     aboutTitle: 'About us',
     aboutText:
       'RaithuPalaDairy is a local dairy in Andhra Pradesh that cares for our own buffaloes and partners with nearby farmers to bring pure milk to households every morning and evening. We keep every litre and every rupee open and easy to check on your phone, so families and farmers always know where things stand.',
@@ -79,6 +82,9 @@ export const translations = {
       'ప్రతి ఉదయం మరియు సాయంత్రం మీ ఇంటికి స్వచ్ఛమైన గేదె పాలు, మరియు మీరు ఎప్పుడైనా చూసుకోగల స్పష్టమైన బిల్లులు.',
     register: 'రిజిస్టర్',
     login: 'లాగిన్',
+    downloadApp: 'ఆండ్రాయిడ్ యాప్ డౌన్‌లోడ్',
+    downloadAppHint: 'డౌన్‌లోడ్ చేసిన తర్వాత APK ఫైల్‌ను ఓపెన్ చేసి ఇన్‌స్టాల్ చేయండి.',
+    downloadAppUnavailable: 'ఆండ్రాయిడ్ యాప్ లింక్ త్వరలో అందుబాటులోకి వస్తుంది. దయచేసి డైరీ ఆఫీసును సంప్రదించండి.',
     aboutTitle: 'మా గురించి',
     aboutText:
       'రైతుపాలడైరీ ఆంధ్రప్రదేశ్‌లోని ఒక స్థానిక డైరీ. మేము మా గేదెల పాలతో పాటు చుట్టుపక్కల రైతుల నుండి సేకరించిన స్వచ్ఛమైన పాలను ప్రతిరోజూ ఉదయం, సాయంత్రం మీ ఇంటికి అందిస్తాము. ప్రతి లీటరు మరియు ప్రతి రూపాయి లెక్కను మీ ఫోన్‌లోనే సులభంగా చూసుకోవచ్చు.',

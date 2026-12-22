@@ -681,3 +681,13 @@ export async function retryFailedEmail(id: Types.ObjectId): Promise<boolean> {
     .exec();
   return Boolean(updated);
 }
+
+export async function clearFailedEmails(): Promise<number> {
+  const result = await EmailQueueModel.deleteMany({ status: 'failed' }).exec();
+  return result.deletedCount ?? 0;
+}
+
+export async function deleteFailedEmail(id: Types.ObjectId): Promise<boolean> {
+  const result = await EmailQueueModel.deleteOne({ _id: id, status: 'failed' }).exec();
+  return (result.deletedCount ?? 0) > 0;
+}

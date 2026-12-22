@@ -557,7 +557,7 @@ describe('Phase 1 API', () => {
       expect(loginRestored.status).toBe(200);
     });
 
-    it('prevents self-deactivation and last-admin deactivation, and offers no DELETE route', async () => {
+    it('prevents self-deactivation, last-admin deactivation, and deleting non-customer accounts', async () => {
       const admin1 = await createAccount({
         name: 'Admin One',
         phone: '+919848077771',
@@ -589,11 +589,12 @@ describe('Phase 1 API', () => {
         .send({});
       expect(deact2.status).toBe(200);
 
-      // No DELETE route
+      // Cannot permanently delete staff/admin accounts (only customers)
       const del = await request(app)
         .delete(`/admin/people/${admin2._id.toString()}`)
         .set('Authorization', `Bearer ${a1Token}`);
-      expect(del.status).toBe(404);
+      expect(del.status).toBe(400);
+      expect(del.body.error.code).toBe('CANNOT_DELETE_NON_CUSTOMER');
     });
 
     it('creates grazing & buffalo workers in transactions with integer paise, filters/searches, and resets passwords', async () => {

@@ -555,6 +555,14 @@ export interface FinancialAuditLogDTO {
   createdAt: string;
 }
 
+export interface MilkSizeBreakdown {
+  ml250: number;
+  ml500: number;
+  ml750: number;
+  ml1000: number;
+  other: number;
+}
+
 export interface AdminOverviewResponse {
   todayIst: string;
   month: string;
@@ -563,13 +571,11 @@ export interface AdminOverviewResponse {
     morningMl: number;
     eveningMl: number;
     entryCount: number;
-    bySize: {
-      ml250: number;
-      ml500: number;
-      ml750: number;
-      ml1000: number;
-      other: number;
-    };
+    morningEntryCount: number;
+    eveningEntryCount: number;
+    morningBySize: MilkSizeBreakdown;
+    eveningBySize: MilkSizeBreakdown;
+    bySize: MilkSizeBreakdown;
   };
   payments: {
     receivedThisMonthPaise: number;

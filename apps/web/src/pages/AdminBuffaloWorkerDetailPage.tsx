@@ -13,6 +13,7 @@ import {
   shiftMonth,
   type BuffaloWorkerDetailResponse,
   type PaymentMethod,
+  getInitials,
   type WorkerPaymentDTO,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
@@ -24,13 +25,6 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
   bank: 'Bank Transfer',
   other: 'Other',
 };
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'BW';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
-}
 
 export default function AdminBuffaloWorkerDetailPage() {
   const { workerId } = useParams<{ workerId: string }>();

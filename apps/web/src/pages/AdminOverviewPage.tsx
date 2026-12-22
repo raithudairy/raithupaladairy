@@ -94,59 +94,104 @@ export default function AdminOverviewPage() {
             </button>
 
             {milkExpanded && (
-              <div className="flex flex-col gap-gutter-xs pt-1 border-t border-outline-variant">
-                <div className="flex items-center justify-between text-body-md">
-                  <span className="inline-flex items-center gap-1 text-on-surface-variant">
-                    <span className="material-symbols-outlined text-body-lg text-accent" aria-hidden="true">
-                      wb_sunny
-                    </span>{' '}
-                    Morning
-                  </span>
-                  <span className="font-label text-label-md text-on-surface tabular-nums">
-                    {formatLitres(overview?.todayMilk.morningMl ?? 0)}
-                  </span>
+              <div className="flex flex-col gap-gutter-sm pt-2 border-t border-outline-variant">
+                {/* Morning breakdown */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-body-md">
+                    <span className="inline-flex items-center gap-1 text-on-surface-variant">
+                      <span className="material-symbols-outlined text-body-lg text-accent" aria-hidden="true">
+                        wb_sunny
+                      </span>{' '}
+                      Morning
+                    </span>
+                    <span className="font-label text-label-md text-on-surface tabular-nums">
+                      {formatLitres(overview?.todayMilk.morningMl ?? 0)}
+                      <span className="text-on-surface-variant font-body text-label-sm ml-1">
+                        ({overview?.todayMilk.morningEntryCount ?? 0})
+                      </span>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1 text-center">
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">¼ L</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.morningBySize?.ml250 ?? 0}
+                      </span>
+                    </div>
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">½ L</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.morningBySize?.ml500 ?? 0}
+                      </span>
+                    </div>
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">¾ L</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.morningBySize?.ml750 ?? 0}
+                      </span>
+                    </div>
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">1 L</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.morningBySize?.ml1000 ?? 0}
+                      </span>
+                    </div>
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">Other</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.morningBySize?.other ?? 0}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between text-body-md">
-                  <span className="inline-flex items-center gap-1 text-on-surface-variant">
-                    <span className="material-symbols-outlined text-body-lg text-secondary" aria-hidden="true">
-                      dark_mode
-                    </span>{' '}
-                    Evening
-                  </span>
-                  <span className="font-label text-label-md text-on-surface tabular-nums">
-                    {formatLitres(overview?.todayMilk.eveningMl ?? 0)}
-                  </span>
-                </div>
-                <div className="grid grid-cols-5 gap-1 pt-1 text-center">
-                  <div className="rounded-sm bg-surface-container p-1.5">
-                    <span className="block font-label text-label-sm text-on-surface-variant">¼ L</span>
+
+                {/* Evening breakdown */}
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-outline-variant">
+                  <div className="flex items-center justify-between text-body-md">
+                    <span className="inline-flex items-center gap-1 text-on-surface-variant">
+                      <span className="material-symbols-outlined text-body-lg text-secondary" aria-hidden="true">
+                        dark_mode
+                      </span>{' '}
+                      Evening
+                    </span>
                     <span className="font-label text-label-md text-on-surface tabular-nums">
-                      {overview?.todayMilk.bySize.ml250 ?? 0}
+                      {formatLitres(overview?.todayMilk.eveningMl ?? 0)}
+                      <span className="text-on-surface-variant font-body text-label-sm ml-1">
+                        ({overview?.todayMilk.eveningEntryCount ?? 0})
+                      </span>
                     </span>
                   </div>
-                  <div className="rounded-sm bg-surface-container p-1.5">
-                    <span className="block font-label text-label-sm text-on-surface-variant">½ L</span>
-                    <span className="font-label text-label-md text-on-surface tabular-nums">
-                      {overview?.todayMilk.bySize.ml500 ?? 0}
-                    </span>
-                  </div>
-                  <div className="rounded-sm bg-surface-container p-1.5">
-                    <span className="block font-label text-label-sm text-on-surface-variant">¾ L</span>
-                    <span className="font-label text-label-md text-on-surface tabular-nums">
-                      {overview?.todayMilk.bySize.ml750 ?? 0}
-                    </span>
-                  </div>
-                  <div className="rounded-sm bg-surface-container p-1.5">
-                    <span className="block font-label text-label-sm text-on-surface-variant">1 L</span>
-                    <span className="font-label text-label-md text-on-surface tabular-nums">
-                      {overview?.todayMilk.bySize.ml1000 ?? 0}
-                    </span>
-                  </div>
-                  <div className="rounded-sm bg-surface-container p-1.5">
-                    <span className="block font-label text-label-sm text-on-surface-variant">Other</span>
-                    <span className="font-label text-label-md text-on-surface tabular-nums">
-                      {overview?.todayMilk.bySize.other ?? 0}
-                    </span>
+                  <div className="grid grid-cols-5 gap-1 text-center">
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">¼ L</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.eveningBySize?.ml250 ?? 0}
+                      </span>
+                    </div>
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">½ L</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.eveningBySize?.ml500 ?? 0}
+                      </span>
+                    </div>
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">¾ L</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.eveningBySize?.ml750 ?? 0}
+                      </span>
+                    </div>
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">1 L</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.eveningBySize?.ml1000 ?? 0}
+                      </span>
+                    </div>
+                    <div className="rounded-sm bg-surface-container p-1.5">
+                      <span className="block font-label text-label-sm text-on-surface-variant">Other</span>
+                      <span className="font-label text-label-md text-on-surface tabular-nums">
+                        {overview?.todayMilk.eveningBySize?.other ?? 0}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>

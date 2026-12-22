@@ -10,6 +10,7 @@ import {
   type AuditAction,
   type AuditEntityType,
   type FinancialAuditLogDTO,
+  type MilkSizeBreakdown,
 } from '@raithupaladairy/shared';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateQuery } from '../middleware/validate.js';
@@ -24,6 +25,60 @@ import { computePaymentStatus } from '../services/billingService.js';
 import { fetchActorNameMap, toActorRef } from '../utils/actors.js';
 
 export const adminOverviewRouter = Router();
+
+function emptySizeBreakdown(): MilkSizeBreakdown {
+  return { ml250: 0, ml500: 0, ml750: 0, ml1000: 0, other: 0 };
+}
+
+function incrementSize(target: MilkSizeBreakdown, quantityMl: number): void {
+  if (quantityMl === 250) target.ml250 += 1;
+  else if (quantityMl === 500) target.ml500 += 1;
+  else if (quantityMl === 750) target.ml750 += 1;
+  else if (quantityMl === 1000) target.ml1000 += 1;
+  else target.other += 1;
+}
+
+const VALID_PAYMENT_LOOKUPS = [
+  {
+    $lookup: {
+      from: 'users',
+      let: { custId: '$customerId' },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $and: [{ $eq: ['$_id', '$$custId'] }, { $eq: ['$role', 'customer'] }],
+            },
+          },
+        },
+        { $project: { _id: 1 } },
+      ],
+      as: '_customer',
+    },
+  },
+  { $match: { '_customer.0': { $exists: true } } },
+  {
+    $lookup: {
+      from: 'bills',
+      let: { custId: '$customerId', bMonth: '$billMonth' },
+      pipeline: [
+        {
+          $match: {
+            $expr: {
+              $and: [
+                { $eq: ['$customerId', '$$custId'] },
+                { $eq: ['$month', '$$bMonth'] },
+              ],
+            },
+          },
+        },
+        { $project: { _id: 1 } },
+      ],
+      as: '_bill',
+    },
+  },
+  { $match: { '_bill.0': { $exists: true } } },
+];
 
 // GET /admin/overview?month=YYYY-MM
 adminOverviewRouter.get(
@@ -56,10 +111,12 @@ adminOverviewRouter.get(
           .exec(),
         CustomerPaymentModel.aggregate<{ _id: null; total: number }>([
           { $match: { paidOn: { $gte: `${month}-01`, $lte: `${month}-31` } } },
+          ...VALID_PAYMENT_LOOKUPS,
           { $group: { _id: null, total: { $sum: '$amountPaise' } } },
         ]).exec(),
         CustomerPaymentModel.aggregate<{ _id: Types.ObjectId; total: number }>([
           { $match: { billMonth: month } },
+          ...VALID_PAYMENT_LOOKUPS,
           { $group: { _id: '$customerId', total: { $sum: '$amountPaise' } } },
         ]).exec(),
         UserModel.countDocuments({ role: 'customer', isActive: true }).exec(),
@@ -98,18 +155,24 @@ adminOverviewRouter.get(
       let totalMl = 0;
       let morningMl = 0;
       let eveningMl = 0;
-      const bySize = { ml250: 0, ml500: 0, ml750: 0, ml1000: 0, other: 0 };
+      let morningEntryCount = 0;
+      let eveningEntryCount = 0;
+      const bySize = emptySizeBreakdown();
+      const morningBySize = emptySizeBreakdown();
+      const eveningBySize = emptySizeBreakdown();
 
       for (const e of todayEntries) {
         totalMl += e.quantityMl;
-        if (e.session === 'morning') morningMl += e.quantityMl;
-        else eveningMl += e.quantityMl;
-
-        if (e.quantityMl === 250) bySize.ml250 += 1;
-        else if (e.quantityMl === 500) bySize.ml500 += 1;
-        else if (e.quantityMl === 750) bySize.ml750 += 1;
-        else if (e.quantityMl === 1000) bySize.ml1000 += 1;
-        else bySize.other += 1;
+        incrementSize(bySize, e.quantityMl);
+        if (e.session === 'morning') {
+          morningMl += e.quantityMl;
+          morningEntryCount += 1;
+          incrementSize(morningBySize, e.quantityMl);
+        } else {
+          eveningMl += e.quantityMl;
+          eveningEntryCount += 1;
+          incrementSize(eveningBySize, e.quantityMl);
+        }
       }
 
       const paidByCustomer = new Map(
@@ -166,6 +229,10 @@ adminOverviewRouter.get(
           morningMl,
           eveningMl,
           entryCount: todayEntries.length,
+          morningEntryCount,
+          eveningEntryCount,
+          morningBySize,
+          eveningBySize,
           bySize,
         },
         payments: {

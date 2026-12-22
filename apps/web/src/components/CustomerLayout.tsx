@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { formatIstShortDate, formatMonthLabel, shiftMonth } from '@raithupaladairy/shared';
+import { formatIstShortDate, formatMonthLabel, getInitials, shiftMonth } from '@raithupaladairy/shared';
 import { useAuth } from '../context/AuthContext';
 import NotificationBell from './NotificationBell';
 
@@ -16,13 +16,6 @@ const NAV_ITEMS = [
   },
   { to: '/customer/profile', label: 'Profile', mobileLabel: 'Profile', icon: 'person', end: false },
 ] as const;
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'CU';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
-}
 
 interface CustomerLayoutProps {
   title: string;

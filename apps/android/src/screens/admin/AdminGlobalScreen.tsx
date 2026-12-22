@@ -178,6 +178,27 @@ export default function AdminGlobalScreen() {
     }
   };
 
+  const handleClearFailedEmails = async () => {
+    setBusy(true);
+    try {
+      const res = await apiFetch<{ deletedCount: number }>('/admin/email-queue/failed', {
+        method: 'DELETE',
+      });
+      setToast({
+        tone: 'success',
+        text: `Cleared ${res.deletedCount} failed email${res.deletedCount === 1 ? '' : 's'}.`,
+      });
+      await load();
+    } catch (err) {
+      setToast({
+        tone: 'error',
+        text: err instanceof ApiError ? err.message : 'Could not clear failed emails.',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSaveSettings = async () => {
     setBusy(true);
     setToast(null);
@@ -340,6 +361,15 @@ export default function AdminGlobalScreen() {
                 Sent today: {emailSummary.sentTodayCount} / {emailSummary.dailyLimit} · Pending:{' '}
                 {emailSummary.pendingCount} · Failed: {emailSummary.failedCount}
               </Text>
+              {emailSummary.failedCount > 0 ? (
+                <PrimaryButton
+                  label={`Clear ${emailSummary.failedCount} failed email${emailSummary.failedCount === 1 ? '' : 's'}`}
+                  variant="danger"
+                  icon="delete-sweep"
+                  loading={busy}
+                  onPress={() => void handleClearFailedEmails()}
+                />
+              ) : null}
               {emailSummary.recentFailed.length > 0 ? (
                 <View style={{ gap: spacing['gutter-sm'], paddingTop: 4 }}>
                   {emailSummary.recentFailed.map((f) => (

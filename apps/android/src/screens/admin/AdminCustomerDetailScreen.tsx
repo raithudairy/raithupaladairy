@@ -577,6 +577,9 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
             setPerson(next);
             setToast({ tone: 'success', text: msg });
           }}
+          onDeleted={() => {
+            navigation.goBack();
+          }}
         />
       ) : null}
 

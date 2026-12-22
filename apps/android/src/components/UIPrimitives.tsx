@@ -13,7 +13,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import { formatMonthLabel, shiftMonth } from '@raithupaladairy/shared';
+import { formatMonthLabel, getInitials, shiftMonth } from '@raithupaladairy/shared';
 import { useLanguage } from '../i18n/LanguageContext';
 import { useConnecting } from '../context/ConnectingContext';
 import {
@@ -344,13 +344,7 @@ export function AvatarInitials({
   tone?: 'primary' | 'container';
 }) {
   const { lang } = useLanguage();
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const initials =
-    parts.length === 0
-      ? 'RP'
-      : parts.length === 1
-        ? parts[0]!.slice(0, 2).toUpperCase()
-        : `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+  const initials = getInitials(name, 'RP');
 
   return (
     <View
@@ -366,7 +360,13 @@ export function AvatarInitials({
     >
       <Text
         style={textStyle(
-          size >= 48 ? 'headline-sm' : 'label-lg',
+          initials.length >= 3
+            ? size >= 48
+              ? 'title-md'
+              : 'label-sm'
+            : size >= 48
+              ? 'headline-sm'
+              : 'label-lg',
           lang,
           tone === 'primary' ? colors['on-primary'] : colors['on-primary-container'],
         )}

@@ -5,6 +5,7 @@ import {
   PASSWORD_MIN_LENGTH,
   formatIndianPhone,
   getUtf8ByteLength,
+  getInitials,
   type AuthResponse,
 } from '@raithupaladairy/shared';
 import CustomerLayout from '../components/CustomerLayout';
@@ -12,17 +13,11 @@ import EmailVerificationCard from '../components/EmailVerificationCard';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'CU';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
-}
+import { ANDROID_APK_URL } from '../lib/appDownload';
 
 export default function CustomerProfilePage() {
   const { user, logout, setSession, updateUser, updateLanguagePreference } = useAuth();
-  const { lang, setLang } = useLanguage();
+  const { lang, setLang, t } = useLanguage();
   const navigate = useNavigate();
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -231,6 +226,32 @@ export default function CustomerProfilePage() {
               </form>
             </>
           )}
+        </section>
+
+        {/* Android App Download */}
+        <section className="bg-surface-container rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-headline text-title-lg text-on-surface">
+              {t('downloadApp')}
+            </h2>
+            <p className="font-body text-body-md text-on-surface-variant">
+              {ANDROID_APK_URL ? t('downloadAppHint') : t('downloadAppUnavailable')}
+            </p>
+          </div>
+          {ANDROID_APK_URL ? (
+            <a
+              href={ANDROID_APK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              download
+              className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg hover:opacity-95 shrink-0"
+            >
+              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                download
+              </span>
+              <span>{t('downloadApp')}</span>
+            </a>
+          ) : null}
         </section>
 
         {/* Sign Out */}

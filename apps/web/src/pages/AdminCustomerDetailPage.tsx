@@ -24,19 +24,13 @@ import {
   type PaymentMethod,
   type PersonSummary,
   type ReceiptDTO,
+  getInitials,
   type RegenerateBillResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
 import { PaymentStatusChip } from '../components/PaymentStatusChip';
 import ReceiptModal from '../components/ReceiptModal';
 import { ApiError, apiFetch, downloadAuthorizedFile } from '../lib/api';
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'CU';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
-}
 
 const MIN_MILK_MONTH = '2020-01';
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;

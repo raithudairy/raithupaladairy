@@ -14,6 +14,7 @@ import {
   type ManageableRole,
   type PeopleStatusFilter,
   type PersonSummary,
+  getInitials,
   type ResetPasswordResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
@@ -29,13 +30,6 @@ const ROLE_TABS: { role: ManageableRole; label: string; singular: string }[] = [
 ];
 
 const PAGE_LIMIT = 10;
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'U';
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
-}
 
 function getRoleMeta(role: ManageableRole) {
   return ROLE_TABS.find((t) => t.role === role) ?? ROLE_TABS[0]!;
@@ -71,6 +65,9 @@ export default function AdminPeoplePage() {
   const [editPerson, setEditPerson] = useState<PersonSummary | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<PersonSummary | null>(null);
   const [reactivateTarget, setReactivateTarget] = useState<PersonSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PersonSummary | null>(null);
+  const [deleteSaving, setDeleteSaving] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [resetTarget, setResetTarget] = useState<PersonSummary | null>(null);
   const [resetResult, setResetResult] = useState<{
     person: PersonSummary;
@@ -299,6 +296,24 @@ export default function AdminPeoplePage() {
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'Could not reactivate account');
       setReactivateTarget(null);
+    }
+  };
+
+  const handleDeleteCustomerConfirm = async () => {
+    if (!deleteTarget) return;
+    setDeleteError(null);
+    setDeleteSaving(true);
+    try {
+      await apiFetch(`/admin/people/${deleteTarget.id}`, { method: 'DELETE' });
+      const deletedName = deleteTarget.name;
+      if (detailPerson?.id === deleteTarget.id) setDetailPerson(null);
+      setDeleteTarget(null);
+      showToast(`${deletedName} and all their records deleted permanently`);
+      await fetchPeople();
+    } catch (err) {
+      setDeleteError(err instanceof ApiError ? err.message : 'Could not delete customer');
+    } finally {
+      setDeleteSaving(false);
     }
   };
 
@@ -1046,8 +1061,9 @@ export default function AdminPeoplePage() {
               </section>
 
               <p className="font-body text-body-md text-on-surface-variant bg-surface-container rounded-md p-gutter-md">
-                Monthly records (milk entries, bills, payments, attendance, and supply) will appear
-                here in Phases 2–4. Accounts cannot be deleted—only deactivated.
+                {detailPerson.role === 'customer'
+                  ? 'Deactivating keeps history safe and can be reversed. Permanently deleting a customer removes their account, milk entries, bills, payments, and ledger from the database.'
+                  : 'Staff accounts cannot be permanently deleted—deactivate them instead to preserve records.'}
               </p>
             </div>
 
@@ -1096,6 +1112,18 @@ export default function AdminPeoplePage() {
                   className="w-full min-h-[48px] px-gutter-md rounded-md bg-primary text-on-primary font-label text-label-lg"
                 >
                   Reactivate account
+                </button>
+              )}
+              {detailPerson.role === 'customer' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteError(null);
+                    setDeleteTarget(detailPerson);
+                  }}
+                  className="w-full min-h-[48px] px-gutter-md rounded-md border border-error text-error font-label text-label-md hover:bg-error-container/40"
+                >
+                  Delete customer permanently
                 </button>
               )}
             </footer>
@@ -1265,6 +1293,56 @@ export default function AdminPeoplePage() {
                 className="min-h-[48px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-lg"
               >
                 Reactivate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Customer Delete Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-on-surface/40 flex items-center justify-center p-gutter-md"
+          onClick={() => setDeleteTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="deleteCustomerTitle"
+            className="w-full max-w-md bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-xl flex flex-col gap-gutter-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="deleteCustomerTitle" className="font-headline text-headline-sm text-error">
+              Delete {deleteTarget.name} permanently?
+            </h2>
+            <p className="font-body text-body-md text-on-surface-variant">
+              This will permanently remove {deleteTarget.name} along with all their milk entries,
+              bills, payments, ledger records, notifications, and login sessions from the database.
+              This cannot be undone.
+            </p>
+            {deleteError && (
+              <div
+                role="alert"
+                className="rounded-md bg-error-container text-on-error-container p-gutter-sm font-body text-body-md"
+              >
+                {deleteError}
+              </div>
+            )}
+            <div className="flex items-center justify-end gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="min-h-[48px] px-gutter-lg rounded-md bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-lg"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteSaving}
+                onClick={() => void handleDeleteCustomerConfirm()}
+                className="min-h-[48px] px-gutter-lg rounded-md bg-error text-on-error font-label text-label-lg disabled:opacity-60"
+              >
+                {deleteSaving ? 'Deleting...' : 'Delete permanently'}
               </button>
             </div>
           </div>
