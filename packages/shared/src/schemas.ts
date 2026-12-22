@@ -794,6 +794,23 @@ export const createFarmerSupplySchema = z.object({
 });
 export type CreateFarmerSupplyInput = z.infer<typeof createFarmerSupplySchema>;
 
+export const bulkFarmerSupplySchema = z.object({
+  dates: z
+    .array(z.string().regex(DATE_REGEX, 'Each date must be YYYY-MM-DD'))
+    .min(1, 'Select at least one day')
+    .max(31, 'Select at most 31 days at once'),
+  session: z.enum(MILK_SESSIONS),
+  quantityMl: quantityMlFieldSchema,
+  thermometer: z.number(requiredError('Thermometer reading is required')),
+  lactometer: z.number(requiredError('Lactometer reading is required')),
+  pricePaisePerLitre: z
+    .number(requiredError('Price per litre is required'))
+    .int('Price must be stored in integer paise')
+    .min(100, 'Price must be at least ₹1 per litre')
+    .max(50_000, 'Price must be at most ₹500 per litre'),
+});
+export type BulkFarmerSupplyInput = z.infer<typeof bulkFarmerSupplySchema>;
+
 export const updateFarmerSupplySchema = z
   .object({
     date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),

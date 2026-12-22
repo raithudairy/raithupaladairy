@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   formatBusinessDate,
@@ -6,13 +6,17 @@ import {
   formatInr,
   formatLitres,
   formatMonthLabel,
+  getDaysInMonth,
   getIstDate,
   getIstMonth,
+  isFutureIstDate,
   paiseToRupees,
   rupeesToPaise,
+  shiftMonth,
   type FarmerDetailResponse,
   type FarmerPaymentDTO,
   type FarmerSupplyDTO,
+  type FarmerSupplyResponse,
   type MilkSession,
   getInitials,
   type PaymentMethod,
@@ -20,6 +24,9 @@ import {
 import AdminLayout from '../components/AdminLayout';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
+
+const MIN_SUPPLY_MONTH = '2020-01';
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: 'Cash',
@@ -36,17 +43,22 @@ export default function AdminFarmerDetailPage() {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Supply modal
+  // Supply modal (multi-day calendar for Add, single date for Edit)
   const [supplyModalOpen, setSupplyModalOpen] = useState(false);
   const [editingSupply, setEditingSupply] = useState<FarmerSupplyDTO | null>(null);
   const [supDate, setSupDate] = useState(getIstDate());
+  const [supCalMonth, setSupCalMonth] = useState(getIstMonth());
+  const [supCalEntries, setSupCalEntries] = useState<FarmerSupplyDTO[]>([]);
+  const [supCalLoading, setSupCalLoading] = useState(false);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [supSession, setSupSession] = useState<MilkSession>('morning');
-  const [supLitres, setSupLitres] = useState('10');
-  const [supThermo, setSupThermo] = useState('37');
-  const [supLacto, setSupLacto] = useState('28');
-  const [supPriceRupees, setSupPriceRupees] = useState('58');
+  const [supLitres, setSupLitres] = useState('');
+  const [supThermo, setSupThermo] = useState('');
+  const [supLacto, setSupLacto] = useState('');
+  const [supPriceRupees, setSupPriceRupees] = useState('');
   const [supError, setSupError] = useState<string | null>(null);
   const [savingSupply, setSavingSupply] = useState(false);
+  const currentIstMonth = getIstMonth();
 
   // Payment modal
   const [payModalOpen, setPayModalOpen] = useState(false);
@@ -82,16 +94,67 @@ export default function AdminFarmerDetailPage() {
     void load();
   }, [load]);
 
+  const loadDialogSupply = useCallback(
+    async (targetMonth: string) => {
+      if (!farmerId) return;
+      setSupCalLoading(true);
+      try {
+        const res = await apiFetch<FarmerSupplyResponse>(
+          `/farmers/${farmerId}/supply?month=${encodeURIComponent(targetMonth)}`,
+        );
+        setSupCalEntries(res.entries);
+      } catch {
+        setSupCalEntries([]);
+      } finally {
+        setSupCalLoading(false);
+      }
+    },
+    [farmerId],
+  );
+
+  const changeDialogMonth = (delta: number) => {
+    const next = shiftMonth(supCalMonth, delta);
+    if (next < MIN_SUPPLY_MONTH || next > currentIstMonth) return;
+    setSupCalMonth(next);
+    setSelectedDates([]);
+    void loadDialogSupply(next);
+  };
+
+  const toggleDate = (dateStr: string) => {
+    setSelectedDates((prev) =>
+      prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr].sort(),
+    );
+  };
+
+  const calendarDays = useMemo(() => getDaysInMonth(supCalMonth), [supCalMonth]);
+  const leadingBlankCount = useMemo(() => {
+    const first = `${supCalMonth}-01`;
+    return new Date(`${first}T00:00:00+05:30`).getUTCDay();
+  }, [supCalMonth]);
+  const takenEntriesByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of supCalEntries) {
+      if (e.session === supSession) {
+        map.set(e.date, (map.get(e.date) ?? 0) + e.quantityMl);
+      }
+    }
+    return map;
+  }, [supCalEntries, supSession]);
+
   const openAddSupply = () => {
+    const initialMonth = month <= currentIstMonth ? month : currentIstMonth;
     setEditingSupply(null);
     setSupDate(getIstDate());
+    setSupCalMonth(initialMonth);
+    setSelectedDates([]);
     setSupSession('morning');
-    setSupLitres('10');
-    setSupThermo('37');
-    setSupLacto('28');
-    setSupPriceRupees('58');
+    setSupLitres('');
+    setSupThermo('');
+    setSupLacto('');
+    setSupPriceRupees('');
     setSupError(null);
     setSupplyModalOpen(true);
+    void loadDialogSupply(initialMonth);
   };
 
   const openEditSupply = (entry: FarmerSupplyDTO) => {
@@ -111,10 +174,15 @@ export default function AdminFarmerDetailPage() {
     if (!farmerId) return;
     setSupError(null);
 
-    const quantityMl = Math.round(Number(supLitres) * 1000);
-    const thermometer = Number(supThermo);
-    const lactometer = Number(supLacto);
-    const pricePaisePerLitre = rupeesToPaise(Number(supPriceRupees));
+    const litresRaw = supLitres.trim();
+    const thermoRaw = supThermo.trim();
+    const lactoRaw = supLacto.trim();
+    const priceRaw = supPriceRupees.trim();
+
+    const quantityMl = litresRaw ? Math.round(Number(litresRaw) * 1000) : NaN;
+    const thermometer = thermoRaw ? Number(thermoRaw) : NaN;
+    const lactometer = lactoRaw ? Number(lactoRaw) : NaN;
+    const pricePaisePerLitre = priceRaw ? rupeesToPaise(Number(priceRaw)) : NaN;
 
     if (!Number.isInteger(quantityMl) || quantityMl < 50) {
       setSupError('Enter a valid quantity in litres.');
@@ -128,29 +196,42 @@ export default function AdminFarmerDetailPage() {
       setSupError('Enter a valid price per litre (at least ₹1).');
       return;
     }
+    if (!editingSupply && selectedDates.length === 0) {
+      setSupError('Select at least one day on the calendar.');
+      return;
+    }
 
     setSavingSupply(true);
     try {
-      const payload = {
-        date: supDate,
-        session: supSession,
-        quantityMl,
-        thermometer,
-        lactometer,
-        pricePaisePerLitre,
-      };
       if (editingSupply) {
         await apiFetch(`/admin/farmer-supply/${editingSupply.id}`, {
           method: 'PATCH',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            date: supDate,
+            session: supSession,
+            quantityMl,
+            thermometer,
+            lactometer,
+            pricePaisePerLitre,
+          }),
         });
         showToast(true, 'Supply entry updated.');
       } else {
-        await apiFetch(`/admin/farmers/${farmerId}/supply`, {
+        await apiFetch(`/admin/farmers/${farmerId}/supply/bulk`, {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            dates: selectedDates,
+            session: supSession,
+            quantityMl,
+            thermometer,
+            lactometer,
+            pricePaisePerLitre,
+          }),
         });
-        showToast(true, 'Milk supply recorded and farmer notified.');
+        showToast(
+          true,
+          `Milk supply recorded for ${selectedDates.length} day${selectedDates.length === 1 ? '' : 's'} and farmer notified.`,
+        );
       }
       setSupplyModalOpen(false);
       await load();
@@ -484,19 +565,56 @@ export default function AdminFarmerDetailPage() {
 
       {/* Add / Edit Milk Supply Dialog */}
       {supplyModalOpen && (
-        <div className="fixed inset-0 z-40 bg-on-surface/40 flex items-center justify-center p-gutter-md">
+        <div
+          className="fixed inset-0 z-40 bg-on-surface/40 flex items-center justify-center p-gutter-md overflow-y-auto"
+          onClick={() => setSupplyModalOpen(false)}
+        >
           <div
             role="dialog"
             aria-modal="true"
-            className="w-full max-w-md bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm p-gutter-lg flex flex-col gap-gutter-md"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-surface-container-lowest rounded-lg border border-outline-variant shadow-lg p-gutter-lg flex flex-col gap-gutter-md my-auto"
+            onClick={(e) => e.stopPropagation()}
           >
-            <header className="flex items-center justify-between">
-              <h2 className="font-headline text-headline-sm text-on-surface">
-                {editingSupply ? 'Edit Milk Supply' : 'Add Milk Supply'}
-              </h2>
+            <header className="flex items-start justify-between gap-gutter-sm">
+              <div className="flex flex-col gap-gutter-xs min-w-0">
+                <h2 className="font-headline text-headline-sm text-on-surface">
+                  {editingSupply ? 'Edit Milk Supply' : t('addSupplyBtn')}
+                </h2>
+                {!editingSupply && (
+                  <div className="flex flex-wrap items-center gap-gutter-xs">
+                    <span className="font-body text-label-md text-on-surface-variant">
+                      {farmer?.name} · {formatMonthLabel(supCalMonth, true)}
+                    </span>
+                    <div className="inline-flex items-center gap-0.5 min-h-[36px] px-1 rounded-full bg-surface-container border border-outline-variant">
+                      <button
+                        type="button"
+                        disabled={supCalMonth <= MIN_SUPPLY_MONTH || supCalLoading}
+                        aria-label={t('prevMonth')}
+                        onClick={() => changeDialogMonth(-1)}
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          chevron_left
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={supCalMonth >= currentIstMonth || supCalLoading}
+                        aria-label={t('nextMonth')}
+                        onClick={() => changeDialogMonth(1)}
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container-lowest disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          chevron_right
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
-                aria-label="Close dialog"
+                aria-label={t('commonClose')}
                 onClick={() => setSupplyModalOpen(false)}
                 className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
               >
@@ -516,93 +634,194 @@ export default function AdminFarmerDetailPage() {
             )}
 
             <form onSubmit={(e) => void handleSaveSupply(e)} className="flex flex-col gap-gutter-sm">
+              {editingSupply ? (
+                <div className="grid grid-cols-2 gap-gutter-sm">
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface">{t('dateLabel')}</span>
+                    <input
+                      type="date"
+                      max={getIstDate()}
+                      value={supDate}
+                      onChange={(e) => setSupDate(e.target.value)}
+                      className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest tabular-nums"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface">{t('sessionLabel')}</span>
+                    <select
+                      value={supSession}
+                      onChange={(e) => setSupSession(e.target.value as MilkSession)}
+                      className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest"
+                    >
+                      <option value="morning">{t('morning')}</option>
+                      <option value="evening">{t('evening')}</option>
+                    </select>
+                  </label>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">{t('sessionLabel')}</span>
+                  <div className="grid grid-cols-2 gap-gutter-sm">
+                    {(['morning', 'evening'] as MilkSession[]).map((s) => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => {
+                          setSupSession(s);
+                          setSelectedDates([]);
+                        }}
+                        className={
+                          supSession === s
+                            ? 'min-h-[44px] px-gutter-md py-2 rounded-md bg-primary text-on-primary font-label text-label-md flex items-center justify-center gap-gutter-xs'
+                            : 'min-h-[44px] px-gutter-md py-2 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-md flex items-center justify-center gap-gutter-xs'
+                        }
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          {s === 'morning' ? 'wb_sunny' : 'dark_mode'}
+                        </span>
+                        <span>{s === 'morning' ? t('morning') : t('evening')}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-gutter-sm">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">Date</span>
-                  <input
-                    type="date"
-                    max={getIstDate()}
-                    value={supDate}
-                    onChange={(e) => setSupDate(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest tabular-nums"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">Session</span>
-                  <select
-                    value={supSession}
-                    onChange={(e) => setSupSession(e.target.value as MilkSession)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest"
-                  >
-                    <option value="morning">Morning</option>
-                    <option value="evening">Evening</option>
-                  </select>
-                </label>
-              </div>
-              <div className="grid grid-cols-2 gap-gutter-sm">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">Quantity (L)</span>
+                  <span className="font-label text-label-sm text-on-surface">{t('quantityLabel')} (L)</span>
                   <input
                     type="number"
                     step="0.05"
                     min="0.05"
+                    placeholder="e.g. 10"
                     value={supLitres}
                     onChange={(e) => setSupLitres(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest tabular-nums"
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">Price / L (₹)</span>
+                  <span className="font-label text-label-sm text-on-surface">{t('pricePerLitre')} (₹)</span>
                   <input
                     type="number"
                     step="0.5"
                     min="1"
+                    placeholder="e.g. 58"
                     value={supPriceRupees}
                     onChange={(e) => setSupPriceRupees(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest tabular-nums"
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
                   />
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-gutter-sm">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface">
-                    Thermometer (°C)
+                    {t('tempLabel')} (°C)
                   </span>
                   <input
                     type="number"
                     step="0.1"
+                    placeholder="e.g. 37"
                     value={supThermo}
                     onChange={(e) => setSupThermo(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest tabular-nums"
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
                   />
                 </label>
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface">
-                    Lactometer (CLR)
+                    {t('lactometerLabel')} (CLR)
                   </span>
                   <input
                     type="number"
                     step="0.5"
+                    placeholder="e.g. 28"
                     value={supLacto}
                     onChange={(e) => setSupLacto(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest tabular-nums"
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
                   />
                 </label>
               </div>
+
+              {!editingSupply && (
+                <div className="flex flex-col gap-gutter-xs pt-1">
+                  <div className="flex items-center justify-between">
+                    <span className="font-label text-label-md text-on-surface">
+                      Pick days ({selectedDates.length} selected)
+                    </span>
+                    <span className="font-body text-label-sm text-on-surface-variant">
+                      {supCalLoading ? t('commonLoading') : 'Taken & future days disabled'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1 text-center">
+                    {WEEKDAYS.map((w) => (
+                      <span key={w} className="font-label text-label-sm text-on-surface-variant py-1">
+                        {w}
+                      </span>
+                    ))}
+                    {Array.from({ length: leadingBlankCount }).map((_, idx) => (
+                      <span key={`blank-${idx}`} />
+                    ))}
+                    {calendarDays.map((dateStr) => {
+                      const dayNum = Number(dateStr.slice(-2));
+                      const isFuture = isFutureIstDate(dateStr);
+                      const takenMl = takenEntriesByDate.get(dateStr);
+                      const isTaken = takenMl !== undefined;
+                      const isSelected = selectedDates.includes(dateStr);
+                      const disabled = isFuture || isTaken;
+                      const takenLabel = isTaken ? formatLitres(takenMl) : '';
+                      return (
+                        <button
+                          key={dateStr}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => toggleDate(dateStr)}
+                          title={
+                            isTaken
+                              ? `Already recorded: ${takenLabel}`
+                              : isFuture
+                                ? 'Future date blocked'
+                                : dateStr
+                          }
+                          className={`min-h-[46px] px-0.5 py-1 rounded-md font-label text-label-sm tabular-nums transition-colors flex flex-col items-center justify-center leading-tight ${
+                            isSelected
+                              ? 'bg-primary text-on-primary'
+                              : isTaken
+                                ? 'bg-success-container/70 text-on-success-container border border-primary/20 cursor-not-allowed'
+                                : isFuture
+                                  ? 'bg-surface-container-low text-outline cursor-not-allowed'
+                                  : 'bg-surface-container text-on-surface border border-outline-variant hover:border-primary'
+                          }`}
+                        >
+                          <span>{dayNum}</span>
+                          {isTaken && (
+                            <span className="text-[10px] font-medium leading-none mt-0.5 opacity-90 whitespace-nowrap">
+                              {takenLabel}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-end gap-gutter-sm pt-2">
                 <button
                   type="button"
                   onClick={() => setSupplyModalOpen(false)}
                   className="min-h-[44px] px-gutter-md rounded-md bg-surface-container text-on-surface font-label text-label-md"
                 >
-                  Cancel
+                  {t('commonCancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={savingSupply}
                   className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
                 >
-                  {savingSupply ? 'Saving...' : 'Save Supply'}
+                  {savingSupply
+                    ? t('commonSaving')
+                    : editingSupply
+                      ? t('commonSave')
+                      : `${t('commonSave')} (${selectedDates.length})`}
                 </button>
               </div>
             </form>

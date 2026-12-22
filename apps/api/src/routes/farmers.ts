@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose, { type Types } from 'mongoose';
 import {
+  bulkFarmerSupplySchema,
   computeMilkAmountPaise,
   createFarmerPaymentSchema,
   createFarmerSupplySchema,
@@ -10,6 +11,7 @@ import {
   objectIdSchema,
   updateFarmerPaymentSchema,
   updateFarmerSupplySchema,
+  type BulkFarmerSupplyInput,
   type CreateFarmerPaymentInput,
   type CreateFarmerSupplyInput,
   type FarmerDetailResponse,
@@ -29,6 +31,7 @@ import { FarmerSupplyModel, type IFarmerSupply } from '../models/FarmerSupply.js
 import { FinancialAuditLogModel } from '../models/FinancialAuditLog.js';
 import { UserModel } from '../models/User.js';
 import {
+  notifyFarmerBulkSupplyRecorded,
   notifyFarmerPaymentRecorded,
   notifyFarmerSupplyRecorded,
 } from '../services/notificationService.js';
@@ -282,6 +285,113 @@ farmersRouter.post(
         return;
       }
       next(err);
+    }
+  },
+);
+
+// POST /admin/farmers/:farmerId/supply/bulk — Admin multi-day transaction
+farmersRouter.post(
+  '/admin/farmers/:farmerId/supply/bulk',
+  requireAuth,
+  requireRole('admin'),
+  validateBody(bulkFarmerSupplySchema),
+  async (req, res, next) => {
+    const session = await mongoose.startSession();
+    try {
+      const farmerId = parseObjectId(req.params.farmerId, 'farmer ID');
+      const input = req.body as BulkFarmerSupplyInput;
+      const uniqueDates = Array.from(new Set(input.dates)).sort();
+
+      const futureDates = uniqueDates.filter((d) => isFutureIstDate(d));
+      if (futureDates.length > 0) {
+        throw new HttpError(
+          400,
+          `Future dates are not allowed for farmer supply: ${futureDates.join(', ')}`,
+          { code: 'FUTURE_DATE_FORBIDDEN' },
+        );
+      }
+
+      const farmer = await UserModel.findOne({ _id: farmerId, role: 'farmer' })
+        .select('_id')
+        .lean()
+        .exec();
+      if (!farmer) {
+        throw new HttpError(404, 'Farmer not found', { code: 'NOT_FOUND' });
+      }
+
+      const amountPaise = computeMilkAmountPaise(input.quantityMl, input.pricePaisePerLitre);
+      let createdDocs: SupplyLean[] = [];
+
+      await session.withTransaction(async () => {
+        const existing = await FarmerSupplyModel.find({
+          farmerId,
+          session: input.session,
+          date: { $in: uniqueDates },
+        })
+          .select('date')
+          .session(session)
+          .lean<{ date: string }[]>()
+          .exec();
+
+        if (existing.length > 0) {
+          const conflictingDates = existing.map((e) => e.date).sort();
+          throw new HttpError(
+            409,
+            `${input.session === 'morning' ? 'Morning' : 'Evening'} supply is already recorded for: ${conflictingDates.join(', ')}`,
+            { code: 'DUPLICATE_SUPPLY_ENTRY' },
+          );
+        }
+
+        const inserted = await FarmerSupplyModel.insertMany(
+          uniqueDates.map((date) => ({
+            farmerId,
+            date,
+            month: date.slice(0, 7),
+            session: input.session,
+            quantityMl: input.quantityMl,
+            thermometer: input.thermometer,
+            lactometer: input.lactometer,
+            pricePaisePerLitre: input.pricePaisePerLitre,
+            amountPaise,
+            createdBy: req.user!._id,
+            updatedBy: null,
+          })),
+          { session },
+        );
+
+        createdDocs = inserted.map((d) => d.toObject() as SupplyLean);
+      });
+
+      await notifyFarmerBulkSupplyRecorded({
+        farmerId,
+        dates: uniqueDates,
+        session: input.session,
+        quantityMl: input.quantityMl,
+        amountPaisePerDay: amountPaise,
+      });
+
+      const entries = await hydrateSupply(createdDocs);
+      res.status(201).json({
+        createdCount: entries.length,
+        entries,
+      });
+    } catch (err) {
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        (err as { code: unknown }).code === 11000
+      ) {
+        next(
+          new HttpError(409, 'Supply is already recorded for this farmer, date, and session.', {
+            code: 'DUPLICATE_SUPPLY_ENTRY',
+          }),
+        );
+        return;
+      }
+      next(err);
+    } finally {
+      await session.endSession();
     }
   },
 );

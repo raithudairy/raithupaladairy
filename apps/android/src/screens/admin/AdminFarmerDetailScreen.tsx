@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -20,9 +20,11 @@ import {
   formatMonthLabel,
   getIstDate,
   getIstMonth,
+  shiftMonth,
   type FarmerDetailResponse,
   type FarmerPaymentDTO,
   type FarmerSupplyDTO,
+  type FarmerSupplyResponse,
   type MilkSession,
   type PaymentMethod,
   type PersonSummary,
@@ -39,12 +41,17 @@ import {
 } from '../../components/UIPrimitives';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
-import { formatRupeeInputToPaise } from '../../lib/calendar';
+import {
+  buildMonthCalendarCells,
+  formatRupeeInputToPaise,
+  toggleSelectedDate,
+} from '../../lib/calendar';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
 import type { AdminStackParamList } from '../../navigation/AdminNavigator';
 
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminFarmerDetail'>;
 const METHODS: PaymentMethod[] = ['cash', 'upi', 'bank', 'other'];
+const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 
 export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
   const { farmerId, initialName } = route.params;
@@ -57,16 +64,22 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
   const [toast, setToast] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Supply modal
+  // Supply modal (multi-day calendar for Add, single date for Edit)
   const [supplyOpen, setSupplyOpen] = useState(false);
   const [editingSupply, setEditingSupply] = useState<FarmerSupplyDTO | null>(null);
   const [supDate, setSupDate] = useState(getIstDate());
+  const [supCalMonth, setSupCalMonth] = useState(getIstMonth());
+  const [supCalEntries, setSupCalEntries] = useState<FarmerSupplyDTO[]>([]);
+  const [supCalLoading, setSupCalLoading] = useState(false);
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [supSession, setSupSession] = useState<MilkSession>('morning');
-  const [supLitres, setSupLitres] = useState('10');
-  const [supTemp, setSupTemp] = useState('35');
-  const [supLacto, setSupLacto] = useState('28');
-  const [supPriceRupees, setSupPriceRupees] = useState('55');
+  const [supLitres, setSupLitres] = useState('');
+  const [supTemp, setSupTemp] = useState('');
+  const [supLacto, setSupLacto] = useState('');
+  const [supPriceRupees, setSupPriceRupees] = useState('');
   const [supError, setSupError] = useState<string | null>(null);
+  const todayIst = getIstDate();
+  const currentIstMonth = getIstMonth();
 
   // Payment modal
   const [payOpen, setPayOpen] = useState(false);
@@ -99,16 +112,56 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
     void load();
   }, [load]);
 
+  const loadDialogSupply = useCallback(
+    async (targetMonth: string) => {
+      setSupCalLoading(true);
+      try {
+        const res = await apiFetch<FarmerSupplyResponse>(
+          `/farmers/${farmerId}/supply?month=${encodeURIComponent(targetMonth)}`,
+        );
+        setSupCalEntries(res.entries);
+      } catch {
+        setSupCalEntries([]);
+      } finally {
+        setSupCalLoading(false);
+      }
+    },
+    [farmerId],
+  );
+
+  const handleShiftCalMonth = (delta: number) => {
+    const next = shiftMonth(supCalMonth, delta);
+    if (next > currentIstMonth) return;
+    setSupCalMonth(next);
+    setSelectedDates([]);
+    void loadDialogSupply(next);
+  };
+
+  const calCells = useMemo(() => buildMonthCalendarCells(supCalMonth, todayIst), [supCalMonth, todayIst]);
+  const takenByDate = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of supCalEntries) {
+      if (e.session === supSession) {
+        map.set(e.date, (map.get(e.date) ?? 0) + e.quantityMl);
+      }
+    }
+    return map;
+  }, [supCalEntries, supSession]);
+
   const openAddSupply = () => {
+    const initialMonth = month <= currentIstMonth ? month : currentIstMonth;
     setEditingSupply(null);
-    setSupDate(getIstDate());
+    setSupDate(todayIst);
+    setSupCalMonth(initialMonth);
+    setSelectedDates([]);
     setSupSession('morning');
-    setSupLitres('10');
-    setSupTemp('35');
-    setSupLacto('28');
-    setSupPriceRupees('55');
+    setSupLitres('');
+    setSupTemp('');
+    setSupLacto('');
+    setSupPriceRupees('');
     setSupError(null);
     setSupplyOpen(true);
+    void loadDialogSupply(initialMonth);
   };
 
   const openEditSupply = (s: FarmerSupplyDTO) => {
@@ -125,9 +178,12 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
 
   const handleSaveSupply = async () => {
     setSupError(null);
-    const litresNum = Number(supLitres);
-    const tempNum = Number(supTemp);
-    const lactoNum = Number(supLacto);
+    const litresRaw = supLitres.trim();
+    const tempRaw = supTemp.trim();
+    const lactoRaw = supLacto.trim();
+    const litresNum = litresRaw ? Number(litresRaw) : NaN;
+    const tempNum = tempRaw ? Number(tempRaw) : NaN;
+    const lactoNum = lactoRaw ? Number(lactoRaw) : NaN;
     const pricePaise = formatRupeeInputToPaise(supPriceRupees);
 
     if (!Number.isFinite(litresNum) || litresNum <= 0) {
@@ -142,29 +198,42 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
       setSupError('Enter a valid price per litre in rupees.');
       return;
     }
+    if (!editingSupply && selectedDates.length === 0) {
+      setSupError('Select at least one day on the calendar.');
+      return;
+    }
 
     setBusy(true);
     try {
-      const payload = {
-        date: supDate.trim(),
-        session: supSession,
-        quantityMl: Math.round(litresNum * 1000),
-        thermometer: tempNum,
-        lactometer: lactoNum,
-        pricePaisePerLitre: pricePaise,
-      };
       if (editingSupply) {
         await apiFetch(`/admin/farmer-supply/${editingSupply.id}`, {
           method: 'PATCH',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            date: supDate.trim(),
+            session: supSession,
+            quantityMl: Math.round(litresNum * 1000),
+            thermometer: tempNum,
+            lactometer: lactoNum,
+            pricePaisePerLitre: pricePaise,
+          }),
         });
         setToast({ tone: 'success', text: 'Milk supply updated.' });
       } else {
-        await apiFetch(`/admin/farmers/${farmerId}/supply`, {
+        await apiFetch(`/admin/farmers/${farmerId}/supply/bulk`, {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            dates: selectedDates,
+            session: supSession,
+            quantityMl: Math.round(litresNum * 1000),
+            thermometer: tempNum,
+            lactometer: lactoNum,
+            pricePaisePerLitre: pricePaise,
+          }),
         });
-        setToast({ tone: 'success', text: 'Milk supply added.' });
+        setToast({
+          tone: 'success',
+          text: `Milk supply added for ${selectedDates.length} day${selectedDates.length === 1 ? '' : 's'}.`,
+        });
       }
       setSupplyOpen(false);
       await load();
@@ -461,12 +530,17 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
             </Text>
             <ScrollView contentContainerStyle={{ gap: spacing['gutter-sm'] }}>
               {supError ? <Banner tone="error" text={supError} /> : null}
-              <TextField label="Date (YYYY-MM-DD)" value={supDate} onChangeText={setSupDate} />
+              {editingSupply ? (
+                <TextField label="Date (YYYY-MM-DD)" value={supDate} onChangeText={setSupDate} />
+              ) : null}
               <View style={styles.toggleRow}>
                 {(['morning', 'evening'] as MilkSession[]).map((s) => (
                   <Pressable
                     key={s}
-                    onPress={() => setSupSession(s)}
+                    onPress={() => {
+                      setSupSession(s);
+                      setSelectedDates([]);
+                    }}
                     style={[styles.chipBtn, supSession === s && styles.chipBtnActive, { flex: 1, alignItems: 'center' }]}
                   >
                     <Text
@@ -477,14 +551,15 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
                   </Pressable>
                 ))}
               </View>
-              <TextField label="Quantity (Litres)" value={supLitres} onChangeText={setSupLitres} keyboardType="decimal-pad" />
-              <TextField label="Price per litre (₹)" value={supPriceRupees} onChangeText={setSupPriceRupees} keyboardType="decimal-pad" />
+              <TextField label="Quantity (Litres)" value={supLitres} onChangeText={setSupLitres} placeholder="e.g. 10" keyboardType="decimal-pad" />
+              <TextField label="Price per litre (₹)" value={supPriceRupees} onChangeText={setSupPriceRupees} placeholder="e.g. 58" keyboardType="decimal-pad" />
               <View style={styles.actionRow}>
                 <View style={{ flex: 1 }}>
                   <TextField
                     label={`Thermometer (${detail?.readingBounds.thermometerMin ?? 30}–${detail?.readingBounds.thermometerMax ?? 45})`}
                     value={supTemp}
                     onChangeText={setSupTemp}
+                    placeholder="e.g. 37"
                     keyboardType="decimal-pad"
                   />
                 </View>
@@ -493,14 +568,104 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
                     label={`Lactometer (${detail?.readingBounds.lactometerMin ?? 15}–${detail?.readingBounds.lactometerMax ?? 40})`}
                     value={supLacto}
                     onChangeText={setSupLacto}
+                    placeholder="e.g. 28"
                     keyboardType="decimal-pad"
                   />
                 </View>
               </View>
+              {!editingSupply ? (
+                <View style={styles.calBox}>
+                  <View style={styles.rowBetween}>
+                    <Pressable onPress={() => handleShiftCalMonth(-1)} style={styles.calArrow}>
+                      <MaterialIcons name="chevron-left" size={24} color={colors['on-surface']} />
+                    </Pressable>
+                    <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+                      {formatMonthLabel(supCalMonth)}
+                      {supCalLoading ? ' …' : ''}
+                    </Text>
+                    <Pressable
+                      disabled={supCalMonth >= currentIstMonth}
+                      onPress={() => handleShiftCalMonth(1)}
+                      style={[styles.calArrow, supCalMonth >= currentIstMonth && { opacity: 0.4 }]}
+                    >
+                      <MaterialIcons name="chevron-right" size={24} color={colors['on-surface']} />
+                    </Pressable>
+                  </View>
+                  <View style={styles.weekRow}>
+                    {WEEKDAYS.map((w) => (
+                      <Text key={w} style={[textStyle('label-sm', lang, colors['on-surface-variant']), styles.weekCell]}>
+                        {w}
+                      </Text>
+                    ))}
+                  </View>
+                  <View style={styles.calGrid}>
+                    {calCells.map((cell, idx) => {
+                      if (!cell.date || cell.day === null) {
+                        return <View key={`empty-${idx}`} style={styles.dayCell} />;
+                      }
+                      const takenMl = takenByDate.get(cell.date);
+                      const taken = takenMl !== undefined;
+                      const isSelected = selectedDates.includes(cell.date);
+                      const disabled = cell.isFuture || taken;
+                      return (
+                        <Pressable
+                          key={cell.date}
+                          disabled={disabled}
+                          onPress={() => setSelectedDates((prev) => toggleSelectedDate(prev, cell.date!))}
+                          style={[
+                            styles.dayCell,
+                            styles.dayBtn,
+                            taken && styles.dayTaken,
+                            cell.isFuture && styles.dayFuture,
+                            isSelected && styles.daySelected,
+                          ]}
+                        >
+                          <Text
+                            style={textStyle(
+                              'label-md',
+                              lang,
+                              isSelected
+                                ? colors['on-primary']
+                                : taken
+                                  ? colors['on-success-container']
+                                  : cell.isFuture
+                                    ? colors.outline
+                                    : colors['on-surface'],
+                            )}
+                          >
+                            {cell.day}
+                          </Text>
+                          {taken ? (
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                fontSize: 9,
+                                color: colors['on-success-container'],
+                                fontWeight: '600',
+                                marginTop: -2,
+                              }}
+                            >
+                              {formatLitres(takenMl)}
+                            </Text>
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                    Selected ({selectedDates.length}) · Taken &amp; future days disabled
+                  </Text>
+                </View>
+              ) : null}
             </ScrollView>
             <View style={styles.actionRow}>
               <PrimaryButton label="Cancel" variant="outline" onPress={() => setSupplyOpen(false)} style={{ flex: 1 }} />
-              <PrimaryButton label="Save" onPress={() => void handleSaveSupply()} loading={busy} style={{ flex: 1 }} />
+              <PrimaryButton
+                label={editingSupply ? 'Save' : `Save (${selectedDates.length})`}
+                onPress={() => void handleSaveSupply()}
+                loading={busy}
+                style={{ flex: 1 }}
+              />
             </View>
           </View>
         </View>
@@ -582,4 +747,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipBtnActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing['gutter-sm'] },
+  calBox: {
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+    borderRadius: borderRadius.md,
+    padding: spacing['gutter-sm'],
+    gap: spacing['gutter-xs'],
+  },
+  calArrow: {
+    width: touchTargetMin - 4,
+    height: touchTargetMin - 4,
+    borderRadius: borderRadius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors['surface-container'],
+  },
+  weekRow: { flexDirection: 'row' },
+  weekCell: { width: '14.285%', textAlign: 'center', paddingVertical: 4 },
+  calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  dayCell: { width: '14.285%', aspectRatio: 1, padding: 2, alignItems: 'center', justifyContent: 'center' },
+  dayBtn: { borderRadius: borderRadius.md, backgroundColor: colors['surface-container-low'] },
+  dayTaken: { backgroundColor: colors['success-container'] },
+  dayFuture: { backgroundColor: 'transparent', opacity: 0.45 },
+  daySelected: { backgroundColor: colors.primary },
 });

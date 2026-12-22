@@ -158,12 +158,14 @@ export default function AdminCustomerDetailPage() {
     [customerId],
   );
 
-  const takenDatesForSession = useMemo(() => {
-    const set = new Set<string>();
+  const takenEntriesByDate = useMemo(() => {
+    const map = new Map<string, number>();
     for (const e of addMilkEntries) {
-      if (e.session === milkSession) set.add(e.date);
+      if (e.session === milkSession) {
+        map.set(e.date, (map.get(e.date) ?? 0) + e.quantityMl);
+      }
     }
-    return set;
+    return map;
   }, [addMilkEntries, milkSession]);
 
   const calendarDays = useMemo(() => getDaysInMonth(addMilkMonth), [addMilkMonth]);
@@ -1008,9 +1010,11 @@ export default function AdminCustomerDetailPage() {
                   {calendarDays.map((dateStr) => {
                     const dayNum = Number(dateStr.slice(-2));
                     const isFuture = isFutureIstDate(dateStr);
-                    const isTaken = takenDatesForSession.has(dateStr);
+                    const takenMl = takenEntriesByDate.get(dateStr);
+                    const isTaken = takenMl !== undefined;
                     const isSelected = selectedDates.includes(dateStr);
                     const disabled = isFuture || isTaken;
+                    const takenLabel = isTaken ? formatLitres(takenMl) : '';
                     return (
                       <button
                         key={dateStr}
@@ -1019,22 +1023,27 @@ export default function AdminCustomerDetailPage() {
                         onClick={() => toggleDate(dateStr)}
                         title={
                           isTaken
-                            ? 'Already recorded for this session'
+                            ? `Already recorded: ${takenLabel}`
                             : isFuture
                               ? 'Future date blocked'
                               : dateStr
                         }
-                        className={`min-h-[40px] rounded-md font-label text-label-sm tabular-nums transition-colors ${
+                        className={`min-h-[46px] px-0.5 py-1 rounded-md font-label text-label-sm tabular-nums transition-colors flex flex-col items-center justify-center leading-tight ${
                           isSelected
                             ? 'bg-primary text-on-primary'
                             : isTaken
-                              ? 'bg-muted text-on-muted line-through cursor-not-allowed'
+                              ? 'bg-success-container/70 text-on-success-container border border-primary/20 cursor-not-allowed'
                               : isFuture
                                 ? 'bg-surface-container-low text-outline cursor-not-allowed'
                                 : 'bg-surface-container text-on-surface border border-outline-variant hover:border-primary'
                         }`}
                       >
-                        {dayNum}
+                        <span>{dayNum}</span>
+                        {isTaken && (
+                          <span className="text-[10px] font-medium leading-none mt-0.5 opacity-90 whitespace-nowrap">
+                            {takenLabel}
+                          </span>
+                        )}
                       </button>
                     );
                   })}

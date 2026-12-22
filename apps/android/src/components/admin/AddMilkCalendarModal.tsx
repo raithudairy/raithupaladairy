@@ -41,9 +41,12 @@ export default function AddMilkCalendarModal({
   const [quantityMl, setQuantityMl] = useState(1000);
   const [calMonth, setCalMonth] = useState(initialMonth);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
-  const [takenBySession, setTakenBySession] = useState<{ morning: Set<string>; evening: Set<string> }>({
-    morning: new Set(),
-    evening: new Set(),
+  const [takenBySession, setTakenBySession] = useState<{
+    morning: Map<string, number>;
+    evening: Map<string, number>;
+  }>({
+    morning: new Map(),
+    evening: new Map(),
   });
   const [loadingTaken, setLoadingTaken] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -55,11 +58,11 @@ export default function AddMilkCalendarModal({
       const res = await apiFetch<CustomerMilkEntriesResponse>(
         `/customers/${customerId}/milk-entries?month=${encodeURIComponent(targetMonth)}`,
       );
-      const morning = new Set<string>();
-      const evening = new Set<string>();
+      const morning = new Map<string, number>();
+      const evening = new Map<string, number>();
       for (const e of res.entries) {
-        if (e.session === 'morning') morning.add(e.date);
-        else evening.add(e.date);
+        if (e.session === 'morning') morning.set(e.date, (morning.get(e.date) ?? 0) + e.quantityMl);
+        else evening.set(e.date, (evening.get(e.date) ?? 0) + e.quantityMl);
       }
       setTakenBySession({ morning, evening });
     } catch {
@@ -94,7 +97,7 @@ export default function AddMilkCalendarModal({
   };
 
   const cells = useMemo(() => buildMonthCalendarCells(calMonth, todayIst), [calMonth, todayIst]);
-  const takenSet = session === 'morning' ? takenBySession.morning : takenBySession.evening;
+  const takenMap = session === 'morning' ? takenBySession.morning : takenBySession.evening;
 
   const handleSubmit = async () => {
     setError(null);
@@ -231,7 +234,8 @@ export default function AddMilkCalendarModal({
                   if (!cell.date || cell.day === null) {
                     return <View key={`empty-${idx}`} style={styles.dayCell} />;
                   }
-                  const taken = takenSet.has(cell.date);
+                  const takenMl = takenMap.get(cell.date);
+                  const taken = takenMl !== undefined;
                   const isSelected = selectedDates.includes(cell.date);
                   const disabled = cell.isFuture || taken;
 
@@ -255,7 +259,7 @@ export default function AddMilkCalendarModal({
                           isSelected
                             ? colors['on-primary']
                             : taken
-                              ? colors['on-muted']
+                              ? colors['on-success-container']
                               : cell.isFuture
                                 ? colors.outline
                                 : colors['on-surface'],
@@ -263,6 +267,19 @@ export default function AddMilkCalendarModal({
                       >
                         {cell.day}
                       </Text>
+                      {taken ? (
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontSize: 9,
+                            color: colors['on-success-container'],
+                            fontWeight: '600',
+                            marginTop: -2,
+                          }}
+                        >
+                          {formatLitres(takenMl)}
+                        </Text>
+                      ) : null}
                     </Pressable>
                   );
                 })}
@@ -276,9 +293,9 @@ export default function AddMilkCalendarModal({
                   </Text>
                 </View>
                 <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: colors.muted }]} />
+                  <View style={[styles.legendDot, { backgroundColor: colors['success-container'] }]} />
                   <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                    Taken
+                    Recorded
                   </Text>
                 </View>
               </View>
@@ -409,7 +426,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors['surface-container-low'],
   },
   dayTaken: {
-    backgroundColor: colors.muted,
+    backgroundColor: colors['success-container'],
   },
   dayFuture: {
     backgroundColor: 'transparent',

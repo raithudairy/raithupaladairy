@@ -228,6 +228,28 @@ export async function notifyFarmerSupplyRecorded(params: {
   });
 }
 
+export async function notifyFarmerBulkSupplyRecorded(params: {
+  farmerId: Types.ObjectId;
+  dates: string[];
+  session: MilkSession;
+  quantityMl: number;
+  amountPaisePerDay: number;
+}): Promise<void> {
+  if (params.dates.length === 0) return;
+  const sessionLabel = formatSessionLabel(params.session);
+  const qtyLabel = formatLitres(params.quantityMl);
+  const message =
+    params.dates.length === 1
+      ? `${sessionLabel} supply recorded: ${qtyLabel} (${formatInr(params.amountPaisePerDay)}) on ${formatBusinessDate(params.dates[0]!)}.`
+      : `${sessionLabel} supply recorded: ${qtyLabel} (${formatInr(params.amountPaisePerDay)}/day) for ${params.dates.length} dates.`;
+  await createNotification({
+    userId: params.farmerId,
+    type: 'farmer_supply_recorded',
+    message,
+    link: '/farmer',
+  });
+}
+
 export async function notifyFarmerPaymentRecorded(params: {
   farmerId: Types.ObjectId;
   month: string;
