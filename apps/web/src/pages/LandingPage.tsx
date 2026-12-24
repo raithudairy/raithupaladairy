@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { ANDROID_APK_URL } from '../lib/appDownload';
 
 export default function LandingPage() {
   const { toggleLang, t } = useLanguage();
-  const [showApkNote, setShowApkNote] = useState(false);
 
   return (
     <div className="bg-background text-on-background font-body min-h-screen flex flex-col">
@@ -18,7 +16,12 @@ export default function LandingPage() {
               alt="RaithuPalaDairy logo"
               className="w-11 h-11 rounded-md object-contain shadow-sm"
             />
-            <span className="font-headline text-title-lg text-on-surface">{t('brand')}</span>
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-headline text-title-lg text-on-surface">{t('brand')}</span>
+              <span className="font-body text-label-md text-on-surface-variant" lang="te">
+                రైతు పాలు
+              </span>
+            </span>
           </a>
 
           <nav className="hidden md:flex items-center gap-gutter-lg" aria-label="Primary navigation">
@@ -98,28 +101,27 @@ export default function LandingPage() {
                 {t('heroSub')}
               </p>
 
-              <div className="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
-                <Link
-                  to="/register"
-                  className="inline-flex items-center justify-center min-h-[48px] px-gutter-xl py-3 rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity duration-state-change ease-state-change"
-                >
-                  <span>{t('register')}</span>
-                </Link>
+              <div className="flex flex-col gap-gutter-xs pt-gutter-xs">
+                <div className="flex flex-wrap items-center gap-gutter-md">
+                  <Link
+                    to="/register"
+                    className="inline-flex items-center justify-center min-h-[48px] px-gutter-xl py-3 rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-opacity duration-state-change ease-state-change"
+                  >
+                    <span>{t('register')}</span>
+                  </Link>
 
-                <Link
-                  to="/login"
-                  className="inline-flex items-center justify-center min-h-[48px] px-gutter-xl py-3 rounded-md bg-surface-container-lowest text-primary border border-primary font-label text-label-lg hover:bg-success-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change"
-                >
-                  <span>{t('login')}</span>
-                </Link>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center justify-center min-h-[48px] px-gutter-xl py-3 rounded-md bg-surface-container-lowest text-primary border border-primary font-label text-label-lg hover:bg-success-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change"
+                  >
+                    <span>{t('login')}</span>
+                  </Link>
 
-                {ANDROID_APK_URL ? (
                   <a
                     href={ANDROID_APK_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     download
-                    onClick={() => setShowApkNote(true)}
                     className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg py-3 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change"
                   >
                     <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
@@ -127,28 +129,12 @@ export default function LandingPage() {
                     </span>
                     <span>{t('downloadApp')}</span>
                   </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setShowApkNote((prev) => !prev)}
-                    className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg py-3 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change"
-                  >
-                    <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
-                      android
-                    </span>
-                    <span>{t('downloadApp')}</span>
-                  </button>
-                )}
-              </div>
+                </div>
 
-              {showApkNote && (
-                <p
-                  role="status"
-                  className="font-body text-body-md text-on-surface-variant bg-surface-container px-gutter-md py-gutter-sm rounded-md border border-outline-variant max-w-prose"
-                >
-                  {ANDROID_APK_URL ? t('downloadAppHint') : t('downloadAppUnavailable')}
+                <p className="font-body text-label-sm text-on-surface-variant">
+                  {t('downloadAppHint')}
                 </p>
-              )}
+              </div>
             </div>
 
             <div className="lg:col-span-6">
@@ -283,7 +269,12 @@ export default function LandingPage() {
       <footer id="contact" className="bg-surface-container-lowest border-t border-outline-variant py-gutter-xl">
         <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-gutter-lg">
           <div className="flex flex-col gap-gutter-xs">
-            <span className="font-headline text-title-lg text-on-surface">RaithuPalaDairy</span>
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-headline text-title-lg text-on-surface">RaithuPalaDairy</span>
+              <span className="font-body text-label-md text-on-surface-variant" lang="te">
+                రైతు పాలు
+              </span>
+            </span>
             <p className="font-body text-body-md text-on-surface-variant">{t('footerAddress')}</p>
           </div>
 

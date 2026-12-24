@@ -16,7 +16,7 @@ export const translations = {
     register: 'Register',
     login: 'Login',
     downloadApp: 'Download Android App',
-    downloadAppHint: 'After downloading, open the APK file and tap Install (allow unknown apps if asked).',
+    downloadAppHint: 'Tap the downloaded file, then allow installing from this source.',
     downloadAppUnavailable: 'Android APK link is coming soon. Please contact the dairy office for the install link.',
     aboutTitle: 'About us',
     aboutText:
@@ -85,7 +85,7 @@ export const translations = {
     register: 'రిజిస్టర్',
     login: 'లాగిన్',
     downloadApp: 'ఆండ్రాయిడ్ యాప్ డౌన్‌లోడ్',
-    downloadAppHint: 'డౌన్‌లోడ్ చేసిన తర్వాత APK ఫైల్‌ను ఓపెన్ చేసి ఇన్‌స్టాల్ చేయండి.',
+    downloadAppHint: 'డౌన్‌లోడ్ చేసిన ఫైల్‌ను ట్యాప్ చేసి, ఈ సోర్స్ నుండి ఇన్‌స్టాల్ చేయడానికి అనుమతించండి.',
     downloadAppUnavailable: 'ఆండ్రాయిడ్ యాప్ లింక్ త్వరలో అందుబాటులోకి వస్తుంది. దయచేసి డైరీ ఆఫీసును సంప్రదించండి.',
     aboutTitle: 'మా గురించి',
     aboutText:

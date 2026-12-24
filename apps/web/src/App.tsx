@@ -1,5 +1,5 @@
-import { Suspense, lazy } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import {
   RedirectIfAuthenticated,
   RequireAuth,
@@ -31,6 +31,20 @@ const DeliveryDashboardPage = lazy(() => import('./pages/DeliveryDashboardPage')
 const FarmerDashboardPage = lazy(() => import('./pages/FarmerDashboardPage'));
 const RoleHomePage = lazy(() => import('./pages/RoleHomePage'));
 
+function RouteRobotsMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'robots';
+      document.head.appendChild(meta);
+    }
+    meta.content = pathname === '/' ? 'index, follow' : 'noindex, nofollow';
+  }, [pathname]);
+  return null;
+}
+
 function RouteLoadingFallback() {
   return (
     <div className="min-h-screen bg-background text-on-surface-variant flex items-center justify-center font-body text-body-md">
@@ -44,6 +58,7 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
+          <RouteRobotsMeta />
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
             {/* Public routes */}

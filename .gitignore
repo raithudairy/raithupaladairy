@@ -28,6 +28,7 @@ Thumbs.db
 
 # Expo / Android (Phase 6)
 .expo/
+*.apk
 *.jks
 *.keystore
 apps/android/android/

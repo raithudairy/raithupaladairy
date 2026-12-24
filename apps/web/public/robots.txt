@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /register
+Disallow: /change-password
+Disallow: /admin
+Disallow: /customer
+Disallow: /delivery
+Disallow: /farmer
+Disallow: /buffalo
+Disallow: /grazing
+
+Sitemap: https://raithupaladairy.web.app/sitemap.xml
