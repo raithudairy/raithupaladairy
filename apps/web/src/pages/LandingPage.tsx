@@ -117,23 +117,25 @@ export default function LandingPage() {
                     <span>{t('login')}</span>
                   </Link>
 
-                  <a
-                    href={ANDROID_APK_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    download
-                    className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg py-3 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change"
-                  >
-                    <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
-                      android
-                    </span>
-                    <span>{t('downloadApp')}</span>
-                  </a>
+                  {ANDROID_APK_URL ? (
+                    <a
+                      href={ANDROID_APK_URL}
+                      download="raithupaladairy.apk"
+                      className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg py-3 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary transition-colors duration-state-change ease-state-change"
+                    >
+                      <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
+                        android
+                      </span>
+                      <span>{t('downloadApp')}</span>
+                    </a>
+                  ) : null}
                 </div>
 
-                <p className="font-body text-label-sm text-on-surface-variant">
-                  {t('downloadAppHint')}
-                </p>
+                {ANDROID_APK_URL ? (
+                  <p className="font-body text-label-sm text-on-surface-variant">
+                    {t('downloadAppHint')}
+                  </p>
+                ) : null}
               </div>
             </div>
 
