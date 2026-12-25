@@ -177,34 +177,6 @@ export default function AddMilkCalendarModal({
               ))}
             </View>
 
-            {/* Additive quantity builder */}
-            <View style={styles.qtyBox}>
-              <View style={styles.rowBetween}>
-                <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
-                  Quantity (tap to add)
-                </Text>
-                <Pressable onPress={() => setQuantityMl(0)}>
-                  <Text style={textStyle('label-sm', lang, colors.error)}>Clear</Text>
-                </Pressable>
-              </View>
-              <Text style={textStyle('headline-md', lang, colors['on-surface'])}>
-                {quantityMl > 0 ? formatLitres(quantityMl) : '0 L'}
-              </Text>
-              <View style={styles.qtyRow}>
-                {ADDITIVE_MILK_BUTTONS_ML.map((ml) => (
-                  <Pressable
-                    key={ml}
-                    onPress={() => setQuantityMl((prev) => prev + ml)}
-                    style={styles.qtyBtn}
-                  >
-                    <Text style={textStyle('label-md', lang, colors['on-surface'])}>
-                      + {formatLitres(ml)}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
-
             {/* Multi-day calendar with month arrows */}
             <View style={styles.calBox}>
               <View style={styles.rowBetween}>
@@ -303,6 +275,34 @@ export default function AddMilkCalendarModal({
                     Recorded
                   </Text>
                 </View>
+              </View>
+            </View>
+
+            {/* Additive quantity builder */}
+            <View style={styles.qtyBox}>
+              <View style={styles.rowBetween}>
+                <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
+                  Quantity (tap to add)
+                </Text>
+                <Pressable onPress={() => setQuantityMl(0)}>
+                  <Text style={textStyle('label-sm', lang, colors.error)}>Clear</Text>
+                </Pressable>
+              </View>
+              <Text style={textStyle('headline-md', lang, colors['on-surface'])}>
+                {quantityMl > 0 ? formatLitres(quantityMl) : '0 L'}
+              </Text>
+              <View style={styles.qtyRow}>
+                {ADDITIVE_MILK_BUTTONS_ML.map((ml) => (
+                  <Pressable
+                    key={ml}
+                    onPress={() => setQuantityMl((prev) => prev + ml)}
+                    style={styles.qtyBtn}
+                  >
+                    <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                      + {formatLitres(ml)}
+                    </Text>
+                  </Pressable>
+                ))}
               </View>
             </View>
           </ScrollView>

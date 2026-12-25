@@ -83,7 +83,7 @@ export default function FarmerPaymentsScreen() {
             {formatMonthLabel(month)}
           </Text>
           <View style={styles.summaryGrid}>
-            <View>
+            <View style={styles.summaryItem}>
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
                 {t('earned')}
               </Text>
@@ -91,17 +91,17 @@ export default function FarmerPaymentsScreen() {
                 {formatInr(monthSummary?.earnedPaise ?? 0)}
               </Text>
             </View>
-            <View>
+            <View style={styles.summaryItem}>
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                {t('paidLabel')}
+                {t('amountReceived')}
               </Text>
               <Text style={textStyle('title-md', lang, colors['on-success-container'])}>
                 {formatInr(monthSummary?.paidPaise ?? 0)}
               </Text>
             </View>
-            <View>
+            <View style={styles.summaryItem}>
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                {t('remainingLabel')}
+                {t('remainingBalance')}
               </Text>
               <Text
                 style={textStyle(
@@ -162,6 +162,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing['gutter-sm'],
     marginTop: 4,
+  },
+  summaryItem: {
+    flex: 1,
+    gap: 2,
   },
   rowBetween: {
     flexDirection: 'row',

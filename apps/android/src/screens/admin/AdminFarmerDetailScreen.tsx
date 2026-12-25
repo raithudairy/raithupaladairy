@@ -54,6 +54,7 @@ import type { AdminStackParamList } from '../../navigation/AdminNavigator';
 type Props = NativeStackScreenProps<AdminStackParamList, 'AdminFarmerDetail'>;
 const METHODS: PaymentMethod[] = ['cash', 'upi', 'bank', 'other'];
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
+const FARMER_PRICE_PRESETS = ['60', '70', '80', '90', '100'] as const;
 
 export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
   const { farmerId, initialName } = route.params;
@@ -78,7 +79,8 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
   const [supLitres, setSupLitres] = useState('');
   const [supTemp, setSupTemp] = useState('');
   const [supLacto, setSupLacto] = useState('');
-  const [supPriceRupees, setSupPriceRupees] = useState('');
+  const [supPriceRupees, setSupPriceRupees] = useState('60');
+  const [priceDropdownOpen, setPriceDropdownOpen] = useState(false);
   const [supError, setSupError] = useState<string | null>(null);
   const todayIst = getIstDate();
   const currentIstMonth = getIstMonth();
@@ -160,7 +162,8 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
     setSupLitres('');
     setSupTemp('');
     setSupLacto('');
-    setSupPriceRupees('');
+    setSupPriceRupees('60');
+    setPriceDropdownOpen(false);
     setSupError(null);
     setSupplyOpen(true);
     void loadDialogSupply(initialMonth);
@@ -174,6 +177,7 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
     setSupTemp(String(s.thermometer));
     setSupLacto(String(s.lactometer));
     setSupPriceRupees(String(s.pricePaisePerLitre / 100));
+    setPriceDropdownOpen(false);
     setSupError(null);
     setSupplyOpen(true);
   };
@@ -558,28 +562,6 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
                   </Pressable>
                 ))}
               </View>
-              <TextField label="Quantity (Litres)" value={supLitres} onChangeText={setSupLitres} placeholder="e.g. 10" keyboardType="decimal-pad" />
-              <TextField label="Price per litre (₹)" value={supPriceRupees} onChangeText={setSupPriceRupees} placeholder="e.g. 58" keyboardType="decimal-pad" />
-              <View style={styles.actionRow}>
-                <View style={{ flex: 1 }}>
-                  <TextField
-                    label={`Thermometer (${detail?.readingBounds.thermometerMin ?? 30}–${detail?.readingBounds.thermometerMax ?? 45})`}
-                    value={supTemp}
-                    onChangeText={setSupTemp}
-                    placeholder="e.g. 37"
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <TextField
-                    label={`Lactometer (${detail?.readingBounds.lactometerMin ?? 15}–${detail?.readingBounds.lactometerMax ?? 40})`}
-                    value={supLacto}
-                    onChangeText={setSupLacto}
-                    placeholder="e.g. 28"
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-              </View>
               {!editingSupply ? (
                 <View style={styles.calBox}>
                   <View style={styles.rowBetween}>
@@ -664,6 +646,83 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
                   </Text>
                 </View>
               ) : null}
+              <TextField label="Quantity (Litres)" value={supLitres} onChangeText={setSupLitres} placeholder="e.g. 10" keyboardType="decimal-pad" />
+              <View style={styles.dropdownWrap}>
+                <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                  Price per litre (₹)
+                </Text>
+                <Pressable
+                  onPress={() => setPriceDropdownOpen((prev) => !prev)}
+                  style={styles.dropdownTrigger}
+                  accessibilityRole="button"
+                  accessibilityLabel="Select price per litre"
+                >
+                  <Text style={textStyle('body-lg', lang, colors['on-surface'])}>
+                    ₹{supPriceRupees || '60'}
+                  </Text>
+                  <MaterialIcons
+                    name={priceDropdownOpen ? 'arrow-drop-up' : 'arrow-drop-down'}
+                    size={24}
+                    color={colors['on-surface-variant']}
+                  />
+                </Pressable>
+                {priceDropdownOpen ? (
+                  <View style={styles.dropdownMenu}>
+                    {(
+                      !FARMER_PRICE_PRESETS.includes(
+                        supPriceRupees as (typeof FARMER_PRICE_PRESETS)[number],
+                      ) && supPriceRupees.trim() !== ''
+                        ? [supPriceRupees, ...FARMER_PRICE_PRESETS]
+                        : [...FARMER_PRICE_PRESETS]
+                    ).map((price) => {
+                      const active = supPriceRupees === price;
+                      return (
+                        <Pressable
+                          key={price}
+                          onPress={() => {
+                            setSupPriceRupees(price);
+                            setPriceDropdownOpen(false);
+                          }}
+                          style={[styles.dropdownItem, active && styles.dropdownItemActive]}
+                        >
+                          <Text
+                            style={textStyle(
+                              'body-lg',
+                              lang,
+                              active ? colors.primary : colors['on-surface'],
+                            )}
+                          >
+                            ₹{price}
+                          </Text>
+                          {active ? (
+                            <MaterialIcons name="check" size={18} color={colors.primary} />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </View>
+              <View style={styles.actionRow}>
+                <View style={{ flex: 1 }}>
+                  <TextField
+                    label={`Thermometer (${detail?.readingBounds.thermometerMin ?? 30}–${detail?.readingBounds.thermometerMax ?? 45})`}
+                    value={supTemp}
+                    onChangeText={setSupTemp}
+                    placeholder="e.g. 37"
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <TextField
+                    label={`Lactometer (${detail?.readingBounds.lactometerMin ?? 15}–${detail?.readingBounds.lactometerMax ?? 40})`}
+                    value={supLacto}
+                    onChangeText={setSupLacto}
+                    placeholder="e.g. 28"
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+              </View>
             </ScrollView>
             <View style={styles.actionRow}>
               <PrimaryButton label="Cancel" variant="outline" onPress={() => setSupplyOpen(false)} style={{ flex: 1 }} />
@@ -777,4 +836,35 @@ const styles = StyleSheet.create({
   dayTaken: { backgroundColor: colors['success-container'] },
   dayFuture: { backgroundColor: 'transparent', opacity: 0.45 },
   daySelected: { backgroundColor: colors.primary },
+  dropdownWrap: { gap: spacing['gutter-xs'] },
+  dropdownTrigger: {
+    minHeight: touchTargetMin,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors['surface-container-lowest'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing['gutter-md'],
+  },
+  dropdownMenu: {
+    borderRadius: borderRadius.md,
+    backgroundColor: colors['surface-container-lowest'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+    overflow: 'hidden',
+  },
+  dropdownItem: {
+    minHeight: 44,
+    paddingHorizontal: spacing['gutter-md'],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: colors['outline-variant'],
+  },
+  dropdownItemActive: {
+    backgroundColor: colors['success-container'],
+  },
 });

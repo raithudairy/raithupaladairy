@@ -955,34 +955,6 @@ export default function AdminCustomerDetailPage() {
                 </div>
               </div>
 
-              {/* Additive Quantity Builder */}
-              <div className="flex flex-col gap-gutter-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-label text-label-md text-on-surface">
-                    Quantity builder: <strong className="text-primary tabular-nums">{formatLitres(quantityMl)}</strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setQuantityMl(0)}
-                    className="font-label text-label-sm text-secondary hover:underline"
-                  >
-                    Clear
-                  </button>
-                </div>
-                <div className="grid grid-cols-5 gap-gutter-xs">
-                  {MILK_QUICK_QUANTITIES_ML.map((ml) => (
-                    <button
-                      key={ml}
-                      type="button"
-                      onClick={() => setQuantityMl((prev) => prev + ml)}
-                      className="min-h-[44px] rounded-md bg-surface-container text-on-surface border border-outline-variant hover:border-primary font-label text-label-sm tabular-nums"
-                    >
-                      + {formatLitres(ml)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {/* Multi-day calendar */}
               <div className="flex flex-col gap-gutter-xs">
                 <div className="flex items-center justify-between">
@@ -1047,6 +1019,34 @@ export default function AdminCustomerDetailPage() {
                       </button>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* Additive Quantity Builder */}
+              <div className="flex flex-col gap-gutter-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-label text-label-md text-on-surface">
+                    Quantity builder: <strong className="text-primary tabular-nums">{formatLitres(quantityMl)}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantityMl(0)}
+                    className="font-label text-label-sm text-secondary hover:underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="grid grid-cols-5 gap-gutter-xs">
+                  {MILK_QUICK_QUANTITIES_ML.map((ml) => (
+                    <button
+                      key={ml}
+                      type="button"
+                      onClick={() => setQuantityMl((prev) => prev + ml)}
+                      className="min-h-[44px] rounded-md bg-surface-container text-on-surface border border-outline-variant hover:border-primary font-label text-label-sm tabular-nums"
+                    >
+                      + {formatLitres(ml)}
+                    </button>
+                  ))}
                 </div>
               </div>
 

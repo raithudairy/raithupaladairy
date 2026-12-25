@@ -26,6 +26,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 const MIN_SUPPLY_MONTH = '2020-01';
+const FARMER_PRICE_PRESETS = ['60', '70', '80', '90', '100'] as const;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -55,7 +56,7 @@ export default function AdminFarmerDetailPage() {
   const [supLitres, setSupLitres] = useState('');
   const [supThermo, setSupThermo] = useState('');
   const [supLacto, setSupLacto] = useState('');
-  const [supPriceRupees, setSupPriceRupees] = useState('');
+  const [supPriceRupees, setSupPriceRupees] = useState('60');
   const [supError, setSupError] = useState<string | null>(null);
   const [savingSupply, setSavingSupply] = useState(false);
   const currentIstMonth = getIstMonth();
@@ -151,7 +152,7 @@ export default function AdminFarmerDetailPage() {
     setSupLitres('');
     setSupThermo('');
     setSupLacto('');
-    setSupPriceRupees('');
+    setSupPriceRupees('60');
     setSupError(null);
     setSupplyModalOpen(true);
     void loadDialogSupply(initialMonth);
@@ -686,61 +687,6 @@ export default function AdminFarmerDetailPage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-gutter-sm">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">{t('quantityLabel')} (L)</span>
-                  <input
-                    type="number"
-                    step="0.05"
-                    min="0.05"
-                    placeholder="e.g. 10"
-                    value={supLitres}
-                    onChange={(e) => setSupLitres(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">{t('pricePerLitre')} (₹)</span>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="1"
-                    placeholder="e.g. 58"
-                    value={supPriceRupees}
-                    onChange={(e) => setSupPriceRupees(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
-                  />
-                </label>
-              </div>
-              <div className="grid grid-cols-2 gap-gutter-sm">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">
-                    {t('tempLabel')} (°C)
-                  </span>
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g. 37"
-                    value={supThermo}
-                    onChange={(e) => setSupThermo(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">
-                    {t('lactometerLabel')} (CLR)
-                  </span>
-                  <input
-                    type="number"
-                    step="0.5"
-                    placeholder="e.g. 28"
-                    value={supLacto}
-                    onChange={(e) => setSupLacto(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
-                  />
-                </label>
-              </div>
-
               {!editingSupply && (
                 <div className="flex flex-col gap-gutter-xs pt-1">
                   <div className="flex items-center justify-between">
@@ -803,6 +749,69 @@ export default function AdminFarmerDetailPage() {
                   </div>
                 </div>
               )}
+
+              <div className="grid grid-cols-2 gap-gutter-sm">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface">{t('quantityLabel')} (L)</span>
+                  <input
+                    type="number"
+                    step="0.05"
+                    min="0.05"
+                    placeholder="e.g. 10"
+                    value={supLitres}
+                    onChange={(e) => setSupLitres(e.target.value)}
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface">{t('pricePerLitre')} (₹)</span>
+                  <select
+                    value={supPriceRupees}
+                    onChange={(e) => setSupPriceRupees(e.target.value)}
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest tabular-nums"
+                  >
+                    {!FARMER_PRICE_PRESETS.includes(
+                      supPriceRupees as (typeof FARMER_PRICE_PRESETS)[number],
+                    ) &&
+                      supPriceRupees.trim() !== '' && (
+                        <option value={supPriceRupees}>₹{supPriceRupees}</option>
+                      )}
+                    {FARMER_PRICE_PRESETS.map((price) => (
+                      <option key={price} value={price}>
+                        ₹{price}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-gutter-sm">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {t('tempLabel')} (°C)
+                  </span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="e.g. 37"
+                    value={supThermo}
+                    onChange={(e) => setSupThermo(e.target.value)}
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {t('lactometerLabel')} (CLR)
+                  </span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    placeholder="e.g. 28"
+                    value={supLacto}
+                    onChange={(e) => setSupLacto(e.target.value)}
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
+                  />
+                </label>
+              </div>
 
               <div className="flex justify-end gap-gutter-sm pt-2">
                 <button
