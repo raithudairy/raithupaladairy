@@ -77,27 +77,44 @@ export default function DeliveryRouteScreen() {
   );
   const [quantityMl, setQuantityMl] = useState<number>(0);
   const [saving, setSaving] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const loadOverview = useCallback(async () => {
-    try {
-      const qs = new URLSearchParams({
-        month,
-        page: '1',
-        limit: '50',
-        session: routeFilter,
-      });
-      if (search.trim()) qs.set('q', search.trim());
-      const res = await apiFetch<DeliveryCustomersOverviewResponse>(
-        `/delivery/customers-overview?${qs.toString()}`,
-      );
-      setOverview(res);
-    } catch {
-      // Keep last known customers when offline
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [month, routeFilter, search]);
+  const loadOverview = useCallback(
+    async (page = 1, append = false) => {
+      if (append) setLoadingMore(true);
+      try {
+        const qs = new URLSearchParams({
+          month,
+          page: String(page),
+          limit: '50',
+          session: routeFilter,
+        });
+        if (search.trim()) qs.set('q', search.trim());
+        const res = await apiFetch<DeliveryCustomersOverviewResponse>(
+          `/delivery/customers-overview?${qs.toString()}`,
+        );
+        setOverview((prev) => {
+          if (!append || !prev) return res;
+          const seen = new Set(prev.customers.map((c) => c.id));
+          const merged = [...prev.customers];
+          for (const c of res.customers) {
+            if (!seen.has(c.id)) {
+              seen.add(c.id);
+              merged.push(c);
+            }
+          }
+          return { ...res, customers: merged };
+        });
+      } catch {
+        // Keep last known customers when offline
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
+    },
+    [month, routeFilter, search],
+  );
 
   const loadQueue = useCallback(async () => {
     const items = markExpiredItems(await readOfflineQueue(), getIstDate());
@@ -447,7 +464,8 @@ export default function DeliveryRouteScreen() {
             ) : null}
           </Card>
         ) : (
-          overview!.customers.map((customer, index) => {
+          <>
+            {overview!.customers.map((customer, index) => {
             const hasM = customer.todayMorningMl !== null && customer.todayMorningMl > 0;
             const hasE = customer.todayEveningMl !== null && customer.todayEveningMl > 0;
             const groupKey = customer.deliverySchedule ?? 'unassigned';
@@ -569,7 +587,16 @@ export default function DeliveryRouteScreen() {
                 </Card>
               </View>
             );
-          })
+            })}
+            {overview && overview.customers.length < overview.total ? (
+              <PrimaryButton
+                label={`${t('loadMoreBtn')} (${overview.customers.length} / ${overview.total})`}
+                variant="outline"
+                loading={loadingMore}
+                onPress={() => void loadOverview(overview.page + 1, true)}
+              />
+            ) : null}
+          </>
         )}
       </ScrollScreen>
 

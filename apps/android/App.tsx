@@ -18,6 +18,7 @@ import { LanguageProvider } from './src/i18n/LanguageContext';
 import { ConnectingProvider } from './src/context/ConnectingContext';
 import { AuthProvider } from './src/context/AuthContext';
 import RootNavigator from './src/navigation/RootNavigator';
+import AppUpdatePrompt from './src/components/AppUpdatePrompt';
 import { configureForegroundNotifications } from './src/lib/pushNotifications';
 
 configureForegroundNotifications();
@@ -78,6 +79,7 @@ export default function App() {
             <NavigationContainer theme={navTheme}>
               <RootNavigator />
             </NavigationContainer>
+            <AppUpdatePrompt />
           </AuthProvider>
         </ConnectingProvider>
       </LanguageProvider>

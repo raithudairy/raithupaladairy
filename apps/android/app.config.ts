@@ -24,7 +24,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     name: 'RaithuPalaDairy',
     slug: 'raithupaladairy',
     owner: 'raithu',
-    version: '1.0.0',
+    version: '1.0.1',
     scheme: 'raithupaladairy',
     orientation: 'portrait',
     userInterfaceStyle: 'light',
@@ -32,8 +32,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     icon: './assets/icon.png',
     android: {
       package: androidPackage,
-      versionCode: 1,
+      versionCode: 2,
       softwareKeyboardLayoutMode: 'resize',
+      permissions: ['REQUEST_INSTALL_PACKAGES'],
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
         backgroundColor: '#FAF8F3',

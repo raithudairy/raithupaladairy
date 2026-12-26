@@ -75,26 +75,43 @@ export default function AdminPeopleScreen() {
   const [newCustomerCode, setNewCustomerCode] = useState('');
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const qs = new URLSearchParams({
-        role,
-        status,
-        page: '1',
-        limit: '50',
-      });
-      if (search.trim()) qs.set('q', search.trim());
-      const res = await apiFetch<AdminPeopleListResponse>(`/admin/people?${qs.toString()}`);
-      setData(res);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not load people list.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [role, status, search]);
+  const load = useCallback(
+    async (page = 1, append = false) => {
+      setError(null);
+      if (append) setLoadingMore(true);
+      try {
+        const qs = new URLSearchParams({
+          role,
+          status,
+          page: String(page),
+          limit: '50',
+        });
+        if (search.trim()) qs.set('q', search.trim());
+        const res = await apiFetch<AdminPeopleListResponse>(`/admin/people?${qs.toString()}`);
+        setData((prev) => {
+          if (!append || !prev) return res;
+          const seen = new Set(prev.items.map((item) => item.id));
+          const merged = [...prev.items];
+          for (const item of res.items) {
+            if (!seen.has(item.id)) {
+              seen.add(item.id);
+              merged.push(item);
+            }
+          }
+          return { ...res, items: merged };
+        });
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : 'Could not load people list.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
+    },
+    [role, status, search],
+  );
 
   useEffect(() => {
     setLoading(true);
@@ -308,7 +325,8 @@ export default function AdminPeopleScreen() {
             <EmptyState icon="groups" title={t('noPeopleFound')} />
           </Card>
         ) : (
-          data!.items.map((person) => (
+          <>
+            {data!.items.map((person) => (
             <Pressable key={person.id} onPress={() => handleTapPerson(person)}>
               <Card>
                 <View style={styles.rowBetween}>
@@ -364,7 +382,16 @@ export default function AdminPeopleScreen() {
                 </View>
               </Card>
             </Pressable>
-          ))
+            ))}
+            {data && data.items.length < data.total ? (
+              <PrimaryButton
+                label={`${t('loadMoreBtn')} (${data.items.length} / ${data.total})`}
+                variant="outline"
+                loading={loadingMore}
+                onPress={() => void load(data.page + 1, true)}
+              />
+            ) : null}
+          </>
         )}
       </ScrollScreen>
 
