@@ -1,7 +1,9 @@
 import mongoose, { type Document, type Model, type Types } from 'mongoose';
 import {
+  DELIVERY_SCHEDULES,
   LANGUAGES,
   USER_ROLES,
+  type DeliverySchedule,
   type PreferredLanguage,
   type UserRole,
 } from '@raithupaladairy/shared';
@@ -19,6 +21,7 @@ export interface IUser {
   deactivationReason: string | null;
   mustChangePassword: boolean;
   preferredLanguage: PreferredLanguage;
+  deliverySchedule: DeliverySchedule | null;
   tokenVersion: number;
   failedLoginCount: number;
   lockedUntil: Date | null;
@@ -44,6 +47,11 @@ const userSchema = new mongoose.Schema<IUser>(
     deactivationReason: { type: String, default: null, trim: true, maxlength: 300 },
     mustChangePassword: { type: Boolean, default: false },
     preferredLanguage: { type: String, enum: LANGUAGES, default: 'en' },
+    deliverySchedule: {
+      type: String,
+      enum: [...DELIVERY_SCHEDULES, null],
+      default: null,
+    },
     tokenVersion: { type: Number, default: 0 },
     failedLoginCount: { type: Number, default: 0 },
     lockedUntil: { type: Date, default: null },

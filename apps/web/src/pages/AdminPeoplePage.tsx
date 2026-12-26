@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  DELIVERY_SCHEDULES,
   PASSWORD_MAX_BYTES,
   PASSWORD_MIN_LENGTH,
   formatInr,
@@ -11,6 +12,7 @@ import {
   normalizeIndianPhone,
   rupeesToPaise,
   type AdminPeopleListResponse,
+  type DeliverySchedule,
   type ManageableRole,
   type PeopleStatusFilter,
   type PersonSummary,
@@ -86,6 +88,7 @@ export default function AdminPeoplePage() {
   const [addPhone, setAddPhone] = useState('');
   const [addPassword, setAddPassword] = useState('');
   const [addPay, setAddPay] = useState('450');
+  const [addSchedule, setAddSchedule] = useState<DeliverySchedule | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
   const [addSaving, setAddSaving] = useState(false);
 
@@ -160,6 +163,7 @@ export default function AdminPeoplePage() {
     setAddPhone('');
     setAddPassword('');
     setAddPay(activeRole === 'buffalo' ? '15000' : '450');
+    setAddSchedule(null);
     setAddError(null);
     setAddOpen(true);
   };
@@ -193,7 +197,9 @@ export default function AdminPeoplePage() {
       password: addPassword,
     };
 
-    if (activeRole === 'grazing') {
+    if (activeRole === 'customer') {
+      body.deliverySchedule = addSchedule;
+    } else if (activeRole === 'grazing') {
       const num = Number(addPay);
       if (!Number.isFinite(num) || num < 0) {
         setAddError('Enter a valid daily wage in rupees');
@@ -397,6 +403,17 @@ export default function AdminPeoplePage() {
     }
     if (person.role === 'buffalo' && person.monthlySalaryPaise != null) {
       return `${phoneDisplay} · Salary: ${formatInr(person.monthlySalaryPaise)}/month`;
+    }
+    if (person.role === 'customer') {
+      const schedLabel =
+        person.deliverySchedule === 'morning'
+          ? t('morning')
+          : person.deliverySchedule === 'evening'
+            ? t('evening')
+            : person.deliverySchedule === 'both'
+              ? t('scheduleBoth')
+              : t('scheduleUnassigned');
+      return `${phoneDisplay} · ${schedLabel}`;
     }
     return phoneDisplay;
   };
@@ -909,6 +926,50 @@ export default function AdminPeoplePage() {
                     className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   />
                 </label>
+
+                {activeRole === 'customer' && (
+                  <div className="flex flex-col gap-gutter-xs">
+                    <span className="font-label text-label-md text-on-surface">
+                      {t('deliveryScheduleLabel')}
+                    </span>
+                    <div className="grid grid-cols-4 gap-gutter-xs">
+                      <button
+                        type="button"
+                        onClick={() => setAddSchedule(null)}
+                        className={
+                          addSchedule === null
+                            ? 'min-h-[40px] px-2 rounded-md bg-accent-container text-on-accent-container border border-accent font-label text-label-sm'
+                            : 'min-h-[40px] px-2 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm'
+                        }
+                      >
+                        {t('scheduleUnassigned')}
+                      </button>
+                      {DELIVERY_SCHEDULES.map((sched) => {
+                        const active = addSchedule === sched;
+                        const label =
+                          sched === 'morning'
+                            ? t('morning')
+                            : sched === 'evening'
+                              ? t('evening')
+                              : t('scheduleBoth');
+                        return (
+                          <button
+                            key={sched}
+                            type="button"
+                            onClick={() => setAddSchedule(sched)}
+                            className={
+                              active
+                                ? 'min-h-[40px] px-2 rounded-md bg-primary text-on-primary font-label text-label-sm'
+                                : 'min-h-[40px] px-2 rounded-md bg-surface-container text-on-surface border border-outline-variant font-label text-label-sm'
+                            }
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {activeRole === 'grazing' && (
                   <label className="flex flex-col gap-gutter-xs">

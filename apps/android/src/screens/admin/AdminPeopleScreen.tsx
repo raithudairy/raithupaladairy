@@ -13,10 +13,12 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
+  DELIVERY_SCHEDULES,
   adminCreatePersonSchema,
   formatIndianPhone,
   formatInr,
   type AdminPeopleListResponse,
+  type DeliverySchedule,
   type ManageableRole,
   type PersonSummary,
 } from '@raithupaladairy/shared';
@@ -69,6 +71,7 @@ export default function AdminPeopleScreen() {
   const [newPhone, setNewPhone] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newCompRupees, setNewCompRupees] = useState('');
+  const [newSchedule, setNewSchedule] = useState<DeliverySchedule | null>(null);
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
@@ -102,6 +105,7 @@ export default function AdminPeopleScreen() {
     setNewPhone('');
     setNewPassword('');
     setNewCompRupees('');
+    setNewSchedule(null);
     setAddError(null);
     setAddOpen(true);
   };
@@ -115,7 +119,9 @@ export default function AdminPeopleScreen() {
       password: newPassword,
     };
 
-    if (role === 'grazing') {
+    if (role === 'customer') {
+      payload.deliverySchedule = newSchedule;
+    } else if (role === 'grazing') {
       const paise = formatRupeeInputToPaise(newCompRupees);
       if (paise === null) {
         setAddError('Enter a valid daily wage in rupees.');
@@ -315,6 +321,17 @@ export default function AdminPeopleScreen() {
                       {person.role === 'buffalo' && person.monthlySalaryPaise != null
                         ? ` · ${formatInr(person.monthlySalaryPaise)}/mo`
                         : ''}
+                      {person.role === 'customer'
+                        ? ` · ${
+                            person.deliverySchedule === 'morning'
+                              ? t('morning')
+                              : person.deliverySchedule === 'evening'
+                                ? t('evening')
+                                : person.deliverySchedule === 'both'
+                                  ? t('scheduleBoth')
+                                  : t('scheduleUnassigned')
+                          }`
+                        : ''}
                     </Text>
                   </View>
                   <View style={styles.rightMeta}>
@@ -368,6 +385,62 @@ export default function AdminPeopleScreen() {
             secureTextEntry
             autoCapitalize="none"
           />
+
+          {role === 'customer' ? (
+            <View style={{ gap: 6 }}>
+              <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                {t('deliveryScheduleLabel')}
+              </Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <Pressable
+                  onPress={() => setNewSchedule(null)}
+                  style={[
+                    styles.statusTab,
+                    newSchedule === null && styles.statusTabActive,
+                  ]}
+                >
+                  <Text
+                    style={textStyle(
+                      'label-sm',
+                      lang,
+                      newSchedule === null ? colors.primary : colors['on-surface-variant'],
+                    )}
+                  >
+                    {t('scheduleUnassigned')}
+                  </Text>
+                </Pressable>
+                {DELIVERY_SCHEDULES.map((sched) => {
+                  const active = newSchedule === sched;
+                  const label =
+                    sched === 'morning'
+                      ? t('morning')
+                      : sched === 'evening'
+                        ? t('evening')
+                        : t('scheduleBoth');
+                  return (
+                    <Pressable
+                      key={sched}
+                      onPress={() => setNewSchedule(sched)}
+                      style={[
+                        styles.statusTab,
+                        active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                      ]}
+                    >
+                      <Text
+                        style={textStyle(
+                          'label-sm',
+                          lang,
+                          active ? colors['on-primary'] : colors['on-surface-variant'],
+                        )}
+                      >
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
 
           {role === 'grazing' ? (
             <TextField

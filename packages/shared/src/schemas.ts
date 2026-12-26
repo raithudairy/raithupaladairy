@@ -139,6 +139,11 @@ export const changePasswordSchema = z.object({
 
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+export const DELIVERY_SCHEDULES = ['morning', 'evening', 'both'] as const;
+export type DeliverySchedule = (typeof DELIVERY_SCHEDULES)[number];
+export const DELIVERY_ROUTE_FILTERS = ['morning', 'evening', 'both', 'all'] as const;
+export type DeliveryRouteFilter = (typeof DELIVERY_ROUTE_FILTERS)[number];
+
 export const adminCreatePersonSchema = z
   .object({
     role: z.enum(MANAGEABLE_ROLES),
@@ -147,6 +152,7 @@ export const adminCreatePersonSchema = z
     password: passwordFieldSchema,
     dailyWagePaise: z.number().int().min(0).max(100_000_00).optional(),
     monthlySalaryPaise: z.number().int().min(0).max(1_000_000_00).optional(),
+    deliverySchedule: z.enum(DELIVERY_SCHEDULES).nullable().optional(),
   })
   .superRefine((val, ctx) => {
     if (val.role === 'grazing' && val.dailyWagePaise === undefined) {
@@ -171,10 +177,17 @@ export const adminUpdatePersonSchema = z
   .object({
     name: nameFieldSchema.optional(),
     phone: phoneFieldSchema.optional(),
+    deliverySchedule: z.enum(DELIVERY_SCHEDULES).nullable().optional(),
   })
-  .refine((data) => data.name !== undefined || data.phone !== undefined, {
-    message: 'Provide name or phone to update',
-  });
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.phone !== undefined ||
+      data.deliverySchedule !== undefined,
+    {
+      message: 'Provide name, phone, or delivery session to update',
+    },
+  );
 
 export type AdminUpdatePersonInput = z.infer<typeof adminUpdatePersonSchema>;
 
@@ -248,6 +261,7 @@ export interface AuditActorRef {
 export interface PersonSummary extends PublicUser {
   dailyWagePaise?: number | null;
   monthlySalaryPaise?: number | null;
+  deliverySchedule?: DeliverySchedule | null;
   createdBy: AuditActorRef | null;
   updatedBy: AuditActorRef | null;
   deactivatedBy: AuditActorRef | null;
@@ -1068,6 +1082,7 @@ export interface DeliveryCustomerOverviewDTO {
   id: string;
   name: string;
   phone: string;
+  deliverySchedule: DeliverySchedule | null;
   todayMorningMl: number | null;
   todayEveningMl: number | null;
   billFinalAmountPaise: number | null;
@@ -1079,6 +1094,7 @@ export interface DeliveryCustomerOverviewDTO {
 
 export const deliveryCustomersOverviewQuerySchema = z.object({
   month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+  session: z.enum(DELIVERY_ROUTE_FILTERS).optional(),
   q: z.string().trim().max(100).default(''),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(30),
@@ -1090,6 +1106,9 @@ export interface DeliveryCustomersOverviewResponse {
   month: string;
   todayDeliveredCount: number;
   todayTotalMl: number;
+  sessionDeliveredCount?: number;
+  sessionPendingCount?: number;
+  sessionCounts?: Record<DeliveryRouteFilter, number>;
   total: number;
   page: number;
   limit: number;

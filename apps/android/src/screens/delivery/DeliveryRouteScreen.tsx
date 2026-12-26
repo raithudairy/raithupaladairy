@@ -11,6 +11,7 @@ import {
 import NetInfo from '@react-native-community/netinfo';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
+  DELIVERY_ROUTE_FILTERS,
   MILK_QUICK_QUANTITIES_ML,
   formatBusinessDate,
   formatIndianPhone,
@@ -19,6 +20,7 @@ import {
   getIstMonth,
   type DeliveryCustomerOverviewDTO,
   type DeliveryCustomersOverviewResponse,
+  type DeliveryRouteFilter,
   type MilkSession,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
@@ -44,6 +46,11 @@ import {
 } from '../../lib/offlineQueue';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
 
+function getDefaultRouteFilter(): 'morning' | 'evening' {
+  const istHour = new Date(Date.now() + 330 * 60_000).getUTCHours();
+  return istHour < 12 ? 'morning' : 'evening';
+}
+
 export default function DeliveryRouteScreen() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
@@ -64,13 +71,21 @@ export default function DeliveryRouteScreen() {
 
   // Add milk modal state
   const [selected, setSelected] = useState<DeliveryCustomerOverviewDTO | null>(null);
-  const [session, setSession] = useState<MilkSession>('morning');
+  const [session, setSession] = useState<MilkSession>(() => getDefaultRouteFilter());
+  const [routeFilter, setRouteFilter] = useState<DeliveryRouteFilter>(() =>
+    getDefaultRouteFilter(),
+  );
   const [quantityMl, setQuantityMl] = useState<number>(0);
   const [saving, setSaving] = useState(false);
 
   const loadOverview = useCallback(async () => {
     try {
-      const qs = new URLSearchParams({ month, page: '1', limit: '50' });
+      const qs = new URLSearchParams({
+        month,
+        page: '1',
+        limit: '50',
+        session: routeFilter,
+      });
       if (search.trim()) qs.set('q', search.trim());
       const res = await apiFetch<DeliveryCustomersOverviewResponse>(
         `/delivery/customers-overview?${qs.toString()}`,
@@ -82,7 +97,7 @@ export default function DeliveryRouteScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [month, search]);
+  }, [month, routeFilter, search]);
 
   const loadQueue = useCallback(async () => {
     const items = markExpiredItems(await readOfflineQueue(), getIstDate());
@@ -140,8 +155,9 @@ export default function DeliveryRouteScreen() {
 
   const handleOpenAdd = (customer: DeliveryCustomerOverviewDTO) => {
     setSelected(customer);
-    // Default to evening if morning is already recorded today
-    if (customer.todayMorningMl && !customer.todayEveningMl) {
+    if (routeFilter === 'morning' || routeFilter === 'evening') {
+      setSession(routeFilter);
+    } else if (customer.todayMorningMl && !customer.todayEveningMl) {
       setSession('evening');
     } else {
       setSession('morning');
@@ -333,13 +349,58 @@ export default function DeliveryRouteScreen() {
                 {formatLitres(overview?.todayTotalMl ?? 0)}
               </Text>
             </View>
-            <View style={styles.countBadge}>
-              <Text style={textStyle('label-md', lang, colors.primary)}>
-                {overview?.todayDeliveredCount ?? 0} {t('todayDelivered')}
-              </Text>
+            <View style={{ alignItems: 'flex-end', gap: 4 }}>
+              <View style={styles.countBadge}>
+                <Text style={textStyle('label-md', lang, colors.primary)}>
+                  {overview?.sessionDeliveredCount ?? overview?.todayDeliveredCount ?? 0}{' '}
+                  {t('todayDelivered')}
+                </Text>
+              </View>
+              {overview?.sessionPendingCount !== undefined ? (
+                <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                  {overview.sessionPendingCount} {t('pendingLabel')}
+                </Text>
+              ) : null}
             </View>
           </View>
         </Card>
+
+        {/* Morning / Evening / Both / All route filter */}
+        <View style={styles.filterRow}>
+          {DELIVERY_ROUTE_FILTERS.map((rf) => {
+            const active = routeFilter === rf;
+            const count = overview?.sessionCounts?.[rf];
+            const label =
+              rf === 'morning'
+                ? t('morning')
+                : rf === 'evening'
+                  ? t('evening')
+                  : rf === 'both'
+                    ? t('scheduleBoth')
+                    : t('allFilter');
+            return (
+              <Pressable
+                key={rf}
+                onPress={() => {
+                  setRouteFilter(rf);
+                  if (rf === 'morning' || rf === 'evening') setSession(rf);
+                }}
+                style={[styles.filterChip, active && styles.filterChipActive]}
+              >
+                <Text
+                  style={textStyle(
+                    'label-sm',
+                    lang,
+                    active ? colors['on-primary'] : colors['on-surface'],
+                  )}
+                >
+                  {label}
+                  {typeof count === 'number' ? ` (${count})` : ''}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         {/* Customer search */}
         <View style={styles.searchWrap}>
@@ -367,84 +428,130 @@ export default function DeliveryRouteScreen() {
           </Card>
         ) : (overview?.customers.length ?? 0) === 0 ? (
           <Card>
-            <EmptyState icon="people-outline" title={t('noCustomersFound')} />
+            <EmptyState
+              icon="people-outline"
+              title={
+                routeFilter !== 'all' && !search.trim()
+                  ? t('noCustomersInSession')
+                  : t('noCustomersFound')
+              }
+            />
+            {routeFilter !== 'all' ? (
+              <View style={{ marginTop: spacing['gutter-sm'], alignItems: 'center' }}>
+                <PrimaryButton
+                  label={t('viewAllCustomersBtn')}
+                  variant="outline"
+                  onPress={() => setRouteFilter('all')}
+                />
+              </View>
+            ) : null}
           </Card>
         ) : (
-          overview!.customers.map((customer) => {
+          overview!.customers.map((customer, index) => {
             const hasM = customer.todayMorningMl !== null && customer.todayMorningMl > 0;
             const hasE = customer.todayEveningMl !== null && customer.todayEveningMl > 0;
+            const groupKey = customer.deliverySchedule ?? 'unassigned';
+            const prevGroupKey =
+              index > 0
+                ? (overview!.customers[index - 1]!.deliverySchedule ?? 'unassigned')
+                : null;
+            const schedLabel =
+              groupKey === 'morning'
+                ? t('morning')
+                : groupKey === 'evening'
+                  ? t('evening')
+                  : groupKey === 'both'
+                    ? t('scheduleBoth')
+                    : t('scheduleUnassigned');
+            const distinctGroups = new Set(
+              overview!.customers.map((c) => c.deliverySchedule ?? 'unassigned'),
+            ).size;
+            const showGroupHeader =
+              (distinctGroups > 1 || routeFilter === 'all') && groupKey !== prevGroupKey;
             return (
-              <Card key={customer.id}>
-                <View style={styles.rowBetween}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-                      {customer.name}
-                    </Text>
-                    <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-                      {formatIndianPhone(customer.phone)}
-                    </Text>
+              <View key={customer.id} style={{ gap: spacing['gutter-xs'] }}>
+                {showGroupHeader ? (
+                  <Text
+                    style={[
+                      textStyle('label-sm', lang, colors['on-surface-variant']),
+                      { marginTop: index > 0 ? spacing['gutter-xs'] : 0, paddingHorizontal: 4 },
+                    ]}
+                  >
+                    {schedLabel.toUpperCase()}
+                  </Text>
+                ) : null}
+                <Card>
+                  <View style={styles.rowBetween}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+                        {customer.name}
+                      </Text>
+                      <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+                        {formatIndianPhone(customer.phone)} · {schedLabel}
+                      </Text>
+                    </View>
+                    <PrimaryButton
+                      label={t('recordMilk')}
+                      icon="add"
+                      onPress={() => handleOpenAdd(customer)}
+                      style={{ minHeight: 44, paddingHorizontal: 14 }}
+                    />
                   </View>
-                  <PrimaryButton
-                    label={t('recordMilk')}
-                    icon="add"
-                    onPress={() => handleOpenAdd(customer)}
-                    style={{ minHeight: 44, paddingHorizontal: 14 }}
-                  />
-                </View>
 
-                <View style={styles.sessionChips}>
-                  <View
-                    style={[
-                      styles.sessionPill,
-                      {
-                        backgroundColor: hasM
-                          ? colors['success-container']
-                          : colors['surface-container'],
-                      },
-                    ]}
-                  >
-                    <MaterialIcons
-                      name="wb-sunny"
-                      size={16}
-                      color={hasM ? colors['on-success-container'] : colors['on-surface-variant']}
-                    />
-                    <Text
-                      style={textStyle(
-                        'label-sm',
-                        lang,
-                        hasM ? colors['on-success-container'] : colors['on-surface-variant'],
-                      )}
+                  <View style={styles.sessionChips}>
+                    <View
+                      style={[
+                        styles.sessionPill,
+                        {
+                          backgroundColor: hasM
+                            ? colors['success-container']
+                            : colors['surface-container'],
+                        },
+                      ]}
                     >
-                      {t('morning')}: {hasM ? formatLitres(customer.todayMorningMl!) : '—'}
-                    </Text>
-                  </View>
-                  <View
-                    style={[
-                      styles.sessionPill,
-                      {
-                        backgroundColor: hasE
-                          ? colors['success-container']
-                          : colors['surface-container'],
-                      },
-                    ]}
-                  >
-                    <MaterialIcons
-                      name="dark-mode"
-                      size={16}
-                      color={hasE ? colors['on-success-container'] : colors['on-surface-variant']}
-                    />
-                    <Text
-                      style={textStyle(
-                        'label-sm',
-                        lang,
-                        hasE ? colors['on-success-container'] : colors['on-surface-variant'],
-                      )}
+                      <MaterialIcons
+                        name="wb-sunny"
+                        size={16}
+                        color={hasM ? colors['on-success-container'] : colors['on-surface-variant']}
+                      />
+                      <Text
+                        style={textStyle(
+                          'label-sm',
+                          lang,
+                          hasM ? colors['on-success-container'] : colors['on-surface-variant'],
+                        )}
+                      >
+                        {t('morning')}: {hasM ? formatLitres(customer.todayMorningMl!) : '—'}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.sessionPill,
+                        {
+                          backgroundColor: hasE
+                            ? colors['success-container']
+                            : colors['surface-container'],
+                        },
+                      ]}
                     >
-                      {t('evening')}: {hasE ? formatLitres(customer.todayEveningMl!) : '—'}
-                    </Text>
+                      <MaterialIcons
+                        name="dark-mode"
+                        size={16}
+                        color={hasE ? colors['on-success-container'] : colors['on-surface-variant']}
+                      />
+                      <Text
+                        style={textStyle(
+                          'label-sm',
+                          lang,
+                          hasE ? colors['on-success-container'] : colors['on-surface-variant'],
+                        )}
+                      >
+                        {t('evening')}: {hasE ? formatLitres(customer.todayEveningMl!) : '—'}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              </Card>
+                </Card>
+              </View>
             );
           })
         )}
@@ -595,6 +702,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: spacing['gutter-md'],
     gap: spacing['gutter-sm'],
+  },
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing['gutter-xs'],
+  },
+  filterChip: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors['surface-container'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   searchInput: {
     flex: 1,

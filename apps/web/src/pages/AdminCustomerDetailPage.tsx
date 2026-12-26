@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  DELIVERY_SCHEDULES,
   MILK_QUICK_QUANTITIES_ML,
   formatBusinessDate,
   formatIndianPhone,
@@ -19,6 +20,7 @@ import {
   type CustomerMilkEntriesResponse,
   type CustomerPaymentDTO,
   type CustomerPaymentsResponse,
+  type DeliverySchedule,
   type MilkEntryDTO,
   type MilkSession,
   type PaymentMethod,
@@ -92,6 +94,24 @@ export default function AdminCustomerDetailPage() {
 
   // Receipt modal
   const [receipt, setReceipt] = useState<ReceiptDTO | null>(null);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+
+  const handleUpdateSchedule = async (next: DeliverySchedule) => {
+    if (!person || savingSchedule || person.deliverySchedule === next) return;
+    setSavingSchedule(true);
+    try {
+      const res = await apiFetch<{ person: PersonSummary }>(`/admin/people/${person.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ deliverySchedule: next }),
+      });
+      setPerson(res.person);
+      showToast(t('scheduleUpdatedMsg'));
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Failed to update delivery session', true);
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
 
   const showToast = useCallback((text: string, isError = false) => {
     setToast({ text, isError });
@@ -525,6 +545,40 @@ export default function AdminCustomerDetailPage() {
                   <p className="font-body text-body-md text-on-surface-variant tabular-nums">
                     {formatIndianPhone(person.phone)}
                   </p>
+                  <div className="flex flex-wrap items-center gap-gutter-xs pt-1">
+                    <span className="font-label text-label-sm text-on-surface-variant mr-1">
+                      {t('deliveryScheduleLabel')}:
+                    </span>
+                    {DELIVERY_SCHEDULES.map((sched) => {
+                      const active = person.deliverySchedule === sched;
+                      const label =
+                        sched === 'morning'
+                          ? t('morning')
+                          : sched === 'evening'
+                            ? t('evening')
+                            : t('scheduleBoth');
+                      return (
+                        <button
+                          key={sched}
+                          type="button"
+                          disabled={savingSchedule}
+                          onClick={() => void handleUpdateSchedule(sched)}
+                          className={
+                            active
+                              ? 'min-h-[34px] px-3 rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-60'
+                              : 'min-h-[34px] px-3 rounded-full bg-surface-container text-on-surface border border-outline-variant hover:border-primary font-label text-label-sm disabled:opacity-60'
+                          }
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                    {!person.deliverySchedule && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm">
+                        {t('scheduleUnassigned')}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 

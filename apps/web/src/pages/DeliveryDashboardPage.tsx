@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  DELIVERY_ROUTE_FILTERS,
   MILK_QUICK_QUANTITIES_ML,
   formatBusinessDate,
   formatIndianPhone,
@@ -16,6 +17,7 @@ import {
   type CustomerPaymentsResponse,
   type DeliveryCustomerOverviewDTO,
   type DeliveryCustomersOverviewResponse,
+  type DeliveryRouteFilter,
   type MilkSession,
   type PaymentMethod,
   getInitials,
@@ -76,6 +78,11 @@ function writeOfflineQueue(items: OfflineDeliveryItem[]): void {
   }
 }
 
+function getDefaultRouteFilter(): 'morning' | 'evening' {
+  const istHour = new Date(Date.now() + 330 * 60_000).getUTCHours();
+  return istHour < 12 ? 'morning' : 'evening';
+}
+
 export default function DeliveryDashboardPage() {
   const { user, logout, updateLanguagePreference } = useAuth();
   const { lang, setLang, t } = useLanguage();
@@ -91,7 +98,10 @@ export default function DeliveryDashboardPage() {
   const [month, setMonth] = useState(getIstMonth());
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [session, setSession] = useState<MilkSession>('morning');
+  const [session, setSession] = useState<MilkSession>(() => getDefaultRouteFilter());
+  const [routeFilter, setRouteFilter] = useState<DeliveryRouteFilter>(() =>
+    getDefaultRouteFilter(),
+  );
   const [quantityMl, setQuantityMl] = useState<number>(0);
   const [selectedCustomer, setSelectedCustomer] = useState<DeliveryCustomerOverviewDTO | null>(
     null,
@@ -199,6 +209,7 @@ export default function DeliveryDashboardPage() {
         month,
         page: String(page),
         limit: '30',
+        session: routeFilter,
       });
       if (search.trim()) qs.set('q', search.trim());
       const res = await withSlowConnectingHint(() =>
@@ -212,7 +223,7 @@ export default function DeliveryDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [month, page, search, showToast, withSlowConnectingHint]);
+  }, [month, page, routeFilter, search, showToast, withSlowConnectingHint]);
 
   const loadPayments = useCallback(async () => {
     if (!user) return;
@@ -602,6 +613,20 @@ export default function DeliveryDashboardPage() {
                       {overview?.todayDeliveredCount ?? 0} {t('householdsLabel')} ·{' '}
                       {formatLitres(overview?.todayTotalMl ?? 0)}
                     </p>
+                    {overview?.sessionDeliveredCount !== undefined &&
+                      overview?.sessionPendingCount !== undefined && (
+                        <p className="font-body text-label-sm text-on-surface-variant tabular-nums mt-0.5">
+                          {routeFilter === 'morning'
+                            ? t('morning')
+                            : routeFilter === 'evening'
+                              ? t('evening')
+                              : routeFilter === 'both'
+                                ? t('scheduleBoth')
+                                : t('allFilter')}
+                          : {overview.sessionDeliveredCount} {t('savedLabel')} ·{' '}
+                          {overview.sessionPendingCount} {t('pendingLabel')}
+                        </p>
+                      )}
                   </div>
                 </div>
 
@@ -721,6 +746,48 @@ export default function DeliveryDashboardPage() {
 
               {/* Searchable Customer Picker */}
               <section className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+                <div
+                  className="flex flex-wrap items-center gap-gutter-xs"
+                  role="tablist"
+                  aria-label={t('deliveryScheduleLabel')}
+                >
+                  {DELIVERY_ROUTE_FILTERS.map((rf) => {
+                    const active = routeFilter === rf;
+                    const count = overview?.sessionCounts?.[rf];
+                    const label =
+                      rf === 'morning'
+                        ? t('morning')
+                        : rf === 'evening'
+                          ? t('evening')
+                          : rf === 'both'
+                            ? t('scheduleBoth')
+                            : t('allFilter');
+                    return (
+                      <button
+                        key={rf}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setRouteFilter(rf);
+                          setPage(1);
+                          if (rf === 'morning' || rf === 'evening') {
+                            setSession(rf);
+                          }
+                        }}
+                        className={
+                          active
+                            ? 'min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md whitespace-nowrap'
+                            : 'min-h-[40px] px-4 rounded-full bg-surface-container text-on-surface border border-outline-variant hover:border-primary font-label text-label-md whitespace-nowrap'
+                        }
+                      >
+                        {label}
+                        {typeof count === 'number' ? ` (${count})` : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
                   <h2 className="font-headline text-title-lg text-on-surface">
                     {t('activeCustomers')} ({overview?.total ?? 0})
@@ -742,50 +809,107 @@ export default function DeliveryDashboardPage() {
                     {t('loadingCustomers')}
                   </p>
                 ) : (overview?.customers.length ?? 0) === 0 ? (
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    {t('noCustomersMatch')}
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
-                    {overview!.customers.map((c) => {
-                      const sessionMl =
-                        session === 'morning' ? c.todayMorningMl : c.todayEveningMl;
-                      const alreadyDelivered = sessionMl !== null;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedCustomer(c);
-                            setQuantityMl(0);
-                          }}
-                          className={`min-h-[64px] p-gutter-md rounded-md border flex items-center justify-between gap-gutter-sm text-left transition-colors ${
-                            alreadyDelivered
-                              ? 'bg-surface-container-low border-outline-variant'
-                              : 'bg-surface-container-lowest border-outline-variant hover:bg-surface-container hover:border-primary'
-                          }`}
-                        >
-                          <div className="min-w-0">
-                            <p className="font-headline text-title-md text-on-surface truncate">
-                              {c.name}
-                            </p>
-                            <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                              {formatIndianPhone(c.phone)}
-                            </p>
-                          </div>
-                          {alreadyDelivered ? (
-                            <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0 tabular-nums">
-                              {formatLitres(sessionMl)} {t('savedLabel')}
-                            </span>
-                          ) : (
-                            <span className="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">
-                              {t('pendingLabel')}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      {routeFilter !== 'all' && !search.trim()
+                        ? t('noCustomersInSession')
+                        : t('noCustomersMatch')}
+                    </p>
+                    {routeFilter !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRouteFilter('all');
+                          setPage(1);
+                        }}
+                        className="min-h-[38px] px-4 rounded-full bg-surface-container border border-outline-variant hover:border-primary font-label text-label-sm text-primary"
+                      >
+                        {t('viewAllCustomersBtn')}
+                      </button>
+                    )}
                   </div>
+                ) : (
+                  (() => {
+                    const groups: Array<{
+                      key: string;
+                      label: string;
+                      items: DeliveryCustomerOverviewDTO[];
+                    }> = [];
+                    for (const c of overview!.customers) {
+                      const key = c.deliverySchedule ?? 'unassigned';
+                      const label =
+                        key === 'morning'
+                          ? t('morning')
+                          : key === 'evening'
+                            ? t('evening')
+                            : key === 'both'
+                              ? t('scheduleBoth')
+                              : t('scheduleUnassigned');
+                      const last = groups[groups.length - 1];
+                      if (last && last.key === key) {
+                        last.items.push(c);
+                      } else {
+                        groups.push({ key, label, items: [c] });
+                      }
+                    }
+                    const showHeaders = groups.length > 1 || routeFilter === 'all';
+                    return (
+                      <div className="flex flex-col gap-gutter-md">
+                        {groups.map((group) => (
+                          <div key={group.key} className="flex flex-col gap-gutter-xs">
+                            {showHeaders && (
+                              <h3 className="font-label text-label-sm text-on-surface-variant uppercase tracking-wide px-1">
+                                {group.label} ({group.items.length})
+                              </h3>
+                            )}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-sm">
+                              {group.items.map((c) => {
+                                const sessionMl =
+                                  session === 'morning' ? c.todayMorningMl : c.todayEveningMl;
+                                const alreadyDelivered = sessionMl !== null;
+                                return (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedCustomer(c);
+                                      setQuantityMl(0);
+                                      if (routeFilter === 'morning' || routeFilter === 'evening') {
+                                        setSession(routeFilter);
+                                      }
+                                    }}
+                                    className={`min-h-[64px] p-gutter-md rounded-md border flex items-center justify-between gap-gutter-sm text-left transition-colors ${
+                                      alreadyDelivered
+                                        ? 'bg-surface-container-low border-outline-variant'
+                                        : 'bg-surface-container-lowest border-outline-variant hover:bg-surface-container hover:border-primary'
+                                    }`}
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="font-headline text-title-md text-on-surface truncate">
+                                        {c.name}
+                                      </p>
+                                      <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                                        {formatIndianPhone(c.phone)} · {group.label}
+                                      </p>
+                                    </div>
+                                    {alreadyDelivered ? (
+                                      <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0 tabular-nums">
+                                        {formatLitres(sessionMl)} {t('savedLabel')}
+                                      </span>
+                                    ) : (
+                                      <span className="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">
+                                        {t('pendingLabel')}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()
                 )}
 
                 {totalPages > 1 && (

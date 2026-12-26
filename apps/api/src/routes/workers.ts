@@ -344,12 +344,17 @@ workersRouter.get(
   async (req, res, next) => {
     try {
       const todayIst = getIstDate();
-      const { month: rawMonth, q, page, limit } =
+      const { month: rawMonth, session: routeSession, q, page, limit } =
         req.query as unknown as DeliveryCustomersOverviewQuery;
       const month = rawMonth ?? getIstMonth();
 
       const allActiveFilter: Record<string, unknown> = { role: 'customer', isActive: true };
       const searchFilter: Record<string, unknown> = { ...allActiveFilter };
+      if (routeSession === 'morning' || routeSession === 'evening') {
+        searchFilter.deliverySchedule = { $in: [routeSession, 'both'] };
+      } else if (routeSession === 'both') {
+        searchFilter.deliverySchedule = 'both';
+      }
       if (q) {
         const escaped = escapeRegex(q);
         const digits = extractPhoneDigits(q);
@@ -363,33 +368,132 @@ workersRouter.get(
         searchFilter.$or = orClauses;
       }
 
-      const [total, pageCustomers, allActiveTodayAgg] = await Promise.all([
-        UserModel.countDocuments(searchFilter).exec(),
-        UserModel.find(searchFilter)
-          .select('_id name phone')
-          .sort({ name: 1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
-          .lean<{ _id: Types.ObjectId; name: string; phone: string }[]>()
-          .exec(),
-        CustomerMilkEntryModel.aggregate<{
-          _id: null;
-          totalMl: number;
-          deliveredCustomerIds: Types.ObjectId[];
-        }>([
-          { $match: { date: todayIst } },
-          {
-            $group: {
-              _id: null,
-              totalMl: { $sum: '$quantityMl' },
-              deliveredCustomerIds: { $addToSet: '$customerId' },
+      const scheduleRankBranches =
+        routeSession === 'morning'
+          ? [
+              { case: { $eq: ['$deliverySchedule', 'morning'] }, then: 0 },
+              { case: { $eq: ['$deliverySchedule', 'both'] }, then: 1 },
+            ]
+          : routeSession === 'evening'
+            ? [
+                { case: { $eq: ['$deliverySchedule', 'evening'] }, then: 0 },
+                { case: { $eq: ['$deliverySchedule', 'both'] }, then: 1 },
+              ]
+            : [
+                { case: { $eq: ['$deliverySchedule', 'morning'] }, then: 0 },
+                { case: { $eq: ['$deliverySchedule', 'evening'] }, then: 1 },
+                { case: { $eq: ['$deliverySchedule', 'both'] }, then: 2 },
+              ];
+
+      const [total, pageCustomers, allActiveTodayAgg, scheduleCountsAgg, allActiveCustomers] =
+        await Promise.all([
+          UserModel.countDocuments(searchFilter).exec(),
+          UserModel.aggregate<{
+            _id: Types.ObjectId;
+            name: string;
+            phone: string;
+            deliverySchedule?: 'morning' | 'evening' | 'both' | null;
+          }>([
+            { $match: searchFilter },
+            {
+              $addFields: {
+                scheduleRank: {
+                  $switch: {
+                    branches: scheduleRankBranches,
+                    default: 3, // Unassigned last on Delivery route All view
+                  },
+                },
+              },
             },
-          },
-        ]).exec(),
-      ]);
+            { $sort: { scheduleRank: 1, name: 1 } },
+            { $skip: (page - 1) * limit },
+            { $limit: limit },
+            { $project: { _id: 1, name: 1, phone: 1, deliverySchedule: 1 } },
+          ]).exec(),
+          CustomerMilkEntryModel.aggregate<{
+            _id: null;
+            totalMl: number;
+            deliveredCustomerIds: Types.ObjectId[];
+            morningCustomerIds: Types.ObjectId[];
+            eveningCustomerIds: Types.ObjectId[];
+          }>([
+            { $match: { date: todayIst } },
+            {
+              $group: {
+                _id: null,
+                totalMl: { $sum: '$quantityMl' },
+                deliveredCustomerIds: { $addToSet: '$customerId' },
+                morningCustomerIds: {
+                  $addToSet: {
+                    $cond: [{ $eq: ['$session', 'morning'] }, '$customerId', '$$REMOVE'],
+                  },
+                },
+                eveningCustomerIds: {
+                  $addToSet: {
+                    $cond: [{ $eq: ['$session', 'evening'] }, '$customerId', '$$REMOVE'],
+                  },
+                },
+              },
+            },
+          ]).exec(),
+          UserModel.aggregate<{ _id: 'morning' | 'evening' | 'both' | null; count: number }>([
+            { $match: allActiveFilter },
+            { $group: { _id: { $ifNull: ['$deliverySchedule', null] }, count: { $sum: 1 } } },
+          ]).exec(),
+          UserModel.find(allActiveFilter)
+            .select('_id deliverySchedule')
+            .lean<{ _id: Types.ObjectId; deliverySchedule?: 'morning' | 'evening' | 'both' | null }[]>()
+            .exec(),
+        ]);
 
       const todayTotalMl = allActiveTodayAgg[0]?.totalMl ?? 0;
-      const todayDeliveredCount = allActiveTodayAgg[0]?.deliveredCustomerIds?.length ?? 0;
+      const deliveredAnySet = new Set(
+        (allActiveTodayAgg[0]?.deliveredCustomerIds ?? []).map((id) => id.toString()),
+      );
+      const deliveredMorningSet = new Set(
+        (allActiveTodayAgg[0]?.morningCustomerIds ?? []).map((id) => id.toString()),
+      );
+      const deliveredEveningSet = new Set(
+        (allActiveTodayAgg[0]?.eveningCustomerIds ?? []).map((id) => id.toString()),
+      );
+      const todayDeliveredCount = deliveredAnySet.size;
+
+      const countBySched = new Map<string, number>();
+      for (const row of scheduleCountsAgg) {
+        countBySched.set(row._id ?? 'unassigned', row.count);
+      }
+      const morningOnlyCount = countBySched.get('morning') ?? 0;
+      const eveningOnlyCount = countBySched.get('evening') ?? 0;
+      const bothCount = countBySched.get('both') ?? 0;
+      const sessionCounts = {
+        morning: morningOnlyCount + bothCount,
+        evening: eveningOnlyCount + bothCount,
+        both: bothCount,
+        all: allActiveCustomers.length,
+      };
+
+      const targetGroup = allActiveCustomers.filter((c) => {
+        if (routeSession === 'morning') {
+          return c.deliverySchedule === 'morning' || c.deliverySchedule === 'both';
+        }
+        if (routeSession === 'evening') {
+          return c.deliverySchedule === 'evening' || c.deliverySchedule === 'both';
+        }
+        if (routeSession === 'both') {
+          return c.deliverySchedule === 'both';
+        }
+        return true;
+      });
+      const sessionDeliveredCount = targetGroup.filter((c) => {
+        const idStr = c._id.toString();
+        if (routeSession === 'morning') return deliveredMorningSet.has(idStr);
+        if (routeSession === 'evening') return deliveredEveningSet.has(idStr);
+        if (routeSession === 'both') {
+          return deliveredMorningSet.has(idStr) && deliveredEveningSet.has(idStr);
+        }
+        return deliveredAnySet.has(idStr);
+      }).length;
+      const sessionPendingCount = Math.max(0, targetGroup.length - sessionDeliveredCount);
 
       if (pageCustomers.length === 0) {
         const empty: DeliveryCustomersOverviewResponse = {
@@ -397,6 +501,9 @@ workersRouter.get(
           month,
           todayDeliveredCount,
           todayTotalMl,
+          sessionDeliveredCount,
+          sessionPendingCount,
+          sessionCounts,
           total,
           page,
           limit,
@@ -462,6 +569,7 @@ workersRouter.get(
           id: key,
           name: c.name,
           phone: c.phone,
+          deliverySchedule: c.deliverySchedule ?? null,
           todayMorningMl: today.morning,
           todayEveningMl: today.evening,
           billFinalAmountPaise: billFinal,
@@ -477,6 +585,9 @@ workersRouter.get(
         month,
         todayDeliveredCount,
         todayTotalMl,
+        sessionDeliveredCount,
+        sessionPendingCount,
+        sessionCounts,
         total,
         page,
         limit,

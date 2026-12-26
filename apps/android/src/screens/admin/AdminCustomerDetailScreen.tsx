@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
+  DELIVERY_SCHEDULES,
   formatBusinessDate,
   formatIndianPhone,
   formatInr,
@@ -24,6 +25,7 @@ import {
   type CustomerMilkEntriesResponse,
   type CustomerPaymentDTO,
   type CustomerPaymentsResponse,
+  type DeliverySchedule,
   type MilkEntryDTO,
   type PaymentMethod,
   type PersonSummary,
@@ -63,7 +65,7 @@ function mapBillStatus(status: BillDTO['paymentStatus'] | null | undefined): Sta
 
 export default function AdminCustomerDetailScreen({ route, navigation }: Props) {
   const { customerId, initialName } = route.params;
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const [month, setMonth] = useState(getIstMonth());
 
   const [person, setPerson] = useState<PersonSummary | null>(null);
@@ -76,6 +78,27 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
     null,
   );
   const [actionBusy, setActionBusy] = useState(false);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+
+  const handleUpdateSchedule = async (next: DeliverySchedule) => {
+    if (!person || savingSchedule || person.deliverySchedule === next) return;
+    setSavingSchedule(true);
+    try {
+      const res = await apiFetch<{ person: PersonSummary }>(`/admin/people/${person.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ deliverySchedule: next }),
+      });
+      setPerson(res.person);
+      setToast({ tone: 'success', text: t('scheduleUpdatedMsg') });
+    } catch (err) {
+      setToast({
+        tone: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to update delivery session.',
+      });
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
 
   // Modals
   const [menuOpen, setMenuOpen] = useState(false);
@@ -391,6 +414,59 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
         </View>
 
         {toast ? <Banner tone={toast.tone} text={toast.text} /> : null}
+
+        {person ? (
+          <Card>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                {t('deliveryScheduleLabel')}
+              </Text>
+              {!person.deliverySchedule ? (
+                <View
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 3,
+                    borderRadius: borderRadius.full,
+                    backgroundColor: colors['accent-container'],
+                  }}
+                >
+                  <Text style={textStyle('label-sm', lang, colors['on-accent-container'])}>
+                    {t('scheduleUnassigned')}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <View style={styles.qtyRow}>
+              {DELIVERY_SCHEDULES.map((sched) => {
+                const active = person.deliverySchedule === sched;
+                const label =
+                  sched === 'morning'
+                    ? t('morning')
+                    : sched === 'evening'
+                      ? t('evening')
+                      : t('scheduleBoth');
+                return (
+                  <Pressable
+                    key={sched}
+                    disabled={savingSchedule}
+                    onPress={() => void handleUpdateSchedule(sched)}
+                    style={[styles.qtyBtn, { flex: 1, alignItems: 'center' }, active && styles.qtyBtnActive]}
+                  >
+                    <Text
+                      style={textStyle(
+                        'label-md',
+                        lang,
+                        active ? colors['on-primary'] : colors['on-surface'],
+                      )}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+        ) : null}
 
         {/* Summary Cards */}
         <View style={styles.summaryGrid}>

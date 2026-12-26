@@ -159,12 +159,33 @@ adminPeopleRouter.get(
       if (status === 'deactivated') countMatch.isActive = false;
 
       const [items, total, roleAgg] = await Promise.all([
-        UserModel.find(filter)
-          .sort({ isActive: -1, name: 1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
-          .lean<UserLean[]>()
-          .exec(),
+        role === 'customer'
+          ? UserModel.aggregate<UserLean>([
+              { $match: filter },
+              {
+                $addFields: {
+                  scheduleRank: {
+                    $switch: {
+                      branches: [
+                        { case: { $eq: ['$deliverySchedule', 'morning'] }, then: 1 },
+                        { case: { $eq: ['$deliverySchedule', 'evening'] }, then: 2 },
+                        { case: { $eq: ['$deliverySchedule', 'both'] }, then: 3 },
+                      ],
+                      default: 0, // Unassigned at top for Admin
+                    },
+                  },
+                },
+              },
+              { $sort: { isActive: -1, scheduleRank: 1, name: 1 } },
+              { $skip: (page - 1) * limit },
+              { $limit: limit },
+            ]).exec()
+          : UserModel.find(filter)
+              .sort({ isActive: -1, name: 1 })
+              .skip((page - 1) * limit)
+              .limit(limit)
+              .lean<UserLean[]>()
+              .exec(),
         UserModel.countDocuments(filter).exec(),
         UserModel.aggregate<{ _id: ManageableRole; count: number }>([
           { $match: countMatch },
@@ -244,6 +265,8 @@ adminPeopleRouter.post(
               isActive: true,
               mustChangePassword: true,
               preferredLanguage: 'en',
+              deliverySchedule:
+                input.role === 'customer' ? (input.deliverySchedule ?? null) : null,
               tokenVersion: 0,
               createdBy: admin._id,
               updatedBy: admin._id,
@@ -351,6 +374,14 @@ adminPeopleRouter.patch(
 
       if (body.name !== undefined) {
         user.name = body.name;
+      }
+      if (body.deliverySchedule !== undefined) {
+        if (user.role !== 'customer') {
+          throw new HttpError(400, 'Delivery session can only be set for customers', {
+            code: 'INVALID_ROLE_FOR_SCHEDULE',
+          });
+        }
+        user.deliverySchedule = body.deliverySchedule;
       }
       user.updatedBy = admin._id;
       await user.save();
