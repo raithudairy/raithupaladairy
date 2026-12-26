@@ -885,8 +885,13 @@ export default function DeliveryDashboardPage() {
                                     }`}
                                   >
                                     <div className="min-w-0">
-                                      <p className="font-headline text-title-md text-on-surface truncate">
-                                        {c.name}
+                                      <p className="font-headline text-title-md text-on-surface truncate flex items-center gap-1.5">
+                                        {c.customerCode && (
+                                          <span className="px-2 py-0.5 rounded-md bg-secondary-container text-on-secondary-container font-label text-label-sm tabular-nums shrink-0">
+                                            {c.customerCode}
+                                          </span>
+                                        )}
+                                        <span className="truncate">{c.name}</span>
                                       </p>
                                       <p className="font-body text-body-md text-on-surface-variant tabular-nums">
                                         {formatIndianPhone(c.phone)} · {group.label}

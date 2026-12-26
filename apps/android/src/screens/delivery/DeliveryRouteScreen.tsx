@@ -483,9 +483,25 @@ export default function DeliveryRouteScreen() {
                 <Card>
                   <View style={styles.rowBetween}>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-                        {customer.name}
-                      </Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        {customer.customerCode ? (
+                          <View
+                            style={{
+                              paddingHorizontal: 8,
+                              paddingVertical: 2,
+                              borderRadius: borderRadius.sm,
+                              backgroundColor: colors['secondary-container'],
+                            }}
+                          >
+                            <Text style={textStyle('label-sm', lang, colors['on-secondary-container'])}>
+                              {customer.customerCode}
+                            </Text>
+                          </View>
+                        ) : null}
+                        <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+                          {customer.name}
+                        </Text>
+                      </View>
                       <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
                         {formatIndianPhone(customer.phone)} · {schedLabel}
                       </Text>

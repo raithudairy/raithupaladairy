@@ -361,6 +361,7 @@ workersRouter.get(
         const orClauses: Record<string, unknown>[] = [
           { name: { $regex: escaped, $options: 'i' } },
           { phone: { $regex: escaped, $options: 'i' } },
+          { customerCode: { $regex: escaped, $options: 'i' } },
         ];
         if (digits.length > 0) {
           orClauses.push({ phone: { $regex: digits } });
@@ -392,6 +393,7 @@ workersRouter.get(
             _id: Types.ObjectId;
             name: string;
             phone: string;
+            customerCode?: string | null;
             deliverySchedule?: 'morning' | 'evening' | 'both' | null;
           }>([
             { $match: searchFilter },
@@ -403,13 +405,27 @@ workersRouter.get(
                     default: 3, // Unassigned last on Delivery route All view
                   },
                 },
+                hasCodeRank: {
+                  $cond: [
+                    {
+                      $and: [
+                        { $ne: ['$customerCode', null] },
+                        { $ne: ['$customerCode', ''] },
+                      ],
+                    },
+                    0,
+                    1,
+                  ],
+                },
               },
             },
-            { $sort: { scheduleRank: 1, name: 1 } },
+            { $sort: { scheduleRank: 1, hasCodeRank: 1, customerCode: 1, name: 1 } },
             { $skip: (page - 1) * limit },
             { $limit: limit },
-            { $project: { _id: 1, name: 1, phone: 1, deliverySchedule: 1 } },
-          ]).exec(),
+            { $project: { _id: 1, name: 1, phone: 1, customerCode: 1, deliverySchedule: 1 } },
+          ])
+            .collation({ locale: 'en', numericOrdering: true })
+            .exec(),
           CustomerMilkEntryModel.aggregate<{
             _id: null;
             totalMl: number;
@@ -569,6 +585,7 @@ workersRouter.get(
           id: key,
           name: c.name,
           phone: c.phone,
+          customerCode: c.customerCode ?? null,
           deliverySchedule: c.deliverySchedule ?? null,
           todayMorningMl: today.morning,
           todayEveningMl: today.evening,

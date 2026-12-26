@@ -79,6 +79,39 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
   );
   const [actionBusy, setActionBusy] = useState(false);
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [customerCodeInput, setCustomerCodeInput] = useState('');
+  const [savingCode, setSavingCode] = useState(false);
+
+  useEffect(() => {
+    setCustomerCodeInput(person?.customerCode ?? '');
+  }, [person?.id, person?.customerCode]);
+
+  const handleSaveCustomerCode = async (override?: string | null) => {
+    if (!person || savingCode) return;
+    const raw = override !== undefined ? override : customerCodeInput;
+    const normalized = raw === null ? null : raw.trim().toUpperCase() || null;
+    if (normalized === (person.customerCode ?? null)) return;
+    setSavingCode(true);
+    try {
+      const res = await apiFetch<{ person: PersonSummary }>(`/admin/people/${person.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ customerCode: normalized }),
+      });
+      setPerson(res.person);
+      setCustomerCodeInput(res.person.customerCode ?? '');
+      setToast({
+        tone: 'success',
+        text: normalized ? t('customerIdUpdatedMsg') : t('customerIdClearedMsg'),
+      });
+    } catch (err) {
+      setToast({
+        tone: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to update Customer ID.',
+      });
+    } finally {
+      setSavingCode(false);
+    }
+  };
 
   const handleUpdateSchedule = async (next: DeliverySchedule) => {
     if (!person || savingSchedule || person.deliverySchedule === next) return;
@@ -417,6 +450,34 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
 
         {person ? (
           <Card>
+            <View style={{ gap: 8, marginBottom: 12 }}>
+              <TextField
+                label={t('customerIdLabel')}
+                value={customerCodeInput}
+                onChangeText={(v) => setCustomerCodeInput(v.toUpperCase())}
+                placeholder={t('customerIdPlaceholder')}
+                autoCapitalize="characters"
+                maxLength={20}
+              />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <PrimaryButton
+                  label={t('commonSave')}
+                  onPress={() => void handleSaveCustomerCode()}
+                  loading={savingCode}
+                  disabled={(customerCodeInput.trim().toUpperCase() || null) === (person.customerCode ?? null)}
+                  style={{ flex: 1, minHeight: 40 }}
+                />
+                {person.customerCode ? (
+                  <PrimaryButton
+                    label={t('resetBtn')}
+                    variant="outline"
+                    onPress={() => void handleSaveCustomerCode(null)}
+                    disabled={savingCode}
+                    style={{ minHeight: 40, paddingHorizontal: 16 }}
+                  />
+                ) : null}
+              </View>
+            </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
               <Text style={textStyle('label-md', lang, colors['on-surface'])}>
                 {t('deliveryScheduleLabel')}

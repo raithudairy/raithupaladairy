@@ -72,6 +72,7 @@ export default function AdminPeopleScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [newCompRupees, setNewCompRupees] = useState('');
   const [newSchedule, setNewSchedule] = useState<DeliverySchedule | null>(null);
+  const [newCustomerCode, setNewCustomerCode] = useState('');
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
 
@@ -106,6 +107,7 @@ export default function AdminPeopleScreen() {
     setNewPassword('');
     setNewCompRupees('');
     setNewSchedule(null);
+    setNewCustomerCode('');
     setAddError(null);
     setAddOpen(true);
   };
@@ -121,6 +123,7 @@ export default function AdminPeopleScreen() {
 
     if (role === 'customer') {
       payload.deliverySchedule = newSchedule;
+      payload.customerCode = newCustomerCode.trim() ? newCustomerCode.trim().toUpperCase() : null;
     } else if (role === 'grazing') {
       const paise = formatRupeeInputToPaise(newCompRupees);
       if (paise === null) {
@@ -310,9 +313,25 @@ export default function AdminPeopleScreen() {
               <Card>
                 <View style={styles.rowBetween}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={textStyle('title-md', lang, colors['on-surface'])}>
-                      {person.name}
-                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {person.role === 'customer' && person.customerCode ? (
+                        <View
+                          style={{
+                            paddingHorizontal: 8,
+                            paddingVertical: 2,
+                            borderRadius: borderRadius.sm,
+                            backgroundColor: colors['secondary-container'],
+                          }}
+                        >
+                          <Text style={textStyle('label-sm', lang, colors['on-secondary-container'])}>
+                            {person.customerCode}
+                          </Text>
+                        </View>
+                      ) : null}
+                      <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+                        {person.name}
+                      </Text>
+                    </View>
                     <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
                       {formatIndianPhone(person.phone)}
                       {person.role === 'grazing' && person.dailyWagePaise != null
@@ -387,7 +406,15 @@ export default function AdminPeopleScreen() {
           />
 
           {role === 'customer' ? (
-            <View style={{ gap: 6 }}>
+            <View style={{ gap: 10 }}>
+              <TextField
+                label={t('customerIdLabel')}
+                value={newCustomerCode}
+                onChangeText={(v) => setNewCustomerCode(v.toUpperCase())}
+                placeholder={t('customerIdPlaceholder')}
+                autoCapitalize="characters"
+                maxLength={20}
+              />
               <Text style={textStyle('label-md', lang, colors['on-surface'])}>
                 {t('deliveryScheduleLabel')}
               </Text>

@@ -145,6 +145,7 @@ adminPeopleRouter.get(
         const orClauses: QueryFilter<IUser>[] = [
           { name: { $regex: escaped, $options: 'i' } },
           { phone: { $regex: escaped, $options: 'i' } },
+          { customerCode: { $regex: escaped, $options: 'i' } },
         ];
         if (digits.length > 0) {
           orClauses.push({ phone: { $regex: digits } });
@@ -174,12 +175,26 @@ adminPeopleRouter.get(
                       default: 0, // Unassigned at top for Admin
                     },
                   },
+                  hasCodeRank: {
+                    $cond: [
+                      {
+                        $and: [
+                          { $ne: ['$customerCode', null] },
+                          { $ne: ['$customerCode', ''] },
+                        ],
+                      },
+                      0,
+                      1,
+                    ],
+                  },
                 },
               },
-              { $sort: { isActive: -1, scheduleRank: 1, name: 1 } },
+              { $sort: { isActive: -1, scheduleRank: 1, hasCodeRank: 1, customerCode: 1, name: 1 } },
               { $skip: (page - 1) * limit },
               { $limit: limit },
-            ]).exec()
+            ])
+              .collation({ locale: 'en', numericOrdering: true })
+              .exec()
           : UserModel.find(filter)
               .sort({ isActive: -1, name: 1 })
               .skip((page - 1) * limit)
@@ -251,6 +266,19 @@ adminPeopleRouter.post(
         });
       }
 
+      const customerCodeToSave =
+        input.role === 'customer' ? (input.customerCode ?? null) : null;
+      if (customerCodeToSave) {
+        const dupCode = await UserModel.findOne({ customerCode: customerCodeToSave })
+          .lean()
+          .exec();
+        if (dupCode) {
+          throw new HttpError(409, `Customer ID "${customerCodeToSave}" is already in use`, {
+            code: 'CUSTOMER_CODE_EXISTS',
+          });
+        }
+      }
+
       const passwordHash = await hashPassword(input.password);
       let createdUser!: UserLean;
 
@@ -267,6 +295,7 @@ adminPeopleRouter.post(
               preferredLanguage: 'en',
               deliverySchedule:
                 input.role === 'customer' ? (input.deliverySchedule ?? null) : null,
+              customerCode: customerCodeToSave,
               tokenVersion: 0,
               createdBy: admin._id,
               updatedBy: admin._id,
@@ -382,6 +411,27 @@ adminPeopleRouter.patch(
           });
         }
         user.deliverySchedule = body.deliverySchedule;
+      }
+      if (body.customerCode !== undefined) {
+        if (user.role !== 'customer') {
+          throw new HttpError(400, 'Customer ID can only be set for customers', {
+            code: 'INVALID_ROLE_FOR_CODE',
+          });
+        }
+        if (body.customerCode !== null) {
+          const dupCode = await UserModel.findOne({
+            customerCode: body.customerCode,
+            _id: { $ne: user._id },
+          })
+            .lean()
+            .exec();
+          if (dupCode) {
+            throw new HttpError(409, `Customer ID "${body.customerCode}" is already in use`, {
+              code: 'CUSTOMER_CODE_EXISTS',
+            });
+          }
+        }
+        user.customerCode = body.customerCode;
       }
       user.updatedBy = admin._id;
       await user.save();

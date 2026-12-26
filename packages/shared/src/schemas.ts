@@ -144,6 +144,15 @@ export type DeliverySchedule = (typeof DELIVERY_SCHEDULES)[number];
 export const DELIVERY_ROUTE_FILTERS = ['morning', 'evening', 'both', 'all'] as const;
 export type DeliveryRouteFilter = (typeof DELIVERY_ROUTE_FILTERS)[number];
 
+export const customerCodeFieldSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.toUpperCase())
+  .refine((v) => v.length === 0 || /^[A-Z0-9][A-Z0-9\-_]{0,19}$/.test(v), {
+    message: 'Customer ID can contain letters, numbers, hyphens, or underscores (max 20 characters)',
+  })
+  .transform((v) => (v.length === 0 ? null : v));
+
 export const adminCreatePersonSchema = z
   .object({
     role: z.enum(MANAGEABLE_ROLES),
@@ -153,6 +162,7 @@ export const adminCreatePersonSchema = z
     dailyWagePaise: z.number().int().min(0).max(100_000_00).optional(),
     monthlySalaryPaise: z.number().int().min(0).max(1_000_000_00).optional(),
     deliverySchedule: z.enum(DELIVERY_SCHEDULES).nullable().optional(),
+    customerCode: customerCodeFieldSchema.nullable().optional(),
   })
   .superRefine((val, ctx) => {
     if (val.role === 'grazing' && val.dailyWagePaise === undefined) {
@@ -178,14 +188,16 @@ export const adminUpdatePersonSchema = z
     name: nameFieldSchema.optional(),
     phone: phoneFieldSchema.optional(),
     deliverySchedule: z.enum(DELIVERY_SCHEDULES).nullable().optional(),
+    customerCode: customerCodeFieldSchema.nullable().optional(),
   })
   .refine(
     (data) =>
       data.name !== undefined ||
       data.phone !== undefined ||
-      data.deliverySchedule !== undefined,
+      data.deliverySchedule !== undefined ||
+      data.customerCode !== undefined,
     {
-      message: 'Provide name, phone, or delivery session to update',
+      message: 'Provide name, phone, Customer ID, or delivery session to update',
     },
   );
 
@@ -262,6 +274,7 @@ export interface PersonSummary extends PublicUser {
   dailyWagePaise?: number | null;
   monthlySalaryPaise?: number | null;
   deliverySchedule?: DeliverySchedule | null;
+  customerCode?: string | null;
   createdBy: AuditActorRef | null;
   updatedBy: AuditActorRef | null;
   deactivatedBy: AuditActorRef | null;
@@ -1082,6 +1095,7 @@ export interface DeliveryCustomerOverviewDTO {
   id: string;
   name: string;
   phone: string;
+  customerCode: string | null;
   deliverySchedule: DeliverySchedule | null;
   todayMorningMl: number | null;
   todayEveningMl: number | null;

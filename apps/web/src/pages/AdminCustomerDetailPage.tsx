@@ -95,6 +95,33 @@ export default function AdminCustomerDetailPage() {
   // Receipt modal
   const [receipt, setReceipt] = useState<ReceiptDTO | null>(null);
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [customerCodeInput, setCustomerCodeInput] = useState('');
+  const [savingCode, setSavingCode] = useState(false);
+
+  useEffect(() => {
+    setCustomerCodeInput(person?.customerCode ?? '');
+  }, [person?.id, person?.customerCode]);
+
+  const handleSaveCustomerCode = async (override?: string | null) => {
+    if (!person || savingCode) return;
+    const raw = override !== undefined ? override : customerCodeInput;
+    const normalized = raw === null ? null : raw.trim().toUpperCase() || null;
+    if (normalized === (person.customerCode ?? null)) return;
+    setSavingCode(true);
+    try {
+      const res = await apiFetch<{ person: PersonSummary }>(`/admin/people/${person.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ customerCode: normalized }),
+      });
+      setPerson(res.person);
+      setCustomerCodeInput(res.person.customerCode ?? '');
+      showToast(normalized ? t('customerIdUpdatedMsg') : t('customerIdClearedMsg'));
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Failed to update Customer ID', true);
+    } finally {
+      setSavingCode(false);
+    }
+  };
 
   const handleUpdateSchedule = async (next: DeliverySchedule) => {
     if (!person || savingSchedule || person.deliverySchedule === next) return;
@@ -529,6 +556,11 @@ export default function AdminCustomerDetailPage() {
                 </span>
                 <div className="flex flex-col gap-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-gutter-sm">
+                    {person.customerCode && (
+                      <span className="px-2.5 py-0.5 rounded-md bg-secondary-container text-on-secondary-container font-label text-label-sm tabular-nums">
+                        {person.customerCode}
+                      </span>
+                    )}
                     <h2 className="font-headline text-title-lg text-on-surface truncate">
                       {person.name}
                     </h2>
@@ -545,6 +577,38 @@ export default function AdminCustomerDetailPage() {
                   <p className="font-body text-body-md text-on-surface-variant tabular-nums">
                     {formatIndianPhone(person.phone)}
                   </p>
+                  <div className="flex flex-wrap items-center gap-gutter-xs pt-1">
+                    <label className="font-label text-label-sm text-on-surface-variant mr-1" htmlFor="customer-code-input">
+                      {t('customerIdLabel')}:
+                    </label>
+                    <input
+                      id="customer-code-input"
+                      type="text"
+                      maxLength={20}
+                      value={customerCodeInput}
+                      onChange={(e) => setCustomerCodeInput(e.target.value.toUpperCase())}
+                      placeholder={t('customerIdPlaceholder')}
+                      className="w-32 min-h-[34px] px-2.5 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-sm text-on-surface uppercase tabular-nums focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingCode || (customerCodeInput.trim().toUpperCase() || null) === (person.customerCode ?? null)}
+                      onClick={() => void handleSaveCustomerCode()}
+                      className="min-h-[34px] px-3 rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+                    >
+                      {t('commonSave')}
+                    </button>
+                    {person.customerCode && (
+                      <button
+                        type="button"
+                        disabled={savingCode}
+                        onClick={() => void handleSaveCustomerCode(null)}
+                        className="min-h-[34px] px-2.5 rounded-full border border-outline-variant text-on-surface-variant font-label text-label-sm hover:border-error hover:text-error disabled:opacity-50"
+                      >
+                        {t('resetBtn')}
+                      </button>
+                    )}
+                  </div>
                   <div className="flex flex-wrap items-center gap-gutter-xs pt-1">
                     <span className="font-label text-label-sm text-on-surface-variant mr-1">
                       {t('deliveryScheduleLabel')}:

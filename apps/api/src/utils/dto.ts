@@ -37,7 +37,10 @@ export function toPersonSummary(
   return {
     ...toPublicUser(user),
     ...(user.role === 'customer'
-      ? { deliverySchedule: user.deliverySchedule ?? null }
+      ? {
+          deliverySchedule: user.deliverySchedule ?? null,
+          customerCode: user.customerCode ?? null,
+        }
       : {}),
     ...(user.role === 'grazing' ? { dailyWagePaise: extras?.dailyWagePaise ?? null } : {}),
     ...(user.role === 'buffalo'

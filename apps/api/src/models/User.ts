@@ -22,6 +22,7 @@ export interface IUser {
   mustChangePassword: boolean;
   preferredLanguage: PreferredLanguage;
   deliverySchedule: DeliverySchedule | null;
+  customerCode: string | null;
   tokenVersion: number;
   failedLoginCount: number;
   lockedUntil: Date | null;
@@ -52,6 +53,13 @@ const userSchema = new mongoose.Schema<IUser>(
       enum: [...DELIVERY_SCHEDULES, null],
       default: null,
     },
+    customerCode: {
+      type: String,
+      default: null,
+      trim: true,
+      uppercase: true,
+      maxlength: 20,
+    },
     tokenVersion: { type: Number, default: 0 },
     failedLoginCount: { type: Number, default: 0 },
     lockedUntil: { type: Date, default: null },
@@ -70,6 +78,11 @@ userSchema.index(
   { unique: true, partialFilterExpression: { email: { $type: 'string' } } },
 );
 userSchema.index({ role: 1, isActive: 1, name: 1 });
+userSchema.index({ role: 1, isActive: 1, deliverySchedule: 1, name: 1 });
+userSchema.index(
+  { customerCode: 1 },
+  { unique: true, partialFilterExpression: { customerCode: { $type: 'string' } } },
+);
 
 export const UserModel: Model<IUser> =
   mongoose.models.User || mongoose.model<IUser>('User', userSchema);

@@ -89,6 +89,7 @@ export default function AdminPeoplePage() {
   const [addPassword, setAddPassword] = useState('');
   const [addPay, setAddPay] = useState('450');
   const [addSchedule, setAddSchedule] = useState<DeliverySchedule | null>(null);
+  const [addCustomerCode, setAddCustomerCode] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [addSaving, setAddSaving] = useState(false);
 
@@ -164,6 +165,7 @@ export default function AdminPeoplePage() {
     setAddPassword('');
     setAddPay(activeRole === 'buffalo' ? '15000' : '450');
     setAddSchedule(null);
+    setAddCustomerCode('');
     setAddError(null);
     setAddOpen(true);
   };
@@ -199,6 +201,7 @@ export default function AdminPeoplePage() {
 
     if (activeRole === 'customer') {
       body.deliverySchedule = addSchedule;
+      body.customerCode = addCustomerCode.trim() ? addCustomerCode.trim().toUpperCase() : null;
     } else if (activeRole === 'grazing') {
       const num = Number(addPay);
       if (!Number.isFinite(num) || num < 0) {
@@ -628,6 +631,11 @@ export default function AdminPeoplePage() {
                       </span>
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-gutter-sm">
+                          {person.role === 'customer' && person.customerCode && (
+                            <span className="px-2 py-0.5 rounded-md bg-secondary-container text-on-secondary-container font-label text-label-sm tabular-nums">
+                              {person.customerCode}
+                            </span>
+                          )}
                           <span
                             className={`font-headline text-title-md truncate ${
                               person.isActive ? 'text-on-surface' : 'text-on-surface-variant'
@@ -780,8 +788,13 @@ export default function AdminPeoplePage() {
                     }`}
                   >
                   <div className="min-w-0">
-                    <p className="font-headline text-title-md text-on-surface truncate">
-                      {person.name}
+                    <p className="font-headline text-title-md text-on-surface truncate flex items-center gap-1.5">
+                      {person.role === 'customer' && person.customerCode && (
+                        <span className="px-2 py-0.5 rounded-md bg-secondary-container text-on-secondary-container font-label text-label-sm tabular-nums shrink-0">
+                          {person.customerCode}
+                        </span>
+                      )}
+                      <span className="truncate">{person.name}</span>
                     </p>
                     <p className="font-body text-body-md text-on-surface-variant tabular-nums truncate">
                       {renderPersonSubtitle(person)}
@@ -928,10 +941,25 @@ export default function AdminPeoplePage() {
                 </label>
 
                 {activeRole === 'customer' && (
-                  <div className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">
-                      {t('deliveryScheduleLabel')}
-                    </span>
+                  <div className="flex flex-col gap-gutter-sm">
+                    <label className="flex flex-col gap-gutter-xs">
+                      <span className="font-label text-label-md text-on-surface">
+                        {t('customerIdLabel')}
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={20}
+                        autoComplete="off"
+                        value={addCustomerCode}
+                        onChange={(e) => setAddCustomerCode(e.target.value.toUpperCase())}
+                        placeholder={t('customerIdPlaceholder')}
+                        className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface uppercase tabular-nums focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      />
+                    </label>
+                    <div className="flex flex-col gap-gutter-xs">
+                      <span className="font-label text-label-md text-on-surface">
+                        {t('deliveryScheduleLabel')}
+                      </span>
                     <div className="grid grid-cols-4 gap-gutter-xs">
                       <button
                         type="button"
@@ -967,6 +995,7 @@ export default function AdminPeoplePage() {
                           </button>
                         );
                       })}
+                    </div>
                     </div>
                   </div>
                 )}
