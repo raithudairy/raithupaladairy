@@ -317,8 +317,8 @@ export default function AdminOverviewPage() {
           </article>
         </section>
 
-        {/* Four Small Stat Tiles */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md" aria-label="Active counts">
+        {/* Stat Tiles */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-gutter-md" aria-label="Active counts">
           <Link
             to="/admin/people"
             className="bg-surface-container-lowest rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between hover:border-primary transition-colors"
@@ -411,6 +411,34 @@ export default function AdminOverviewPage() {
                 <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
                   {formatLitres(overview?.shopSales?.monthMl ?? 0)} · {t('farmerSupplyTodayBtn')}:{' '}
                   {formatInr(overview?.shopSales?.todayAmountPaise ?? 0)}
+                </span>
+              </div>
+            </div>
+            <span className="material-symbols-outlined text-on-surface-variant" aria-hidden="true">
+              chevron_right
+            </span>
+          </Link>
+
+          <Link
+            to="/admin/expenses"
+            className="bg-surface-container-lowest rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between hover:border-primary transition-colors"
+          >
+            <div className="flex items-center gap-gutter-md">
+              <span className="w-11 h-11 rounded-md bg-error-container text-on-error-container flex items-center justify-center">
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  account_balance_wallet
+                </span>
+              </span>
+              <div>
+                <span className="block font-body text-body-md text-on-surface-variant">
+                  {t('tabExpenses')}
+                </span>
+                <span className="font-headline text-headline-md text-on-surface tabular-nums">
+                  {loading ? '—' : formatInr(overview?.expenses?.monthAmountPaise ?? 0)}
+                </span>
+                <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('farmerSupplyTodayBtn')}:{' '}
+                  {formatInr(overview?.expenses?.todayAmountPaise ?? 0)}
                 </span>
               </div>
             </div>

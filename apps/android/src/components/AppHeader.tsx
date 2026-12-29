@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { borderRadius, colors, spacing, textStyle } from '../theme/tokens';
 import NotificationBell from './NotificationBell';
@@ -13,6 +15,8 @@ export default function AppHeader({
   showBrandIcon = false,
   showLanguageToggle = false,
   showBell = true,
+  disableProfileTap = false,
+  onBack,
   rightSlot,
 }: {
   title: string;
@@ -20,15 +24,38 @@ export default function AppHeader({
   showBrandIcon?: boolean;
   showLanguageToggle?: boolean;
   showBell?: boolean;
+  disableProfileTap?: boolean;
+  onBack?: () => void;
   rightSlot?: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const { lang } = useLanguage();
+  const { user } = useAuth();
+  const navigation = useNavigation<{ navigate: (name: string) => void }>();
+
+  const handleAvatarPress = () => {
+    if (disableProfileTap) return;
+    if (user?.role === 'admin') {
+      navigation.navigate('AdminProfile');
+    } else {
+      navigation.navigate('Profile');
+    }
+  };
 
   return (
     <View style={[styles.wrap, { paddingTop: insets.top }]}>
       <View style={styles.bar}>
         <View style={styles.left}>
+          {onBack ? (
+            <Pressable
+              onPress={onBack}
+              style={styles.backBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+            >
+              <MaterialIcons name="arrow-back" size={22} color={colors['on-surface']} />
+            </Pressable>
+          ) : null}
           {showBrandIcon ? (
             <View style={styles.brandIcon}>
               <MaterialIcons name="water-drop" size={20} color={colors['on-primary']} />
@@ -45,7 +72,19 @@ export default function AppHeader({
           {rightSlot}
           {showLanguageToggle ? <LanguageToggle /> : null}
           {showBell ? <NotificationBell /> : null}
-          {userName ? <AvatarInitials name={userName} size={36} /> : null}
+          {userName ? (
+            disableProfileTap ? (
+              <AvatarInitials name={userName} size={36} />
+            ) : (
+              <Pressable
+                onPress={handleAvatarPress}
+                accessibilityRole="button"
+                accessibilityLabel="Open profile"
+              >
+                <AvatarInitials name={userName} size={36} />
+              </Pressable>
+            )
+          ) : null}
         </View>
       </View>
       <ConnectingBanner />
@@ -72,6 +111,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing['gutter-sm'],
     flex: 1,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: borderRadius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brandIcon: {
     width: 34,

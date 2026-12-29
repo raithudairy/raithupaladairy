@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import {
   changePasswordSchema,
   type AuthResponse,
@@ -23,6 +24,7 @@ import { colors, spacing, textStyle } from '../../theme/tokens';
 export default function AdminProfileScreen() {
   const { user, logout, updateUser, applySession, updateLanguagePreference } = useAuth();
   const { lang, t } = useLanguage();
+  const navigation = useNavigation<{ canGoBack: () => boolean; goBack: () => void }>();
 
   const [name, setName] = useState(user?.name ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
@@ -105,7 +107,13 @@ export default function AdminProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <AppHeader title={t('adminProfileTitle')} userName={user.name} showBell />
+      <AppHeader
+        title={t('adminProfileTitle')}
+        userName={user.name}
+        showBell
+        disableProfileTap
+        onBack={navigation.canGoBack() ? () => navigation.goBack() : undefined}
+      />
       <ScrollScreen>
         <Card>
           <View style={styles.identityRow}>

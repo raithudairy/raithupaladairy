@@ -630,6 +630,13 @@ export interface AdminOverviewResponse {
     monthUpiPaise: number;
     monthCount: number;
   };
+  expenses?: {
+    todayAmountPaise: number;
+    todayCount: number;
+    monthAmountPaise: number;
+    monthCount: number;
+    byCategory: Record<ExpenseCategory, number>;
+  };
   counts: {
     customers: number;
     workers: number;
@@ -1571,6 +1578,106 @@ export interface ShopSalesResponse {
   todaySummary: ShopSalesPeriodSummary;
   monthSummary: ShopSalesPeriodSummary;
   items: ShopSaleDTO[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+// ============================================================================
+// Admin Expenses (House / Farm / Field / Shop)
+// ============================================================================
+
+export const EXPENSE_CATEGORIES = ['house', 'farm', 'field', 'shop'] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export const EXPENSE_PAYMENT_METHODS = ['cash', 'upi'] as const;
+export type ExpensePaymentMethod = (typeof EXPENSE_PAYMENT_METHODS)[number];
+
+export const createExpenseSchema = z.object({
+  category: z.enum(EXPENSE_CATEGORIES),
+  title: z.string().trim().min(1, 'Title is required').max(120, 'Title is too long'),
+  amountPaise: z
+    .number(requiredError('Amount is required'))
+    .int('Amount must be stored in integer paise')
+    .min(1, 'Amount must be greater than zero')
+    .max(1_000_000_000, 'Amount is too large'),
+  description: z.string().trim().max(500, 'Description is too long').optional().nullable(),
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD'),
+  paymentMethod: z.enum(EXPENSE_PAYMENT_METHODS),
+});
+export type CreateExpenseInput = z.infer<typeof createExpenseSchema>;
+
+export const updateExpenseSchema = z
+  .object({
+    category: z.enum(EXPENSE_CATEGORIES).optional(),
+    title: z.string().trim().min(1, 'Title is required').max(120, 'Title is too long').optional(),
+    amountPaise: z
+      .number()
+      .int('Amount must be stored in integer paise')
+      .min(1, 'Amount must be greater than zero')
+      .max(1_000_000_000, 'Amount is too large')
+      .optional(),
+    description: z.string().trim().max(500, 'Description is too long').nullable().optional(),
+    date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+    paymentMethod: z.enum(EXPENSE_PAYMENT_METHODS).optional(),
+  })
+  .refine(
+    (d) =>
+      d.category !== undefined ||
+      d.title !== undefined ||
+      d.amountPaise !== undefined ||
+      d.description !== undefined ||
+      d.date !== undefined ||
+      d.paymentMethod !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateExpenseInput = z.infer<typeof updateExpenseSchema>;
+
+export const expensesQuerySchema = z.object({
+  month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+  category: z.enum(EXPENSE_CATEGORIES).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ExpensesQuery = z.infer<typeof expensesQuerySchema>;
+
+export interface ExpenseDTO {
+  id: string;
+  category: ExpenseCategory;
+  title: string;
+  amountPaise: number;
+  description: string | null;
+  date: string;
+  month: string;
+  paymentMethod: ExpensePaymentMethod;
+  recordedBy: AuditActorRef | null;
+  updatedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExpenseCategorySummary {
+  category: ExpenseCategory;
+  monthAmountPaise: number;
+  monthCashPaise: number;
+  monthUpiPaise: number;
+  monthCount: number;
+  todayAmountPaise: number;
+  todayCount: number;
+}
+
+export interface ExpensesResponse {
+  todayIst: string;
+  month: string;
+  category: ExpenseCategory | null;
+  monthTotalPaise: number;
+  monthCashPaise: number;
+  monthUpiPaise: number;
+  monthCount: number;
+  todayTotalPaise: number;
+  todayCount: number;
+  byCategory: ExpenseCategorySummary[];
+  items: ExpenseDTO[];
   total: number;
   page: number;
   limit: number;

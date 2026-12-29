@@ -12,6 +12,7 @@ import AdminDeliveryDetailScreen from '../screens/admin/AdminDeliveryDetailScree
 import AdminBuffaloWorkerDetailScreen from '../screens/admin/AdminBuffaloWorkerDetailScreen';
 import AdminBuffaloScreen from '../screens/admin/AdminBuffaloScreen';
 import AdminBuffaloDetailScreen from '../screens/admin/AdminBuffaloDetailScreen';
+import AdminExpensesScreen from '../screens/admin/AdminExpensesScreen';
 import AdminGlobalScreen from '../screens/admin/AdminGlobalScreen';
 import AdminProfileScreen from '../screens/admin/AdminProfileScreen';
 import { colors, resolveFontFamily, textStyle } from '../theme/tokens';
@@ -20,12 +21,13 @@ export type AdminTabParamList = {
   Overview: undefined;
   People: undefined;
   Buffalo: undefined;
+  Expenses: undefined;
   Global: undefined;
-  Profile: undefined;
 };
 
 export type AdminStackParamList = {
   AdminTabs: undefined;
+  AdminProfile: undefined;
   AdminCustomerDetail: { customerId: string; initialName?: string };
   AdminFarmerDetail: { farmerId: string; initialName?: string };
   AdminDeliveryDetail: { workerId: string; initialName?: string };
@@ -132,22 +134,22 @@ function AdminTabsNavigator() {
         }}
       />
       <Tab.Screen
+        name="Expenses"
+        component={AdminExpensesScreen}
+        options={{
+          title: t('tabExpenses'),
+          tabBarIcon: ({ color, size }) => (
+            <MaterialIcons name="account-balance-wallet" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
         name="Global"
         component={AdminGlobalScreen}
         options={{
           title: t('tabGlobal'),
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="tune" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={AdminProfileScreen}
-        options={{
-          title: t('tabProfile'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="person" size={size} color={color} />
           ),
         }}
       />
@@ -159,6 +161,7 @@ export default function AdminNavigator() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="AdminTabs" component={AdminTabsNavigator} />
+      <Stack.Screen name="AdminProfile" component={AdminProfileScreen} />
       <Stack.Screen name="AdminCustomerDetail" component={AdminCustomerDetailScreen} />
       <Stack.Screen name="AdminFarmerDetail" component={AdminFarmerDetailScreen} />
       <Stack.Screen name="AdminDeliveryDetail" component={AdminDeliveryDetailScreen} />

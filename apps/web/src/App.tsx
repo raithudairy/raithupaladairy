@@ -16,6 +16,7 @@ const AdminBuffaloPage = lazy(() => import('./pages/AdminBuffaloPage'));
 const AdminBuffaloWorkerDetailPage = lazy(() => import('./pages/AdminBuffaloWorkerDetailPage'));
 const AdminCustomerDetailPage = lazy(() => import('./pages/AdminCustomerDetailPage'));
 const AdminDeliveryPersonDetailPage = lazy(() => import('./pages/AdminDeliveryPersonDetailPage'));
+const AdminExpensesPage = lazy(() => import('./pages/AdminExpensesPage'));
 const AdminFarmerDetailPage = lazy(() => import('./pages/AdminFarmerDetailPage'));
 const AdminGlobalPage = lazy(() => import('./pages/AdminGlobalPage'));
 const AdminOverviewPage = lazy(() => import('./pages/AdminOverviewPage'));
@@ -108,6 +109,7 @@ export default function App() {
               />
               <Route path="/admin/buffalo" element={<AdminBuffaloPage />} />
               <Route path="/admin/buffalo/:buffaloId" element={<AdminBuffaloDetailPage />} />
+              <Route path="/admin/expenses" element={<AdminExpensesPage />} />
               <Route path="/admin/global" element={<AdminGlobalPage />} />
               <Route path="/admin/profile" element={<AdminProfilePage />} />
             </Route>

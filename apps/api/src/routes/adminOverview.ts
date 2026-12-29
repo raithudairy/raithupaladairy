@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import type { Types } from 'mongoose';
 import {
+  EXPENSE_CATEGORIES,
   WORKER_TYPES,
   auditLogsQuerySchema,
   getIstDate,
@@ -9,6 +10,7 @@ import {
   type AdminOverviewResponse,
   type AuditAction,
   type AuditEntityType,
+  type ExpenseCategory,
   type FinancialAuditLogDTO,
   type MilkSizeBreakdown,
 } from '@raithupaladairy/shared';
@@ -19,6 +21,7 @@ import { BuffaloModel } from '../models/Buffalo.js';
 import { CustomerLedgerModel } from '../models/CustomerLedger.js';
 import { CustomerMilkEntryModel } from '../models/CustomerMilkEntry.js';
 import { CustomerPaymentModel } from '../models/CustomerPayment.js';
+import { ExpenseModel } from '../models/Expense.js';
 import { FinancialAuditLogModel } from '../models/FinancialAuditLog.js';
 import { ShopSaleModel } from '../models/ShopSale.js';
 import { UserModel } from '../models/User.js';
@@ -103,6 +106,8 @@ adminOverviewRouter.get(
         balancesAgg,
         todayShopSales,
         monthShopSales,
+        todayExpenses,
+        monthExpenses,
       ] = await Promise.all([
         CustomerMilkEntryModel.find({ date: todayIst })
           .select('session quantityMl')
@@ -160,6 +165,14 @@ adminOverviewRouter.get(
         ShopSaleModel.find({ month })
           .select('quantityMl amountPaise paymentMethod')
           .lean<{ quantityMl: number; amountPaise: number; paymentMethod: 'cash' | 'upi' }[]>()
+          .exec(),
+        ExpenseModel.find({ date: todayIst })
+          .select('amountPaise')
+          .lean<{ amountPaise: number }[]>()
+          .exec(),
+        ExpenseModel.find({ month })
+          .select('category amountPaise')
+          .lean<{ category: ExpenseCategory; amountPaise: number }[]>()
           .exec(),
       ]);
 
@@ -226,6 +239,25 @@ adminOverviewRouter.get(
         else shopMonthUpiPaise += s.amountPaise;
       }
 
+      let expenseTodayAmountPaise = 0;
+      for (const e of todayExpenses) {
+        expenseTodayAmountPaise += e.amountPaise;
+      }
+
+      let expenseMonthAmountPaise = 0;
+      const expenseByCategory: Record<ExpenseCategory, number> = {
+        house: 0,
+        farm: 0,
+        field: 0,
+        shop: 0,
+      };
+      for (const e of monthExpenses) {
+        expenseMonthAmountPaise += e.amountPaise;
+        if (EXPENSE_CATEGORIES.includes(e.category)) {
+          expenseByCategory[e.category] += e.amountPaise;
+        }
+      }
+
       // Hydrate high balance customer names
       const highIds = balancesAgg.map((b) => b._id);
       const highUsers =
@@ -284,6 +316,13 @@ adminOverviewRouter.get(
           monthCashPaise: shopMonthCashPaise,
           monthUpiPaise: shopMonthUpiPaise,
           monthCount: monthShopSales.length,
+        },
+        expenses: {
+          todayAmountPaise: expenseTodayAmountPaise,
+          todayCount: todayExpenses.length,
+          monthAmountPaise: expenseMonthAmountPaise,
+          monthCount: monthExpenses.length,
+          byCategory: expenseByCategory,
         },
         counts: {
           customers: customersCount,

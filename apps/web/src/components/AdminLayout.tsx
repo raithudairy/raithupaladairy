@@ -9,9 +9,12 @@ const NAV_ITEMS = [
   { to: '/admin/overview', labelKey: 'tabOverview', icon: 'dashboard' },
   { to: '/admin/people', labelKey: 'tabPeople', icon: 'groups' },
   { to: '/admin/buffalo', labelKey: 'tabBuffalo', icon: 'agriculture' },
+  { to: '/admin/expenses', labelKey: 'tabExpenses', icon: 'account_balance_wallet' },
   { to: '/admin/global', labelKey: 'tabGlobal', icon: 'tune' },
   { to: '/admin/profile', labelKey: 'tabProfile', icon: 'person' },
 ] as const;
+
+const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => item.to !== '/admin/profile');
 
 interface AdminLayoutProps {
   title: string;
@@ -174,7 +177,7 @@ export default function AdminLayout({
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-container-lowest border-t border-outline-variant grid grid-cols-5"
         aria-label="Admin mobile navigation"
       >
-        {NAV_ITEMS.map((item) => (
+        {MOBILE_NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}

@@ -193,22 +193,39 @@ export default function AdminOverviewScreen() {
           </View>
         </Card>
 
-        {/* Shop Sales summary */}
-        <Card>
-          <View style={styles.rowBetween}>
-            <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
-              {t('shopSalesOverviewLabel')} ({monthLabel})
+        {/* Shop Sales & Expenses summary */}
+        <View style={styles.twoCol}>
+          <Card style={styles.flexCard}>
+            <View style={styles.rowBetween}>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('shopSalesOverviewLabel')} ({monthLabel})
+              </Text>
+              <MaterialIcons name="storefront" size={18} color={colors.primary} />
+            </View>
+            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+              {loading ? '—' : formatInr(data?.shopSales?.monthAmountPaise ?? 0)}
             </Text>
-            <MaterialIcons name="storefront" size={20} color={colors.primary} />
-          </View>
-          <Text style={textStyle('headline-md', lang, colors['on-surface'])}>
-            {loading ? '—' : formatInr(data?.shopSales?.monthAmountPaise ?? 0)}
-          </Text>
-          <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-            {formatLitres(data?.shopSales?.monthMl ?? 0)} · {t('farmerSupplyTodayBtn')}:{' '}
-            {formatInr(data?.shopSales?.todayAmountPaise ?? 0)} ({formatLitres(data?.shopSales?.todayMl ?? 0)})
-          </Text>
-        </Card>
+            <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+              {formatLitres(data?.shopSales?.monthMl ?? 0)} · {t('farmerSupplyTodayBtn')}:{' '}
+              {formatInr(data?.shopSales?.todayAmountPaise ?? 0)}
+            </Text>
+          </Card>
+
+          <Card style={styles.flexCard}>
+            <View style={styles.rowBetween}>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('tabExpenses')} ({monthLabel})
+              </Text>
+              <MaterialIcons name="account-balance-wallet" size={18} color={colors.error} />
+            </View>
+            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+              {loading ? '—' : formatInr(data?.expenses?.monthAmountPaise ?? 0)}
+            </Text>
+            <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+              {t('farmerSupplyTodayBtn')}: {formatInr(data?.expenses?.todayAmountPaise ?? 0)}
+            </Text>
+          </Card>
+        </View>
 
         {/* Quick Counts */}
         <Card variant="cream">
