@@ -18,7 +18,7 @@ import {
   toggleSelectedDate,
 } from '../../lib/calendar';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
-import { Banner, PrimaryButton } from '../UIPrimitives';
+import { Banner, PrimaryButton, TextField } from '../UIPrimitives';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 
@@ -26,21 +26,24 @@ export default function AddMilkCalendarModal({
   visible,
   customerId,
   initialMonth,
+  isBulk = false,
   onClose,
   onSaved,
 }: {
   visible: boolean;
   customerId: string;
   initialMonth: string;
+  isBulk?: boolean;
   onClose: () => void;
   onSaved: (message: string) => void;
 }) {
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const insets = useSafeAreaInsets();
   const todayIst = getIstDate();
 
   const [session, setSession] = useState<MilkSession>('morning');
   const [quantityMl, setQuantityMl] = useState(0);
+  const [bulkLitresInput, setBulkLitresInput] = useState('');
   const [calMonth, setCalMonth] = useState(initialMonth);
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [takenBySession, setTakenBySession] = useState<{
@@ -79,6 +82,7 @@ export default function AddMilkCalendarModal({
     setCalMonth(initialMonth);
     setSelectedDates([]);
     setQuantityMl(0);
+    setBulkLitresInput('');
     setSession('morning');
     setError(null);
     void loadMonthEntries(initialMonth);
@@ -103,8 +107,11 @@ export default function AddMilkCalendarModal({
 
   const handleSubmit = async () => {
     setError(null);
-    if (quantityMl <= 0) {
-      setError('Build a quantity greater than 0 L.');
+    const effectiveQuantityMl = isBulk
+      ? Math.round(Number(bulkLitresInput) * 1000)
+      : quantityMl;
+    if (!Number.isFinite(effectiveQuantityMl) || effectiveQuantityMl <= 0) {
+      setError(isBulk ? t('enterValidLitresMsg') : 'Build a quantity greater than 0 L.');
       return;
     }
     if (selectedDates.length === 0) {
@@ -117,12 +124,12 @@ export default function AddMilkCalendarModal({
         method: 'POST',
         body: JSON.stringify({
           session,
-          quantityMl,
+          quantityMl: effectiveQuantityMl,
           dates: selectedDates,
         }),
       });
       onSaved(
-        `Added ${formatLitres(quantityMl)} (${session}) for ${selectedDates.length} day${selectedDates.length === 1 ? '' : 's'}.`,
+        `Added ${formatLitres(effectiveQuantityMl)} (${session}) for ${selectedDates.length} day${selectedDates.length === 1 ? '' : 's'}.`,
       );
       onClose();
     } catch (err) {
@@ -285,7 +292,16 @@ export default function AddMilkCalendarModal({
               </View>
             </View>
 
-            {/* Additive quantity builder */}
+            {/* Quantity Input (direct litres for Bulk, additive builder for Regular) */}
+            {isBulk ? (
+              <TextField
+                label={t('litresInputLabel')}
+                value={bulkLitresInput}
+                onChangeText={setBulkLitresInput}
+                placeholder={t('litresInputPlaceholder')}
+                keyboardType="decimal-pad"
+              />
+            ) : (
             <View style={styles.qtyBox}>
               <View style={styles.rowBetween}>
                 <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
@@ -312,6 +328,7 @@ export default function AddMilkCalendarModal({
                 ))}
               </View>
             </View>
+            )}
           </ScrollView>
 
           <View style={styles.actions}>

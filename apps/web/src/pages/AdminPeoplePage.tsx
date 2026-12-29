@@ -40,7 +40,7 @@ const ROLE_TABS: { role: ManageableRole; label: string; labelKey: 'peopleRoleCus
 ];
 
 type PeopleSection = 'farm' | 'shop';
-type ShopSubTab = 'sales' | 'farmers';
+type ShopSubTab = 'sales' | 'bulk' | 'farmers';
 
 const PAGE_LIMIT = 10;
 
@@ -61,14 +61,22 @@ export default function AdminPeoplePage() {
   const activeSection: PeopleSection =
     sectionParam === 'shop' || roleParam === 'farmer' ? 'shop' : 'farm';
   const activeShopTab: ShopSubTab =
-    shopTabParam === 'farmers' || roleParam === 'farmer' ? 'farmers' : 'sales';
+    shopTabParam === 'farmers' || roleParam === 'farmer'
+      ? 'farmers'
+      : shopTabParam === 'bulk'
+        ? 'bulk'
+        : 'sales';
+  const isBulkCustomersView = activeSection === 'shop' && activeShopTab === 'bulk';
   const activeRole: ManageableRole =
     activeSection === 'shop'
-      ? 'farmer'
+      ? activeShopTab === 'bulk'
+        ? 'customer'
+        : 'farmer'
       : FARM_ROLE_TABS.some((tab) => tab.role === roleParam)
         ? (roleParam as ManageableRole)
         : 'customer';
-  const showPeopleList = activeSection === 'farm' || activeShopTab === 'farmers';
+  const showPeopleList =
+    activeSection === 'farm' || activeShopTab === 'bulk' || activeShopTab === 'farmers';
   const [month, setMonth] = useState(getIstMonth());
   const [statusFilter, setStatusFilter] = useState<PeopleStatusFilter>('active');
   const [searchInput, setSearchInput] = useState('');
@@ -110,6 +118,7 @@ export default function AdminPeoplePage() {
   const [addPay, setAddPay] = useState('450');
   const [addSchedule, setAddSchedule] = useState<DeliverySchedule | null>(null);
   const [addCustomerCode, setAddCustomerCode] = useState('');
+  const [addBulkPriceRupees, setAddBulkPriceRupees] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
   const [addSaving, setAddSaving] = useState(false);
 
@@ -159,6 +168,9 @@ export default function AdminPeoplePage() {
         page: String(page),
         limit: String(PAGE_LIMIT),
       });
+      if (activeRole === 'customer') {
+        params.set('customerType', isBulkCustomersView ? 'bulk' : 'regular');
+      }
       const res = await apiFetch<AdminPeopleListResponse>(`/admin/people?${params.toString()}`);
       setData(res);
     } catch (err) {
@@ -166,7 +178,7 @@ export default function AdminPeoplePage() {
     } finally {
       setLoading(false);
     }
-  }, [activeRole, statusFilter, searchQuery, page]);
+  }, [activeRole, isBulkCustomersView, statusFilter, searchQuery, page]);
 
   useEffect(() => {
     void fetchPeople();
@@ -179,6 +191,7 @@ export default function AdminPeoplePage() {
     setAddPay(activeRole === 'buffalo' ? '15000' : '450');
     setAddSchedule(null);
     setAddCustomerCode('');
+    setAddBulkPriceRupees('');
     setAddError(null);
     setAddOpen(true);
   };
@@ -213,8 +226,20 @@ export default function AdminPeoplePage() {
     };
 
     if (activeRole === 'customer') {
-      body.deliverySchedule = addSchedule;
       body.customerCode = addCustomerCode.trim() ? addCustomerCode.trim().toUpperCase() : null;
+      if (isBulkCustomersView) {
+        const priceNum = Number(addBulkPriceRupees);
+        if (!Number.isFinite(priceNum) || priceNum < 1 || priceNum > 500) {
+          setAddError('Enter a valid custom price per litre (₹1 to ₹500).');
+          return;
+        }
+        body.customerType = 'bulk';
+        body.customPricePaisePerLitre = rupeesToPaise(priceNum);
+        body.deliverySchedule = null;
+      } else {
+        body.customerType = 'regular';
+        body.deliverySchedule = addSchedule;
+      }
     } else if (activeRole === 'grazing') {
       const num = Number(addPay);
       if (!Number.isFinite(num) || num < 0) {
@@ -421,6 +446,13 @@ export default function AdminPeoplePage() {
       return `${phoneDisplay} · Salary: ${formatInr(person.monthlySalaryPaise)}/month`;
     }
     if (person.role === 'customer') {
+      if (person.customerType === 'bulk') {
+        const rateLabel =
+          person.customPricePaisePerLitre != null
+            ? `${formatInr(person.customPricePaisePerLitre)} / L`
+            : '—';
+        return `${phoneDisplay} · ${t('shopPickupOnlyLabel')} · ${rateLabel}`;
+      }
       const schedLabel =
         person.deliverySchedule === 'morning'
           ? t('morning')
@@ -554,6 +586,25 @@ export default function AdminPeoplePage() {
               }
             >
               {t('shopTabSales')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeShopTab === 'bulk'}
+              onClick={() => {
+                const next = new URLSearchParams();
+                next.set('section', 'shop');
+                next.set('tab', 'bulk');
+                setSearchParams(next, { replace: true });
+                setPage(1);
+              }}
+              className={
+                activeShopTab === 'bulk'
+                  ? 'min-h-[44px] px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-md whitespace-nowrap shrink-0'
+                  : 'min-h-[44px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface font-label text-label-md hover:border-primary border border-outline-variant whitespace-nowrap shrink-0'
+              }
+            >
+              {t('shopTabBulkCustomers')} ({data.bulkCustomerCount ?? 0})
             </button>
             <button
               type="button"
@@ -1060,6 +1111,29 @@ export default function AdminPeoplePage() {
                         className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface uppercase tabular-nums focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       />
                     </label>
+                    {isBulkCustomersView ? (
+                      <label className="flex flex-col gap-gutter-xs">
+                        <span className="font-label text-label-md text-on-surface">
+                          {t('customPricePerLitreLabel')}
+                        </span>
+                        <input
+                          type="number"
+                          required
+                          min="1"
+                          max="500"
+                          step="0.5"
+                          inputMode="decimal"
+                          autoComplete="off"
+                          value={addBulkPriceRupees}
+                          onChange={(e) => setAddBulkPriceRupees(e.target.value)}
+                          placeholder={t('customPricePlaceholder')}
+                          className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface tabular-nums focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        />
+                        <span className="font-body text-label-sm text-on-surface-variant">
+                          {t('shopPickupOnlyLabel')}
+                        </span>
+                      </label>
+                    ) : (
                     <div className="flex flex-col gap-gutter-xs">
                       <span className="font-label text-label-md text-on-surface">
                         {t('deliveryScheduleLabel')}
@@ -1101,6 +1175,7 @@ export default function AdminPeoplePage() {
                       })}
                     </div>
                     </div>
+                    )}
                   </div>
                 )}
 

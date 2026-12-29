@@ -348,7 +348,11 @@ workersRouter.get(
         req.query as unknown as DeliveryCustomersOverviewQuery;
       const month = rawMonth ?? getIstMonth();
 
-      const allActiveFilter: Record<string, unknown> = { role: 'customer', isActive: true };
+      const allActiveFilter: Record<string, unknown> = {
+        role: 'customer',
+        isActive: true,
+        customerType: { $ne: 'bulk' },
+      };
       const searchFilter: Record<string, unknown> = { ...allActiveFilter };
       if (routeSession === 'morning' || routeSession === 'evening') {
         searchFilter.deliverySchedule = { $in: [routeSession, 'both'] };

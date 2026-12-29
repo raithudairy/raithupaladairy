@@ -22,7 +22,10 @@ import { HttpError } from '../middleware/errorHandler.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 import { CustomerMilkEntryModel, type ICustomerMilkEntry } from '../models/CustomerMilkEntry.js';
 import { UserModel } from '../models/User.js';
-import { getEffectiveMilkPrice } from '../services/billingService.js';
+import {
+  getEffectiveCustomerMilkPrice,
+  getEffectiveMilkPrice,
+} from '../services/billingService.js';
 import {
   notifyAdminBulkMilkEntry,
   notifyDeliveryMilkEntry,
@@ -84,9 +87,13 @@ milkEntriesRouter.get(
   '/customers',
   requireAuth,
   requireRole('admin', 'delivery'),
-  async (_req, res, next) => {
+  async (req, res, next) => {
     try {
-      const docs = await UserModel.find({ role: 'customer', isActive: true })
+      const filter: Record<string, unknown> = { role: 'customer', isActive: true };
+      if (req.user!.role === 'delivery') {
+        filter.customerType = { $ne: 'bulk' };
+      }
+      const docs = await UserModel.find(filter)
         .select('_id name phone isActive')
         .sort({ name: 1 })
         .lean<{ _id: Types.ObjectId; name: string; phone: string; isActive: boolean }[]>()
@@ -117,12 +124,12 @@ milkEntriesRouter.get(
       assertCanReadCustomer(req.user!, customerId);
 
       const month = (req.query as { month?: string }).month ?? getIstMonth();
-      const [entries, pricePaisePerLitre] = await Promise.all([
+      const [entries, { pricePaisePerLitre }] = await Promise.all([
         CustomerMilkEntryModel.find({ customerId, month })
           .sort({ date: -1, session: 1 })
           .lean<MilkEntryLean[]>()
           .exec(),
-        getEffectiveMilkPrice(month),
+        getEffectiveCustomerMilkPrice(customerId, month),
       ]);
 
       let totalMl = 0;
@@ -230,7 +237,10 @@ milkEntriesRouter.post(
       });
 
       const firstMonth = uniqueDates[0]!.slice(0, 7);
-      const price = await getEffectiveMilkPrice(firstMonth);
+      const { pricePaisePerLitre: price } = await getEffectiveCustomerMilkPrice(
+        customerId,
+        firstMonth,
+      );
       const hydrated = await hydrateEntryDTOs(createdDocs, price);
       res.status(201).json({
         createdCount: hydrated.length,
@@ -367,7 +377,10 @@ milkEntriesRouter.post(
         recordedAt: created.createdAt,
       });
 
-      const price = await getEffectiveMilkPrice(month);
+      const { pricePaisePerLitre: price } = await getEffectiveCustomerMilkPrice(
+        customerId,
+        month,
+      );
       const [entry] = await hydrateEntryDTOs([created.toObject() as MilkEntryLean], price);
       res.status(201).json({ entry, deduplicated: false });
     } catch (err) {
@@ -442,7 +455,10 @@ milkEntriesRouter.patch(
       entry.updatedBy = req.user!._id;
       await entry.save();
 
-      const price = await getEffectiveMilkPrice(entry.month);
+      const { pricePaisePerLitre: price } = await getEffectiveCustomerMilkPrice(
+        entry.customerId,
+        entry.month,
+      );
       const [dto] = await hydrateEntryDTOs([entry.toObject() as MilkEntryLean], price);
       res.status(200).json({ entry: dto });
     } catch (err) {

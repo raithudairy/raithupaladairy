@@ -40,6 +40,8 @@ export function toPersonSummary(
       ? {
           deliverySchedule: user.deliverySchedule ?? null,
           customerCode: user.customerCode ?? null,
+          customerType: user.customerType ?? 'regular',
+          customPricePaisePerLitre: user.customPricePaisePerLitre ?? null,
         }
       : {}),
     ...(user.role === 'grazing' ? { dailyWagePaise: extras?.dailyWagePaise ?? null } : {}),

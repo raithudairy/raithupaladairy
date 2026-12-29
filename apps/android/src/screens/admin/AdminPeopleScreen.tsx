@@ -57,7 +57,7 @@ const ROLE_TABS: Array<{ role: ManageableRole; labelKey: 'peopleRoleCustomers' |
 ];
 
 type PeopleSection = 'farm' | 'shop';
-type ShopSubTab = 'sales' | 'farmers';
+type ShopSubTab = 'sales' | 'bulk' | 'farmers';
 
 type StatusFilter = 'active' | 'deactivated' | 'all';
 
@@ -87,9 +87,11 @@ export default function AdminPeopleScreen() {
   const [newCompRupees, setNewCompRupees] = useState('');
   const [newSchedule, setNewSchedule] = useState<DeliverySchedule | null>(null);
   const [newCustomerCode, setNewCustomerCode] = useState('');
+  const [newBulkPriceRupees, setNewBulkPriceRupees] = useState('');
   const [addBusy, setAddBusy] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
+  const isBulkView = section === 'shop' && shopTab === 'bulk';
 
   const load = useCallback(
     async (page = 1, append = false) => {
@@ -102,6 +104,9 @@ export default function AdminPeopleScreen() {
           page: String(page),
           limit: '50',
         });
+        if (role === 'customer') {
+          qs.set('customerType', isBulkView ? 'bulk' : 'regular');
+        }
         if (search.trim()) qs.set('q', search.trim());
         const res = await apiFetch<AdminPeopleListResponse>(`/admin/people?${qs.toString()}`);
         setData((prev) => {
@@ -124,7 +129,7 @@ export default function AdminPeopleScreen() {
         setLoadingMore(false);
       }
     },
-    [role, status, search],
+    [role, isBulkView, status, search],
   );
 
   useEffect(() => {
@@ -139,6 +144,7 @@ export default function AdminPeopleScreen() {
     setNewCompRupees('');
     setNewSchedule(null);
     setNewCustomerCode('');
+    setNewBulkPriceRupees('');
     setAddError(null);
     setAddOpen(true);
   };
@@ -153,8 +159,20 @@ export default function AdminPeopleScreen() {
     };
 
     if (role === 'customer') {
-      payload.deliverySchedule = newSchedule;
       payload.customerCode = newCustomerCode.trim() ? newCustomerCode.trim().toUpperCase() : null;
+      if (isBulkView) {
+        const paise = formatRupeeInputToPaise(newBulkPriceRupees);
+        if (paise === null || paise < 100 || paise > 50000) {
+          setAddError('Enter a valid custom price per litre (₹1 to ₹500).');
+          return;
+        }
+        payload.customerType = 'bulk';
+        payload.customPricePaisePerLitre = paise;
+        payload.deliverySchedule = null;
+      } else {
+        payload.customerType = 'regular';
+        payload.deliverySchedule = newSchedule;
+      }
     } else if (role === 'grazing') {
       const paise = formatRupeeInputToPaise(newCompRupees);
       if (paise === null) {
@@ -227,8 +245,10 @@ export default function AdminPeopleScreen() {
     }
   };
 
-  const activeTabLabel = t(ROLE_TABS.find((tab) => tab.role === role)?.labelKey ?? 'peopleRoleCustomers');
-  const showPeopleList = section === 'farm' || shopTab === 'farmers';
+  const activeTabLabel = isBulkView
+    ? t('shopTabBulkCustomers')
+    : t(ROLE_TABS.find((tab) => tab.role === role)?.labelKey ?? 'peopleRoleCustomers');
+  const showPeopleList = section === 'farm' || shopTab === 'bulk' || shopTab === 'farmers';
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -285,7 +305,8 @@ export default function AdminPeopleScreen() {
           <Pressable
             onPress={() => {
               setSection('shop');
-              setRole('farmer');
+              if (shopTab === 'bulk') setRole('customer');
+              else setRole('farmer');
             }}
             style={[styles.sectionTab, section === 'shop' && styles.sectionTabActive]}
           >
@@ -332,7 +353,7 @@ export default function AdminPeopleScreen() {
             })}
           </ScrollView>
         ) : (
-          <View style={styles.roleChipsRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleChips}>
             <Pressable
               onPress={() => setShopTab('sales')}
               style={[styles.roleChip, shopTab === 'sales' && styles.roleChipActive]}
@@ -345,6 +366,24 @@ export default function AdminPeopleScreen() {
                 )}
               >
                 {t('shopTabSales')}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setShopTab('bulk');
+                setRole('customer');
+              }}
+              style={[styles.roleChip, shopTab === 'bulk' && styles.roleChipActive]}
+            >
+              <Text
+                style={textStyle(
+                  'label-md',
+                  lang,
+                  shopTab === 'bulk' ? colors['on-primary'] : colors['on-surface'],
+                )}
+              >
+                {t('shopTabBulkCustomers')}
+                {typeof data?.bulkCustomerCount === 'number' ? ` (${data.bulkCustomerCount})` : ''}
               </Text>
             </Pressable>
             <Pressable
@@ -365,7 +404,7 @@ export default function AdminPeopleScreen() {
                 {typeof data?.counts?.farmer === 'number' ? ` (${data.counts.farmer})` : ''}
               </Text>
             </Pressable>
-          </View>
+          </ScrollView>
         )}
 
         {section === 'shop' && shopTab === 'sales' ? (
@@ -460,15 +499,21 @@ export default function AdminPeopleScreen() {
                         ? ` · ${formatInr(person.monthlySalaryPaise)}/mo`
                         : ''}
                       {person.role === 'customer'
-                        ? ` · ${
-                            person.deliverySchedule === 'morning'
-                              ? t('morning')
-                              : person.deliverySchedule === 'evening'
-                                ? t('evening')
-                                : person.deliverySchedule === 'both'
-                                  ? t('scheduleBoth')
-                                  : t('scheduleUnassigned')
-                          }`
+                        ? person.customerType === 'bulk'
+                          ? ` · ${t('shopPickupOnlyLabel')} · ${
+                              person.customPricePaisePerLitre != null
+                                ? `${formatInr(person.customPricePaisePerLitre)}/L`
+                                : '—'
+                            }`
+                          : ` · ${
+                              person.deliverySchedule === 'morning'
+                                ? t('morning')
+                                : person.deliverySchedule === 'evening'
+                                  ? t('evening')
+                                  : person.deliverySchedule === 'both'
+                                    ? t('scheduleBoth')
+                                    : t('scheduleUnassigned')
+                            }`
                         : ''}
                     </Text>
                   </View>
@@ -549,6 +594,21 @@ export default function AdminPeopleScreen() {
                 autoCapitalize="characters"
                 maxLength={20}
               />
+              {isBulkView ? (
+                <>
+                  <TextField
+                    label={t('customPricePerLitreLabel')}
+                    value={newBulkPriceRupees}
+                    onChangeText={setNewBulkPriceRupees}
+                    placeholder={t('customPricePlaceholder')}
+                    keyboardType="decimal-pad"
+                  />
+                  <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                    {t('shopPickupOnlyLabel')}
+                  </Text>
+                </>
+              ) : (
+                <>
               <Text style={textStyle('label-md', lang, colors['on-surface'])}>
                 {t('deliveryScheduleLabel')}
               </Text>
@@ -600,6 +660,8 @@ export default function AdminPeopleScreen() {
                   );
                 })}
               </View>
+                </>
+              )}
             </View>
           ) : null}
 

@@ -133,9 +133,17 @@ adminPeopleRouter.get(
   validateQuery(adminPeopleQuerySchema),
   async (req, res, next) => {
     try {
-      const { role, status, q, page, limit } = req.query as unknown as AdminPeopleQuery;
+      const { role, customerType, status, q, page, limit } =
+        req.query as unknown as AdminPeopleQuery;
 
       const filter: QueryFilter<IUser> = { role };
+      if (role === 'customer') {
+        if (customerType === 'bulk') {
+          filter.customerType = 'bulk';
+        } else if (customerType === 'regular') {
+          filter.customerType = { $ne: 'bulk' };
+        }
+      }
       if (status === 'active') filter.isActive = true;
       if (status === 'deactivated') filter.isActive = false;
 
@@ -159,7 +167,14 @@ adminPeopleRouter.get(
       if (status === 'active') countMatch.isActive = true;
       if (status === 'deactivated') countMatch.isActive = false;
 
-      const [items, total, roleAgg] = await Promise.all([
+      const bulkCountFilter: QueryFilter<IUser> = {
+        role: 'customer',
+        customerType: 'bulk',
+      };
+      if (status === 'active') bulkCountFilter.isActive = true;
+      if (status === 'deactivated') bulkCountFilter.isActive = false;
+
+      const [items, total, roleAgg, bulkCustomerCount] = await Promise.all([
         role === 'customer'
           ? UserModel.aggregate<UserLean>([
               { $match: filter },
@@ -206,6 +221,7 @@ adminPeopleRouter.get(
           { $match: countMatch },
           { $group: { _id: '$role', count: { $sum: 1 } } },
         ]).exec(),
+        UserModel.countDocuments(bulkCountFilter).exec(),
       ]);
 
       const counts: Record<ManageableRole, number> = {
@@ -220,6 +236,8 @@ adminPeopleRouter.get(
           counts[row._id] = row.count;
         }
       }
+      // Keep counts.customer as Regular customers only so Farm & Shop count separately
+      counts.customer = Math.max(0, counts.customer - bulkCustomerCount);
 
       const actorMap = await buildActorMap(items);
       const grazingIds = items.filter((u) => u.role === 'grazing').map((u) => u._id);
@@ -240,6 +258,7 @@ adminPeopleRouter.get(
         page,
         limit,
         counts,
+        bulkCustomerCount,
       };
 
       res.status(200).json(response);
@@ -294,8 +313,16 @@ adminPeopleRouter.post(
               mustChangePassword: true,
               preferredLanguage: 'en',
               deliverySchedule:
-                input.role === 'customer' ? (input.deliverySchedule ?? null) : null,
+                input.role === 'customer' && input.customerType !== 'bulk'
+                  ? (input.deliverySchedule ?? null)
+                  : null,
               customerCode: customerCodeToSave,
+              customerType:
+                input.role === 'customer' ? (input.customerType ?? 'regular') : 'regular',
+              customPricePaisePerLitre:
+                input.role === 'customer' && input.customerType === 'bulk'
+                  ? (input.customPricePaisePerLitre ?? null)
+                  : null,
               tokenVersion: 0,
               createdBy: admin._id,
               updatedBy: admin._id,
@@ -432,6 +459,19 @@ adminPeopleRouter.patch(
           }
         }
         user.customerCode = body.customerCode;
+      }
+      if (body.customPricePaisePerLitre !== undefined) {
+        if (user.role !== 'customer' || user.customerType !== 'bulk') {
+          throw new HttpError(400, 'Custom price can only be set for bulk customers', {
+            code: 'INVALID_ROLE_FOR_CUSTOM_PRICE',
+          });
+        }
+        if (body.customPricePaisePerLitre === null) {
+          throw new HttpError(400, 'Bulk customers must have a custom price per litre', {
+            code: 'CUSTOM_PRICE_REQUIRED',
+          });
+        }
+        user.customPricePaisePerLitre = body.customPricePaisePerLitre;
       }
       user.updatedBy = admin._id;
       await user.save();

@@ -70,6 +70,7 @@ export default function AdminCustomerDetailPage() {
   const [addMilkEntriesLoading, setAddMilkEntriesLoading] = useState(false);
   const [milkSession, setMilkSession] = useState<MilkSession>('morning');
   const [quantityMl, setQuantityMl] = useState<number>(0);
+  const [bulkLitresInput, setBulkLitresInput] = useState<string>('');
   const [selectedDates, setSelectedDates] = useState<string[]>([]);
   const [addMilkError, setAddMilkError] = useState<string | null>(null);
   const [savingMilk, setSavingMilk] = useState(false);
@@ -100,10 +101,44 @@ export default function AdminCustomerDetailPage() {
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [customerCodeInput, setCustomerCodeInput] = useState('');
   const [savingCode, setSavingCode] = useState(false);
+  const [customPriceInput, setCustomPriceInput] = useState('');
+  const [savingCustomPrice, setSavingCustomPrice] = useState(false);
+  const isBulkCustomer = person?.customerType === 'bulk';
 
   useEffect(() => {
     setCustomerCodeInput(person?.customerCode ?? '');
   }, [person?.id, person?.customerCode]);
+
+  useEffect(() => {
+    setCustomPriceInput(
+      person?.customPricePaisePerLitre != null
+        ? String(person.customPricePaisePerLitre / 100)
+        : '',
+    );
+  }, [person?.id, person?.customPricePaisePerLitre]);
+
+  const handleSaveCustomPrice = async () => {
+    if (!person || savingCustomPrice || !isBulkCustomer) return;
+    const priceNum = Number(customPriceInput);
+    if (!Number.isFinite(priceNum) || priceNum < 1 || priceNum > 500) {
+      showToast('Enter a valid custom price per litre (₹1 to ₹500).', true);
+      return;
+    }
+    setSavingCustomPrice(true);
+    try {
+      const res = await apiFetch<{ person: PersonSummary }>(`/admin/people/${person.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ customPricePaisePerLitre: rupeesToPaise(priceNum) }),
+      });
+      setPerson(res.person);
+      showToast(t('customPriceUpdatedMsg'));
+      await loadAll();
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Failed to update custom price.', true);
+    } finally {
+      setSavingCustomPrice(false);
+    }
+  };
 
   const handleSaveCustomerCode = async (override?: string | null) => {
     if (!person || savingCode) return;
@@ -245,6 +280,7 @@ export default function AdminCustomerDetailPage() {
     const startMonth = month > currentIstMonth ? currentIstMonth : month < MIN_MILK_MONTH ? MIN_MILK_MONTH : month;
     setMilkSession('morning');
     setQuantityMl(0);
+    setBulkLitresInput('');
     setSelectedDates([]);
     setAddMilkError(null);
     setAddMilkMonth(startMonth);
@@ -262,8 +298,16 @@ export default function AdminCustomerDetailPage() {
     if (!customerId) return;
     setAddMilkError(null);
 
-    if (quantityMl <= 0) {
-      setAddMilkError('Build a quantity greater than 0 L using the buttons.');
+    const effectiveQuantityMl = isBulkCustomer
+      ? Math.round(Number(bulkLitresInput) * 1000)
+      : quantityMl;
+
+    if (!Number.isFinite(effectiveQuantityMl) || effectiveQuantityMl <= 0) {
+      setAddMilkError(
+        isBulkCustomer
+          ? t('enterValidLitresMsg')
+          : 'Build a quantity greater than 0 L using the buttons.',
+      );
       return;
     }
     if (selectedDates.length === 0) {
@@ -277,7 +321,7 @@ export default function AdminCustomerDetailPage() {
         method: 'POST',
         body: JSON.stringify({
           session: milkSession,
-          quantityMl,
+          quantityMl: effectiveQuantityMl,
           dates: selectedDates,
         }),
       });
@@ -476,13 +520,17 @@ export default function AdminCustomerDetailPage() {
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         <div className="flex items-center gap-gutter-sm">
           <Link
-            to="/admin/people?role=customer"
+            to={
+              isBulkCustomer
+                ? '/admin/people?section=shop&tab=bulk'
+                : '/admin/people?section=farm&role=customer'
+            }
             className="inline-flex items-center gap-gutter-xs min-h-[40px] px-3 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-md hover:border-primary"
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
               arrow_back
             </span>
-            <span>{t('backToCustomers')}</span>
+            <span>{isBulkCustomer ? t('backToBulkCustomers') : t('backToCustomers')}</span>
           </Link>
         </div>
 
@@ -612,6 +660,38 @@ export default function AdminCustomerDetailPage() {
                       </button>
                     )}
                   </div>
+                  {isBulkCustomer ? (
+                    <div className="flex flex-wrap items-center gap-gutter-xs pt-1">
+                      <span className="px-2.5 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm">
+                        {t('bulkCustomerBadge')} · {t('shopPickupOnlyLabel')}
+                      </span>
+                      <label
+                        htmlFor="custom-price-input"
+                        className="font-label text-label-sm text-on-surface-variant ml-1"
+                      >
+                        {t('customPricePerLitreLabel')}:
+                      </label>
+                      <input
+                        id="custom-price-input"
+                        type="number"
+                        min="1"
+                        max="500"
+                        step="0.5"
+                        value={customPriceInput}
+                        onChange={(e) => setCustomPriceInput(e.target.value)}
+                        placeholder={t('customPricePlaceholder')}
+                        className="w-24 min-h-[34px] px-2.5 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-sm text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={savingCustomPrice}
+                        onClick={() => void handleSaveCustomPrice()}
+                        className="min-h-[34px] px-3 rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+                      >
+                        {t('commonSave')}
+                      </button>
+                    </div>
+                  ) : (
                   <div className="flex flex-wrap items-center gap-gutter-xs pt-1">
                     <span className="font-label text-label-sm text-on-surface-variant mr-1">
                       {t('deliveryScheduleLabel')}:
@@ -646,6 +726,7 @@ export default function AdminCustomerDetailPage() {
                       </span>
                     )}
                   </div>
+                  )}
                 </div>
               </div>
 
@@ -1202,33 +1283,52 @@ export default function AdminCustomerDetailPage() {
                 </div>
               </div>
 
-              {/* Additive Quantity Builder */}
-              <div className="flex flex-col gap-gutter-xs">
-                <div className="flex items-center justify-between">
+              {/* Quantity Input (direct litres for Bulk, additive builder for Regular) */}
+              {isBulkCustomer ? (
+                <label className="flex flex-col gap-gutter-xs">
                   <span className="font-label text-label-md text-on-surface">
-                    Quantity builder: <strong className="text-primary tabular-nums">{formatLitres(quantityMl)}</strong>
+                    {t('litresInputLabel')}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setQuantityMl(0)}
-                    className="font-label text-label-sm text-secondary hover:underline"
-                  >
-                    Clear
-                  </button>
-                </div>
-                <div className="grid grid-cols-5 gap-gutter-xs">
-                  {MILK_QUICK_QUANTITIES_ML.map((ml) => (
+                  <input
+                    type="number"
+                    step="0.25"
+                    min="0.25"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={bulkLitresInput}
+                    onChange={(e) => setBulkLitresInput(e.target.value)}
+                    placeholder={t('litresInputPlaceholder')}
+                    className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface tabular-nums focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  />
+                </label>
+              ) : (
+                <div className="flex flex-col gap-gutter-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-label text-label-md text-on-surface">
+                      Quantity builder: <strong className="text-primary tabular-nums">{formatLitres(quantityMl)}</strong>
+                    </span>
                     <button
-                      key={ml}
                       type="button"
-                      onClick={() => setQuantityMl((prev) => prev + ml)}
-                      className="min-h-[44px] rounded-md bg-surface-container text-on-surface border border-outline-variant hover:border-primary font-label text-label-sm tabular-nums"
+                      onClick={() => setQuantityMl(0)}
+                      className="font-label text-label-sm text-secondary hover:underline"
                     >
-                      + {formatLitres(ml)}
+                      Clear
                     </button>
-                  ))}
+                  </div>
+                  <div className="grid grid-cols-5 gap-gutter-xs">
+                    {MILK_QUICK_QUANTITIES_ML.map((ml) => (
+                      <button
+                        key={ml}
+                        type="button"
+                        onClick={() => setQuantityMl((prev) => prev + ml)}
+                        className="min-h-[44px] rounded-md bg-surface-container text-on-surface border border-outline-variant hover:border-primary font-label text-label-sm tabular-nums"
+                      >
+                        + {formatLitres(ml)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <footer className="flex items-center justify-end gap-gutter-sm pt-gutter-xs">
                 <button

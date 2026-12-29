@@ -1,8 +1,10 @@
 import mongoose, { type Document, type Model, type Types } from 'mongoose';
 import {
+  CUSTOMER_TYPES,
   DELIVERY_SCHEDULES,
   LANGUAGES,
   USER_ROLES,
+  type CustomerType,
   type DeliverySchedule,
   type PreferredLanguage,
   type UserRole,
@@ -23,6 +25,8 @@ export interface IUser {
   preferredLanguage: PreferredLanguage;
   deliverySchedule: DeliverySchedule | null;
   customerCode: string | null;
+  customerType: CustomerType;
+  customPricePaisePerLitre: number | null;
   tokenVersion: number;
   failedLoginCount: number;
   lockedUntil: Date | null;
@@ -59,6 +63,17 @@ const userSchema = new mongoose.Schema<IUser>(
       trim: true,
       uppercase: true,
       maxlength: 20,
+    },
+    customerType: {
+      type: String,
+      enum: CUSTOMER_TYPES,
+      default: 'regular',
+    },
+    customPricePaisePerLitre: {
+      type: Number,
+      default: null,
+      min: 100,
+      max: 50000,
     },
     tokenVersion: { type: Number, default: 0 },
     failedLoginCount: { type: Number, default: 0 },

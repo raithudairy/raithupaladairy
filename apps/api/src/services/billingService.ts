@@ -107,6 +107,35 @@ export async function getEffectiveMilkPrice(
   return row ? row.pricePaisePerLitre : null;
 }
 
+/**
+ * Returns the effective price per litre for a specific customer.
+ * - Bulk customers ALWAYS use their own `customPricePaisePerLitre` (no global fallback).
+ * - Regular customers use the global monthly milk price.
+ */
+export async function getEffectiveCustomerMilkPrice(
+  customerId: Types.ObjectId,
+  month: string,
+  session?: ClientSession,
+): Promise<{ pricePaisePerLitre: number | null; isBulk: boolean }> {
+  const userQuery = UserModel.findById(customerId).select('customerType customPricePaisePerLitre');
+  if (session) userQuery.session(session);
+  const cust = await userQuery
+    .lean<{ customerType?: 'regular' | 'bulk'; customPricePaisePerLitre?: number | null }>()
+    .exec();
+
+  if (cust?.customerType === 'bulk') {
+    return {
+      pricePaisePerLitre: cust.customPricePaisePerLitre ?? null,
+      isBulk: true,
+    };
+  }
+
+  return {
+    pricePaisePerLitre: await getEffectiveMilkPrice(month, session),
+    isBulk: false,
+  };
+}
+
 export async function getCustomerLedgerBalance(
   customerId: Types.ObjectId,
   options?: { beforeMonth?: string; session?: ClientSession },
@@ -271,11 +300,17 @@ export async function generateSingleBill(params: {
         return;
       }
 
-      const price = await getEffectiveMilkPrice(params.month, session);
+      const { pricePaisePerLitre: price, isBulk } = await getEffectiveCustomerMilkPrice(
+        params.customerId,
+        params.month,
+        session,
+      );
       if (price === null) {
         throw new HttpError(
           400,
-          `No milk price is set for ${params.month}. Open Global, select ${params.month}, and set its initial price before generating bills.`,
+          isBulk
+            ? 'Set a custom price per litre for this bulk customer before generating their bill.'
+            : `No milk price is set for ${params.month}. Open Global, select ${params.month}, and set its initial price before generating bills.`,
           { code: 'MILK_PRICE_NOT_SET' },
         );
       }
@@ -405,11 +440,17 @@ export async function regenerateBill(params: {
         });
       }
 
-      const price = await getEffectiveMilkPrice(params.month, session);
+      const { pricePaisePerLitre: price, isBulk } = await getEffectiveCustomerMilkPrice(
+        params.customerId,
+        params.month,
+        session,
+      );
       if (price === null) {
         throw new HttpError(
           400,
-          `No milk price is set for ${params.month}. Open Global, select ${params.month}, and set its initial price before regenerating bills.`,
+          isBulk
+            ? 'Set a custom price per litre for this bulk customer before regenerating their bill.'
+            : `No milk price is set for ${params.month}. Open Global, select ${params.month}, and set its initial price before regenerating bills.`,
           { code: 'MILK_PRICE_NOT_SET' },
         );
       }
@@ -512,9 +553,17 @@ export async function regenerateBill(params: {
 export async function previewBulkBills(month: string): Promise<BulkBillPreviewResponse> {
   const price = await getEffectiveMilkPrice(month);
   const activeCustomers = await UserModel.find({ role: 'customer', isActive: true })
-    .select('_id name phone')
+    .select('_id name phone customerType customPricePaisePerLitre')
     .sort({ name: 1 })
-    .lean<{ _id: Types.ObjectId; name: string; phone: string }[]>()
+    .lean<
+      {
+        _id: Types.ObjectId;
+        name: string;
+        phone: string;
+        customerType?: 'regular' | 'bulk';
+        customPricePaisePerLitre?: number | null;
+      }[]
+    >()
     .exec();
 
   if (activeCustomers.length === 0) {
@@ -564,9 +613,13 @@ export async function previewBulkBills(month: string): Promise<BulkBillPreviewRe
     }
 
     const alreadyExists = existingSet.has(key);
+    const effectivePrice =
+      cust.customerType === 'bulk'
+        ? (cust.customPricePaisePerLitre ?? 0)
+        : (price ?? 0);
     const calc = computeBillAmounts({
       totalMl,
-      pricePaisePerLitre: price ?? 0,
+      pricePaisePerLitre: effectivePrice,
       carriedBalancePaise: carriedBalance,
     });
 

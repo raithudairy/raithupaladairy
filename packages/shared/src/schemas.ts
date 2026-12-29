@@ -144,6 +144,9 @@ export type DeliverySchedule = (typeof DELIVERY_SCHEDULES)[number];
 export const DELIVERY_ROUTE_FILTERS = ['morning', 'evening', 'both', 'all'] as const;
 export type DeliveryRouteFilter = (typeof DELIVERY_ROUTE_FILTERS)[number];
 
+export const CUSTOMER_TYPES = ['regular', 'bulk'] as const;
+export type CustomerType = (typeof CUSTOMER_TYPES)[number];
+
 export const customerCodeFieldSchema = z
   .string()
   .trim()
@@ -163,6 +166,8 @@ export const adminCreatePersonSchema = z
     monthlySalaryPaise: z.number().int().min(0).max(1_000_000_00).optional(),
     deliverySchedule: z.enum(DELIVERY_SCHEDULES).nullable().optional(),
     customerCode: customerCodeFieldSchema.nullable().optional(),
+    customerType: z.enum(CUSTOMER_TYPES).optional(),
+    customPricePaisePerLitre: z.number().int().min(100).max(50000).nullable().optional(),
   })
   .superRefine((val, ctx) => {
     if (val.role === 'grazing' && val.dailyWagePaise === undefined) {
@@ -179,6 +184,17 @@ export const adminCreatePersonSchema = z
         message: 'Monthly salary is required for buffalo workers',
       });
     }
+    if (
+      val.role === 'customer' &&
+      val.customerType === 'bulk' &&
+      (val.customPricePaisePerLitre === undefined || val.customPricePaisePerLitre === null)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['customPricePaisePerLitre'],
+        message: 'Custom price per litre is required for bulk customers',
+      });
+    }
   });
 
 export type AdminCreatePersonInput = z.infer<typeof adminCreatePersonSchema>;
@@ -189,15 +205,17 @@ export const adminUpdatePersonSchema = z
     phone: phoneFieldSchema.optional(),
     deliverySchedule: z.enum(DELIVERY_SCHEDULES).nullable().optional(),
     customerCode: customerCodeFieldSchema.nullable().optional(),
+    customPricePaisePerLitre: z.number().int().min(100).max(50000).nullable().optional(),
   })
   .refine(
     (data) =>
       data.name !== undefined ||
       data.phone !== undefined ||
       data.deliverySchedule !== undefined ||
-      data.customerCode !== undefined,
+      data.customerCode !== undefined ||
+      data.customPricePaisePerLitre !== undefined,
     {
-      message: 'Provide name, phone, Customer ID, or delivery session to update',
+      message: 'Provide name, phone, Customer ID, delivery session, or custom price to update',
     },
   );
 
@@ -222,6 +240,7 @@ export type AdminResetPasswordInput = z.infer<typeof adminResetPasswordSchema>;
 
 export const adminPeopleQuerySchema = z.object({
   role: z.enum(MANAGEABLE_ROLES).default('customer'),
+  customerType: z.enum(CUSTOMER_TYPES).optional(),
   status: z.enum(PEOPLE_STATUS_FILTERS).default('active'),
   q: z.string().trim().max(100).default(''),
   page: z.coerce.number().int().min(1).default(1),
@@ -275,6 +294,8 @@ export interface PersonSummary extends PublicUser {
   monthlySalaryPaise?: number | null;
   deliverySchedule?: DeliverySchedule | null;
   customerCode?: string | null;
+  customerType?: CustomerType;
+  customPricePaisePerLitre?: number | null;
   createdBy: AuditActorRef | null;
   updatedBy: AuditActorRef | null;
   deactivatedBy: AuditActorRef | null;
@@ -286,6 +307,7 @@ export interface AdminPeopleListResponse {
   page: number;
   limit: number;
   counts: Record<ManageableRole, number>;
+  bulkCustomerCount?: number;
 }
 
 export interface MilkPriceHistoryEntry {

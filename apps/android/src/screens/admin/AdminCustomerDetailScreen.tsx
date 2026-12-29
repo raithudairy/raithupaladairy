@@ -85,10 +85,47 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [customerCodeInput, setCustomerCodeInput] = useState('');
   const [savingCode, setSavingCode] = useState(false);
+  const [customPriceInput, setCustomPriceInput] = useState('');
+  const [savingCustomPrice, setSavingCustomPrice] = useState(false);
+  const isBulkCustomer = person?.customerType === 'bulk';
 
   useEffect(() => {
     setCustomerCodeInput(person?.customerCode ?? '');
   }, [person?.id, person?.customerCode]);
+
+  useEffect(() => {
+    setCustomPriceInput(
+      person?.customPricePaisePerLitre != null
+        ? String(person.customPricePaisePerLitre / 100)
+        : '',
+    );
+  }, [person?.id, person?.customPricePaisePerLitre]);
+
+  const handleSaveCustomPrice = async () => {
+    if (!person || savingCustomPrice || !isBulkCustomer) return;
+    const priceNum = Number(customPriceInput);
+    if (!Number.isFinite(priceNum) || priceNum < 1 || priceNum > 500) {
+      setToast({ tone: 'error', text: 'Enter a valid custom price per litre (₹1 to ₹500).' });
+      return;
+    }
+    setSavingCustomPrice(true);
+    try {
+      const res = await apiFetch<{ person: PersonSummary }>(`/admin/people/${person.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ customPricePaisePerLitre: Math.round(priceNum * 100) }),
+      });
+      setPerson(res.person);
+      setToast({ tone: 'success', text: t('customPriceUpdatedMsg') });
+      void loadAll();
+    } catch (err) {
+      setToast({
+        tone: 'error',
+        text: err instanceof ApiError ? err.message : 'Failed to update custom price.',
+      });
+    } finally {
+      setSavingCustomPrice(false);
+    }
+  };
 
   const handleSaveCustomerCode = async (override?: string | null) => {
     if (!person || savingCode) return;
@@ -482,6 +519,37 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
                 ) : null}
               </View>
             </View>
+            {isBulkCustomer ? (
+              <View style={{ gap: 8 }}>
+                <View
+                  style={{
+                    alignSelf: 'flex-start',
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                    borderRadius: borderRadius.full,
+                    backgroundColor: colors['secondary-container'],
+                  }}
+                >
+                  <Text style={textStyle('label-sm', lang, colors['on-secondary-container'])}>
+                    {t('bulkCustomerBadge')} · {t('shopPickupOnlyLabel')}
+                  </Text>
+                </View>
+                <TextField
+                  label={t('customPricePerLitreLabel')}
+                  value={customPriceInput}
+                  onChangeText={setCustomPriceInput}
+                  placeholder={t('customPricePlaceholder')}
+                  keyboardType="decimal-pad"
+                />
+                <PrimaryButton
+                  label={t('commonSave')}
+                  onPress={() => void handleSaveCustomPrice()}
+                  loading={savingCustomPrice}
+                  style={{ minHeight: 40 }}
+                />
+              </View>
+            ) : (
+            <>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
               <Text style={textStyle('label-md', lang, colors['on-surface'])}>
                 {t('deliveryScheduleLabel')}
@@ -530,6 +598,8 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
                 );
               })}
             </View>
+            </>
+            )}
           </Card>
         ) : null}
 
@@ -749,6 +819,7 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
         visible={addMilkOpen}
         customerId={customerId}
         initialMonth={month}
+        isBulk={isBulkCustomer}
         onClose={() => setAddMilkOpen(false)}
         onSaved={(msg) => {
           setToast({ tone: 'success', text: msg });
