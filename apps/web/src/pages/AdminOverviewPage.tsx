@@ -487,6 +487,10 @@ export default function AdminOverviewPage() {
                 <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
                   {t('profitShopSales')}: {formatInr(overview?.profitSummary?.shopSalesPaise ?? 0)}
                 </span>
+                <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('profitProductSales')}:{' '}
+                  {formatInr(overview?.profitSummary?.productSalesPaise ?? 0)}
+                </span>
               </div>
 
               <div className="rounded-md bg-error-container/50 p-3">

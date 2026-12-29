@@ -10,6 +10,7 @@ import { BillModel } from '../models/Bill.js';
 import { CustomerMilkEntryModel } from '../models/CustomerMilkEntry.js';
 import { CustomerPaymentModel } from '../models/CustomerPayment.js';
 import { ExpenseModel } from '../models/Expense.js';
+import { ProductSaleModel } from '../models/ProductSale.js';
 import { ShopSaleModel } from '../models/ShopSale.js';
 import { UserModel } from '../models/User.js';
 import { buildCsvDocument } from '../utils/csv.js';
@@ -158,6 +159,45 @@ exportsRouter.get('/admin/exports/:resource', async (req, res, next) => {
           s.paymentMethod.toUpperCase(),
           new Date(s.createdAt).toISOString(),
         ]),
+      );
+    } else if (resource === 'product-sales') {
+      const query = monthFilter ? { month: monthFilter } : {};
+      const sales = await ProductSaleModel.find(query)
+        .sort({ date: -1, createdAt: -1 })
+        .lean()
+        .exec();
+
+      const rows: (string | number)[][] = [];
+      for (const s of sales) {
+        for (const it of s.items) {
+          rows.push([
+            s.date,
+            s.month,
+            it.productName,
+            it.unit,
+            it.quantity,
+            (it.unitPricePaise / 100).toFixed(2),
+            (it.amountPaise / 100).toFixed(2),
+            s.paymentMethod.toUpperCase(),
+            (s.totalAmountPaise / 100).toFixed(2),
+            new Date(s.createdAt).toISOString(),
+          ]);
+        }
+      }
+      csv = buildCsvDocument(
+        [
+          'Date',
+          'Month',
+          'Product',
+          'Unit',
+          'Quantity',
+          'Unit Price (INR)',
+          'Line Amount (INR)',
+          'Payment Method',
+          'Bill Total (INR)',
+          'Recorded At',
+        ],
+        rows,
       );
     } else if (resource === 'expenses') {
       const query = monthFilter ? { month: monthFilter } : {};

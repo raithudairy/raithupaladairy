@@ -13,6 +13,7 @@ import { buffaloesRouter } from './routes/buffaloes.js';
 import { expensesRouter } from './routes/expenses.js';
 import { farmersRouter } from './routes/farmers.js';
 import { healthRouter } from './routes/health.js';
+import { productsRouter } from './routes/products.js';
 import { createMeRouter } from './routes/me.js';
 import { exportsRouter } from './routes/exports.js';
 import { milkEntriesRouter } from './routes/milkEntries.js';
@@ -97,6 +98,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(workersRouter);
   app.use(buffaloesRouter);
   app.use(shopSalesRouter);
+  app.use(productsRouter);
   app.use(expensesRouter);
   app.use(adminOverviewRouter);
 

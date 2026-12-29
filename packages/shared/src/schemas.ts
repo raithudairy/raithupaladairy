@@ -653,6 +653,14 @@ export interface AdminOverviewResponse {
     monthUpiPaise: number;
     monthCount: number;
   };
+  productSales?: {
+    todayAmountPaise: number;
+    todayCount: number;
+    monthAmountPaise: number;
+    monthCashPaise: number;
+    monthUpiPaise: number;
+    monthCount: number;
+  };
   expenses?: {
     todayAmountPaise: number;
     todayCount: number;
@@ -667,6 +675,9 @@ export interface AdminOverviewResponse {
     shopSalesPaise: number;
     shopCashPaise: number;
     shopUpiPaise: number;
+    productSalesPaise?: number;
+    productCashPaise?: number;
+    productUpiPaise?: number;
     totalIncomePaise: number;
     farmerSupplyPayablePaise: number;
     farmerPaymentsPaise: number;
@@ -1506,6 +1517,7 @@ export const EXPORT_RESOURCES = [
   'bills',
   'payments',
   'shop-sales',
+  'product-sales',
   'expenses',
 ] as const;
 export type ExportResource = (typeof EXPORT_RESOURCES)[number];
@@ -1736,6 +1748,144 @@ export interface ExpensesResponse {
   todayCount: number;
   byCategory: ExpenseCategorySummary[];
   items: ExpenseDTO[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+// ============================================================================
+// Admin Shop Products & Product Sales (multi-item + By Qty / By Amount)
+// ============================================================================
+
+export const PRODUCT_UNITS = ['kg', 'g', 'litre', 'ml', 'pack', 'piece'] as const;
+export type ProductUnit = (typeof PRODUCT_UNITS)[number];
+
+export const createProductSchema = z.object({
+  name: z.string().trim().min(1, 'Product name is required').max(80, 'Product name is too long'),
+  unit: z.enum(PRODUCT_UNITS),
+  pricePaisePerUnit: z
+    .number(requiredError('Price is required'))
+    .int('Price must be in integer paise')
+    .min(1, 'Price must be greater than zero')
+    .max(100_000_000, 'Price is too large'),
+});
+export type CreateProductInput = z.infer<typeof createProductSchema>;
+
+export const updateProductSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Product name is required').max(80, 'Product name is too long').optional(),
+    unit: z.enum(PRODUCT_UNITS).optional(),
+    pricePaisePerUnit: z
+      .number()
+      .int('Price must be in integer paise')
+      .min(1, 'Price must be greater than zero')
+      .max(100_000_000, 'Price is too large')
+      .optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.unit !== undefined ||
+      d.pricePaisePerUnit !== undefined ||
+      d.isActive !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateProductInput = z.infer<typeof updateProductSchema>;
+
+export const productSaleItemInputSchema = z
+  .object({
+    productId: objectIdSchema,
+    quantity: z.number().positive('Quantity must be greater than zero').max(100_000).optional(),
+    amountPaise: z.number().int().min(1).max(100_000_000).optional(),
+    unitPricePaiseOverride: z.number().int().min(1).max(100_000_000).optional(),
+  })
+  .refine((d) => d.quantity !== undefined || d.amountPaise !== undefined, {
+    message: 'Provide quantity or amount for each item',
+  });
+export type ProductSaleItemInput = z.infer<typeof productSaleItemInputSchema>;
+
+export const createProductSaleSchema = z.object({
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+  paymentMethod: z.enum(SHOP_PAYMENT_METHODS),
+  items: z.array(productSaleItemInputSchema).min(1, 'Add at least one product').max(30),
+});
+export type CreateProductSaleInput = z.infer<typeof createProductSaleSchema>;
+
+export const updateProductSaleSchema = z
+  .object({
+    date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+    paymentMethod: z.enum(SHOP_PAYMENT_METHODS).optional(),
+    items: z.array(productSaleItemInputSchema).min(1, 'Add at least one product').max(30).optional(),
+  })
+  .refine(
+    (d) => d.date !== undefined || d.paymentMethod !== undefined || d.items !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateProductSaleInput = z.infer<typeof updateProductSaleSchema>;
+
+export const productSalesQuerySchema = z.object({
+  month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ProductSalesQuery = z.infer<typeof productSalesQuerySchema>;
+
+export interface ProductDTO {
+  id: string;
+  name: string;
+  unit: ProductUnit;
+  pricePaisePerUnit: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductSaleItemDTO {
+  productId: string;
+  productName: string;
+  unit: ProductUnit;
+  unitPricePaise: number;
+  quantity: number;
+  amountPaise: number;
+}
+
+export interface ProductSaleDTO {
+  id: string;
+  date: string;
+  month: string;
+  paymentMethod: ShopPaymentMethod;
+  items: ProductSaleItemDTO[];
+  totalAmountPaise: number;
+  recordedBy: AuditActorRef | null;
+  updatedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProductBreakdownItem {
+  productId: string;
+  productName: string;
+  unit: ProductUnit;
+  totalQuantity: number;
+  totalAmountPaise: number;
+  itemCount: number;
+}
+
+export interface ProductSalesPeriodSummary {
+  totalAmountPaise: number;
+  cashPaise: number;
+  upiPaise: number;
+  billCount: number;
+}
+
+export interface ProductSalesResponse {
+  todayIst: string;
+  month: string;
+  todaySummary: ProductSalesPeriodSummary;
+  monthSummary: ProductSalesPeriodSummary;
+  byProduct: ProductBreakdownItem[];
+  items: ProductSaleDTO[];
   total: number;
   page: number;
   limit: number;

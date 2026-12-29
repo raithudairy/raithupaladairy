@@ -25,6 +25,7 @@ import {
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
+import AdminProductsSection from '../../components/admin/AdminProductsSection';
 import AdminShopSalesSection from '../../components/admin/AdminShopSalesSection';
 import FarmerSupplyOverviewCard from '../../components/admin/FarmerSupplyOverviewCard';
 import {
@@ -57,7 +58,7 @@ const ROLE_TABS: Array<{ role: ManageableRole; labelKey: 'peopleRoleCustomers' |
 ];
 
 type PeopleSection = 'farm' | 'shop';
-type ShopSubTab = 'sales' | 'bulk' | 'farmers';
+type ShopSubTab = 'sales' | 'products' | 'bulk' | 'farmers';
 
 type StatusFilter = 'active' | 'deactivated' | 'all';
 
@@ -369,6 +370,20 @@ export default function AdminPeopleScreen() {
               </Text>
             </Pressable>
             <Pressable
+              onPress={() => setShopTab('products')}
+              style={[styles.roleChip, shopTab === 'products' && styles.roleChipActive]}
+            >
+              <Text
+                style={textStyle(
+                  'label-md',
+                  lang,
+                  shopTab === 'products' ? colors['on-primary'] : colors['on-surface'],
+                )}
+              >
+                {t('shopTabProducts')}
+              </Text>
+            </Pressable>
+            <Pressable
               onPress={() => {
                 setShopTab('bulk');
                 setRole('customer');
@@ -409,6 +424,8 @@ export default function AdminPeopleScreen() {
 
         {section === 'shop' && shopTab === 'sales' ? (
           <AdminShopSalesSection month={month} refreshKey={overviewRefreshKey} />
+        ) : section === 'shop' && shopTab === 'products' ? (
+          <AdminProductsSection month={month} refreshKey={overviewRefreshKey} />
         ) : (
           <>
         {/* Status filter */}

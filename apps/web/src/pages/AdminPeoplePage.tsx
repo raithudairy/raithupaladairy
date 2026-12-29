@@ -20,6 +20,7 @@ import {
   type ResetPasswordResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import AdminProductsSection from '../components/AdminProductsSection';
 import AdminShopSalesSection from '../components/AdminShopSalesSection';
 import FarmerSupplyOverviewCard from '../components/FarmerSupplyOverviewCard';
 import { useAuth } from '../context/AuthContext';
@@ -40,7 +41,7 @@ const ROLE_TABS: { role: ManageableRole; label: string; labelKey: 'peopleRoleCus
 ];
 
 type PeopleSection = 'farm' | 'shop';
-type ShopSubTab = 'sales' | 'bulk' | 'farmers';
+type ShopSubTab = 'sales' | 'products' | 'bulk' | 'farmers';
 
 const PAGE_LIMIT = 10;
 
@@ -65,7 +66,9 @@ export default function AdminPeoplePage() {
       ? 'farmers'
       : shopTabParam === 'bulk'
         ? 'bulk'
-        : 'sales';
+        : shopTabParam === 'products'
+          ? 'products'
+          : 'sales';
   const isBulkCustomersView = activeSection === 'shop' && activeShopTab === 'bulk';
   const activeRole: ManageableRole =
     activeSection === 'shop'
@@ -590,6 +593,24 @@ export default function AdminPeoplePage() {
             <button
               type="button"
               role="tab"
+              aria-selected={activeShopTab === 'products'}
+              onClick={() => {
+                const next = new URLSearchParams();
+                next.set('section', 'shop');
+                next.set('tab', 'products');
+                setSearchParams(next, { replace: true });
+              }}
+              className={
+                activeShopTab === 'products'
+                  ? 'min-h-[44px] px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-md whitespace-nowrap shrink-0'
+                  : 'min-h-[44px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface font-label text-label-md hover:border-primary border border-outline-variant whitespace-nowrap shrink-0'
+              }
+            >
+              {t('shopTabProducts')}
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeShopTab === 'bulk'}
               onClick={() => {
                 const next = new URLSearchParams();
@@ -632,6 +653,11 @@ export default function AdminPeoplePage() {
         {/* Shop Milk Sales View */}
         {activeSection === 'shop' && activeShopTab === 'sales' && (
           <AdminShopSalesSection month={month} onToast={showToast} />
+        )}
+
+        {/* Shop Products View */}
+        {activeSection === 'shop' && activeShopTab === 'products' && (
+          <AdminProductsSection month={month} />
         )}
 
         {showPeopleList && (

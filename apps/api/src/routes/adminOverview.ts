@@ -26,6 +26,7 @@ import { ExpenseModel } from '../models/Expense.js';
 import { FarmerPaymentModel } from '../models/FarmerPayment.js';
 import { FarmerSupplyModel } from '../models/FarmerSupply.js';
 import { FinancialAuditLogModel } from '../models/FinancialAuditLog.js';
+import { ProductSaleModel } from '../models/ProductSale.js';
 import { ShopSaleModel } from '../models/ShopSale.js';
 import { UserModel } from '../models/User.js';
 import { WorkerPaymentModel } from '../models/WorkerPayment.js';
@@ -118,6 +119,8 @@ adminOverviewRouter.get(
         monthWorkerPaymentsByMethod,
         todayBuffaloProdAgg,
         todayFarmerSupplyAgg,
+        todayProductSales,
+        monthProductSales,
       ] = await Promise.all([
         CustomerMilkEntryModel.find({ date: todayIst })
           .select('session quantityMl')
@@ -209,6 +212,14 @@ adminOverviewRouter.get(
           { $match: { date: todayIst } },
           { $group: { _id: null, totalMl: { $sum: '$quantityMl' } } },
         ]).exec(),
+        ProductSaleModel.find({ date: todayIst })
+          .select('totalAmountPaise')
+          .lean<{ totalAmountPaise: number }[]>()
+          .exec(),
+        ProductSaleModel.find({ month })
+          .select('totalAmountPaise paymentMethod')
+          .lean<{ totalAmountPaise: number; paymentMethod: 'cash' | 'upi' }[]>()
+          .exec(),
       ]);
 
       let totalMl = 0;
@@ -319,14 +330,32 @@ adminOverviewRouter.get(
       const workerUpiPaise = methodTotal(monthWorkerPaymentsByMethod, 'upi');
       const farmerSupplyPayablePaise = monthFarmerSupplyAgg[0]?.totalPaise ?? 0;
 
-      const totalIncomePaise = revenueThisMonthPaise + shopMonthAmountPaise;
+      let productTodayAmountPaise = 0;
+      for (const p of todayProductSales) productTodayAmountPaise += p.totalAmountPaise;
+      let productMonthAmountPaise = 0;
+      let productMonthCashPaise = 0;
+      let productMonthUpiPaise = 0;
+      for (const p of monthProductSales) {
+        productMonthAmountPaise += p.totalAmountPaise;
+        if (p.paymentMethod === 'cash') productMonthCashPaise += p.totalAmountPaise;
+        else productMonthUpiPaise += p.totalAmountPaise;
+      }
+
+      const totalIncomePaise =
+        revenueThisMonthPaise + shopMonthAmountPaise + productMonthAmountPaise;
       const totalOutflowPaise =
         farmerPaymentsPaise + workerPaymentsPaise + businessExpensesPaise;
       const netProfitPaise = totalIncomePaise - totalOutflowPaise;
       const netCashPaise =
-        customerCashPaise + shopMonthCashPaise - (farmerCashPaise + workerCashPaise + businessExpensesCashPaise);
+        customerCashPaise +
+        shopMonthCashPaise +
+        productMonthCashPaise -
+        (farmerCashPaise + workerCashPaise + businessExpensesCashPaise);
       const netUpiPaise =
-        customerUpiPaise + shopMonthUpiPaise - (farmerUpiPaise + workerUpiPaise + businessExpensesUpiPaise);
+        customerUpiPaise +
+        shopMonthUpiPaise +
+        productMonthUpiPaise -
+        (farmerUpiPaise + workerUpiPaise + businessExpensesUpiPaise);
 
       const buffaloProductionMl = todayBuffaloProdAgg[0]?.totalMl ?? 0;
       const farmerSupplyMl = todayFarmerSupplyAgg[0]?.totalMl ?? 0;
@@ -394,6 +423,14 @@ adminOverviewRouter.get(
           monthUpiPaise: shopMonthUpiPaise,
           monthCount: monthShopSales.length,
         },
+        productSales: {
+          todayAmountPaise: productTodayAmountPaise,
+          todayCount: todayProductSales.length,
+          monthAmountPaise: productMonthAmountPaise,
+          monthCashPaise: productMonthCashPaise,
+          monthUpiPaise: productMonthUpiPaise,
+          monthCount: monthProductSales.length,
+        },
         expenses: {
           todayAmountPaise: expenseTodayAmountPaise,
           todayCount: todayExpenses.length,
@@ -408,6 +445,9 @@ adminOverviewRouter.get(
           shopSalesPaise: shopMonthAmountPaise,
           shopCashPaise: shopMonthCashPaise,
           shopUpiPaise: shopMonthUpiPaise,
+          productSalesPaise: productMonthAmountPaise,
+          productCashPaise: productMonthCashPaise,
+          productUpiPaise: productMonthUpiPaise,
           totalIncomePaise,
           farmerSupplyPayablePaise,
           farmerPaymentsPaise,

@@ -289,6 +289,9 @@ export default function AdminOverviewScreen() {
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
                 {t('profitShopSales')}: {formatInr(data?.profitSummary?.shopSalesPaise ?? 0)}
               </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('profitProductSales')}: {formatInr(data?.profitSummary?.productSalesPaise ?? 0)}
+              </Text>
             </View>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>

@@ -40,6 +40,7 @@ const EXPORT_LABELS: Record<
       | 'exportBillsCsv'
       | 'exportPaymentsCsv'
       | 'exportShopSalesCsv'
+      | 'exportProductSalesCsv'
       | 'exportExpensesCsv';
     monthly: boolean;
   }
@@ -49,6 +50,7 @@ const EXPORT_LABELS: Record<
   bills: { labelKey: 'exportBillsCsv', monthly: true },
   payments: { labelKey: 'exportPaymentsCsv', monthly: true },
   'shop-sales': { labelKey: 'exportShopSalesCsv', monthly: true },
+  'product-sales': { labelKey: 'exportProductSalesCsv', monthly: true },
   expenses: { labelKey: 'exportExpensesCsv', monthly: true },
 };
 
