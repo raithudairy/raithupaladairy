@@ -337,7 +337,7 @@ export default function AdminFarmerDetailPage() {
     >
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">
         <Link
-          to="/admin/people?role=farmer"
+          to="/admin/people?section=shop&tab=farmers&role=farmer"
           className="self-start inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant hover:text-primary"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">

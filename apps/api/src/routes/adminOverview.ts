@@ -20,6 +20,7 @@ import { CustomerLedgerModel } from '../models/CustomerLedger.js';
 import { CustomerMilkEntryModel } from '../models/CustomerMilkEntry.js';
 import { CustomerPaymentModel } from '../models/CustomerPayment.js';
 import { FinancialAuditLogModel } from '../models/FinancialAuditLog.js';
+import { ShopSaleModel } from '../models/ShopSale.js';
 import { UserModel } from '../models/User.js';
 import { computePaymentStatus } from '../services/billingService.js';
 import { fetchActorNameMap, toActorRef } from '../utils/actors.js';
@@ -100,6 +101,8 @@ adminOverviewRouter.get(
         workersCount,
         activeBuffaloesCount,
         balancesAgg,
+        todayShopSales,
+        monthShopSales,
       ] = await Promise.all([
         CustomerMilkEntryModel.find({ date: todayIst })
           .select('session quantityMl')
@@ -150,6 +153,14 @@ adminOverviewRouter.get(
           { $sort: { balancePaise: -1 } },
           { $limit: 5 },
         ]).exec(),
+        ShopSaleModel.find({ date: todayIst })
+          .select('quantityMl amountPaise')
+          .lean<{ quantityMl: number; amountPaise: number }[]>()
+          .exec(),
+        ShopSaleModel.find({ month })
+          .select('quantityMl amountPaise paymentMethod')
+          .lean<{ quantityMl: number; amountPaise: number; paymentMethod: 'cash' | 'upi' }[]>()
+          .exec(),
       ]);
 
       let totalMl = 0;
@@ -196,6 +207,24 @@ adminOverviewRouter.get(
       }
 
       const revenueThisMonthPaise = monthPaymentsAgg[0]?.total ?? 0;
+
+      let shopTodayMl = 0;
+      let shopTodayAmountPaise = 0;
+      for (const s of todayShopSales) {
+        shopTodayMl += s.quantityMl;
+        shopTodayAmountPaise += s.amountPaise;
+      }
+
+      let shopMonthMl = 0;
+      let shopMonthAmountPaise = 0;
+      let shopMonthCashPaise = 0;
+      let shopMonthUpiPaise = 0;
+      for (const s of monthShopSales) {
+        shopMonthMl += s.quantityMl;
+        shopMonthAmountPaise += s.amountPaise;
+        if (s.paymentMethod === 'cash') shopMonthCashPaise += s.amountPaise;
+        else shopMonthUpiPaise += s.amountPaise;
+      }
 
       // Hydrate high balance customer names
       const highIds = balancesAgg.map((b) => b._id);
@@ -246,6 +275,16 @@ adminOverviewRouter.get(
           totalCount: monthBills.length,
         },
         revenueThisMonthPaise,
+        shopSales: {
+          todayMl: shopTodayMl,
+          todayAmountPaise: shopTodayAmountPaise,
+          todayCount: todayShopSales.length,
+          monthMl: shopMonthMl,
+          monthAmountPaise: shopMonthAmountPaise,
+          monthCashPaise: shopMonthCashPaise,
+          monthUpiPaise: shopMonthUpiPaise,
+          monthCount: monthShopSales.length,
+        },
         counts: {
           customers: customersCount,
           workers: workersCount,

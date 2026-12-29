@@ -620,6 +620,16 @@ export interface AdminOverviewResponse {
     totalCount: number;
   };
   revenueThisMonthPaise: number;
+  shopSales?: {
+    todayMl: number;
+    todayAmountPaise: number;
+    todayCount: number;
+    monthMl: number;
+    monthAmountPaise: number;
+    monthCashPaise: number;
+    monthUpiPaise: number;
+    monthCount: number;
+  };
   counts: {
     customers: number;
     workers: number;
@@ -1488,4 +1498,81 @@ export const unregisterPushTokenSchema = z.object({
 });
 
 export type UnregisterPushTokenInput = z.infer<typeof unregisterPushTokenSchema>;
+
+// ============================================================================
+// Admin Shop Milk Sales (Cash & UPI walk-in sales)
+// ============================================================================
+
+export const SHOP_PAYMENT_METHODS = ['cash', 'upi'] as const;
+export type ShopPaymentMethod = (typeof SHOP_PAYMENT_METHODS)[number];
+
+export const createShopSaleSchema = z.object({
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+  session: z.enum(MILK_SESSIONS).optional(),
+  quantityMl: quantityMlFieldSchema,
+  paymentMethod: z.enum(SHOP_PAYMENT_METHODS),
+});
+export type CreateShopSaleInput = z.infer<typeof createShopSaleSchema>;
+
+export const updateShopSaleSchema = z
+  .object({
+    date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+    session: z.enum(MILK_SESSIONS).optional(),
+    quantityMl: quantityMlFieldSchema.optional(),
+    paymentMethod: z.enum(SHOP_PAYMENT_METHODS).optional(),
+  })
+  .refine(
+    (d) =>
+      d.date !== undefined ||
+      d.session !== undefined ||
+      d.quantityMl !== undefined ||
+      d.paymentMethod !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateShopSaleInput = z.infer<typeof updateShopSaleSchema>;
+
+export const shopSalesQuerySchema = z.object({
+  month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type ShopSalesQuery = z.infer<typeof shopSalesQuerySchema>;
+
+export interface ShopSaleDTO {
+  id: string;
+  date: string;
+  month: string;
+  session: MilkSession;
+  quantityMl: number;
+  pricePaisePerLitre: number;
+  amountPaise: number;
+  paymentMethod: ShopPaymentMethod;
+  recordedBy: AuditActorRef | null;
+  updatedBy: AuditActorRef | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShopSalesPeriodSummary {
+  totalMl: number;
+  totalAmountPaise: number;
+  cashPaise: number;
+  upiPaise: number;
+  cashMl: number;
+  upiMl: number;
+  entryCount: number;
+}
+
+export interface ShopSalesResponse {
+  todayIst: string;
+  month: string;
+  pricePaisePerLitre: number | null;
+  todaySummary: ShopSalesPeriodSummary;
+  monthSummary: ShopSalesPeriodSummary;
+  items: ShopSaleDTO[];
+  total: number;
+  page: number;
+  limit: number;
+}
 

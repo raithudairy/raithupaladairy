@@ -20,18 +20,26 @@ import {
   type ResetPasswordResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import AdminShopSalesSection from '../components/AdminShopSalesSection';
 import FarmerSupplyOverviewCard from '../components/FarmerSupplyOverviewCard';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
-const ROLE_TABS: { role: ManageableRole; label: string; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleFarmers' | 'peopleRoleBuffalo'; singular: string }[] = [
+const FARM_ROLE_TABS: { role: ManageableRole; label: string; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleBuffalo'; singular: string }[] = [
   { role: 'customer', label: 'Customers', labelKey: 'peopleRoleCustomers', singular: 'Customer' },
   { role: 'delivery', label: 'Delivery', labelKey: 'peopleRoleDelivery', singular: 'Delivery Person' },
   { role: 'grazing', label: 'Grazing', labelKey: 'peopleRoleGrazing', singular: 'Grazing Worker' },
-  { role: 'farmer', label: 'Farmers', labelKey: 'peopleRoleFarmers', singular: 'Farmer' },
   { role: 'buffalo', label: 'Buffalo Workers', labelKey: 'peopleRoleBuffalo', singular: 'Buffalo Worker' },
 ];
+
+const ROLE_TABS: { role: ManageableRole; label: string; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleFarmers' | 'peopleRoleBuffalo'; singular: string }[] = [
+  ...FARM_ROLE_TABS,
+  { role: 'farmer', label: 'Farmers', labelKey: 'peopleRoleFarmers', singular: 'Farmer' },
+];
+
+type PeopleSection = 'farm' | 'shop';
+type ShopSubTab = 'sales' | 'farmers';
 
 const PAGE_LIMIT = 10;
 
@@ -45,9 +53,20 @@ export default function AdminPeoplePage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const roleParam = searchParams.get('role');
-  const activeRole: ManageableRole = ROLE_TABS.some((tab) => tab.role === roleParam)
-    ? (roleParam as ManageableRole)
-    : 'customer';
+  const sectionParam = searchParams.get('section');
+  const shopTabParam = searchParams.get('tab');
+
+  const activeSection: PeopleSection =
+    sectionParam === 'shop' || roleParam === 'farmer' ? 'shop' : 'farm';
+  const activeShopTab: ShopSubTab =
+    shopTabParam === 'farmers' || roleParam === 'farmer' ? 'farmers' : 'sales';
+  const activeRole: ManageableRole =
+    activeSection === 'shop'
+      ? 'farmer'
+      : FARM_ROLE_TABS.some((tab) => tab.role === roleParam)
+        ? (roleParam as ManageableRole)
+        : 'customer';
+  const showPeopleList = activeSection === 'farm' || activeShopTab === 'farmers';
   const [month, setMonth] = useState(getIstMonth());
   const [statusFilter, setStatusFilter] = useState<PeopleStatusFilter>('active');
   const [searchInput, setSearchInput] = useState('');
@@ -448,42 +467,155 @@ export default function AdminPeoplePage() {
           </div>
         )}
 
-        {/* Role Tabs — scrollable chips on mobile, wrapped row with divider on desktop */}
+        {/* Top-level Section Tabs: Farm vs Shop */}
         <div
-          className="flex items-center lg:flex-wrap gap-gutter-xs lg:gap-gutter-sm overflow-x-auto pb-1 lg:pb-gutter-sm lg:border-b lg:border-outline-variant"
+          className="grid grid-cols-2 gap-gutter-sm max-w-md"
           role="tablist"
-          aria-label="People categories"
+          aria-label="Farm and Shop sections"
         >
-          {ROLE_TABS.map((tab) => {
-            const isSelected = tab.role === activeRole;
-            const count = data.counts[tab.role] ?? 0;
-            return (
-              <button
-                key={tab.role}
-                type="button"
-                role="tab"
-                aria-selected={isSelected}
-                onClick={() => {
-                  const next = new URLSearchParams(searchParams);
-                  next.set('role', tab.role);
-                  setSearchParams(next, { replace: true });
-                  setPage(1);
-                }}
-                className={
-                  isSelected
-                    ? 'min-h-[44px] px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-md whitespace-nowrap shrink-0'
-                    : 'min-h-[44px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface font-label text-label-md hover:border-primary border border-outline-variant whitespace-nowrap shrink-0'
-                }
-              >
-                <span>
-                  {t(tab.labelKey)} ({count})
-                </span>
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'farm'}
+            onClick={() => {
+              const next = new URLSearchParams();
+              next.set('section', 'farm');
+              next.set('role', activeSection === 'farm' ? activeRole : 'customer');
+              setSearchParams(next, { replace: true });
+              setPage(1);
+            }}
+            className={
+              activeSection === 'farm'
+                ? 'min-h-[48px] px-gutter-md rounded-lg bg-primary text-on-primary font-label text-label-lg flex items-center justify-center gap-2 shadow-sm'
+                : 'min-h-[48px] px-gutter-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-lg flex items-center justify-center gap-2 hover:border-primary'
+            }
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              agriculture
+            </span>
+            <span>{t('peopleSectionFarm')}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'shop'}
+            onClick={() => {
+              const next = new URLSearchParams();
+              next.set('section', 'shop');
+              next.set('tab', activeSection === 'shop' ? activeShopTab : 'sales');
+              if (activeSection === 'shop' && activeShopTab === 'farmers') {
+                next.set('role', 'farmer');
+              }
+              setSearchParams(next, { replace: true });
+              setPage(1);
+            }}
+            className={
+              activeSection === 'shop'
+                ? 'min-h-[48px] px-gutter-md rounded-lg bg-primary text-on-primary font-label text-label-lg flex items-center justify-center gap-2 shadow-sm'
+                : 'min-h-[48px] px-gutter-md rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-lg flex items-center justify-center gap-2 hover:border-primary'
+            }
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              storefront
+            </span>
+            <span>{t('peopleSectionShop')}</span>
+          </button>
         </div>
 
-        {/* Farmer supply overview (shown only on Farmers tab) */}
+        {/* Sub-tabs for Farm (Customers, Delivery, Grazing, Buffalo Workers) */}
+        {activeSection === 'farm' && (
+          <div
+            className="flex items-center lg:flex-wrap gap-gutter-xs lg:gap-gutter-sm overflow-x-auto pb-1 lg:pb-gutter-sm lg:border-b lg:border-outline-variant"
+            role="tablist"
+            aria-label="Farm people categories"
+          >
+            {FARM_ROLE_TABS.map((tab) => {
+              const isSelected = tab.role === activeRole;
+              const count = data.counts[tab.role] ?? 0;
+              return (
+                <button
+                  key={tab.role}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => {
+                    const next = new URLSearchParams();
+                    next.set('section', 'farm');
+                    next.set('role', tab.role);
+                    setSearchParams(next, { replace: true });
+                    setPage(1);
+                  }}
+                  className={
+                    isSelected
+                      ? 'min-h-[44px] px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-md whitespace-nowrap shrink-0'
+                      : 'min-h-[44px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface font-label text-label-md hover:border-primary border border-outline-variant whitespace-nowrap shrink-0'
+                  }
+                >
+                  <span>
+                    {t(tab.labelKey)} ({count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Sub-tabs for Shop (Milk Sales, Farmers) */}
+        {activeSection === 'shop' && (
+          <div
+            className="flex items-center lg:flex-wrap gap-gutter-xs lg:gap-gutter-sm overflow-x-auto pb-1 lg:pb-gutter-sm lg:border-b lg:border-outline-variant"
+            role="tablist"
+            aria-label="Shop categories"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeShopTab === 'sales'}
+              onClick={() => {
+                const next = new URLSearchParams();
+                next.set('section', 'shop');
+                next.set('tab', 'sales');
+                setSearchParams(next, { replace: true });
+              }}
+              className={
+                activeShopTab === 'sales'
+                  ? 'min-h-[44px] px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-md whitespace-nowrap shrink-0'
+                  : 'min-h-[44px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface font-label text-label-md hover:border-primary border border-outline-variant whitespace-nowrap shrink-0'
+              }
+            >
+              {t('shopTabSales')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeShopTab === 'farmers'}
+              onClick={() => {
+                const next = new URLSearchParams();
+                next.set('section', 'shop');
+                next.set('tab', 'farmers');
+                next.set('role', 'farmer');
+                setSearchParams(next, { replace: true });
+                setPage(1);
+              }}
+              className={
+                activeShopTab === 'farmers'
+                  ? 'min-h-[44px] px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-md whitespace-nowrap shrink-0'
+                  : 'min-h-[44px] px-gutter-md py-2 rounded-full bg-surface-container text-on-surface font-label text-label-md hover:border-primary border border-outline-variant whitespace-nowrap shrink-0'
+              }
+            >
+              {t('peopleRoleFarmers')} ({data.counts.farmer ?? 0})
+            </button>
+          </div>
+        )}
+
+        {/* Shop Milk Sales View */}
+        {activeSection === 'shop' && activeShopTab === 'sales' && (
+          <AdminShopSalesSection month={month} onToast={showToast} />
+        )}
+
+        {showPeopleList && (
+        <>
+        {/* Farmer supply overview (shown only on Shop → Farmers tab) */}
         {activeRole === 'farmer' && <FarmerSupplyOverviewCard month={month} />}
 
         {/* Search, Filter, + Add */}
@@ -845,6 +977,8 @@ export default function AdminPeoplePage() {
               </div>
             </div>
           </>
+        )}
+        </>
         )}
       </main>
 

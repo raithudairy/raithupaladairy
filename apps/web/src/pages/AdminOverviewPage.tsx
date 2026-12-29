@@ -317,8 +317,8 @@ export default function AdminOverviewPage() {
           </article>
         </section>
 
-        {/* Three Small Stat Tiles */}
-        <section className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md" aria-label="Active counts">
+        {/* Four Small Stat Tiles */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter-md" aria-label="Active counts">
           <Link
             to="/admin/people"
             className="bg-surface-container-lowest rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between hover:border-primary transition-colors"
@@ -383,6 +383,34 @@ export default function AdminOverviewPage() {
                 </span>
                 <span className="font-headline text-headline-md text-on-surface tabular-nums">
                   {overview?.counts.activeBuffaloes ?? 0}
+                </span>
+              </div>
+            </div>
+            <span className="material-symbols-outlined text-on-surface-variant" aria-hidden="true">
+              chevron_right
+            </span>
+          </Link>
+
+          <Link
+            to="/admin/people?section=shop&tab=sales"
+            className="bg-surface-container-lowest rounded-lg p-gutter-md border border-outline-variant shadow-sm flex items-center justify-between hover:border-primary transition-colors"
+          >
+            <div className="flex items-center gap-gutter-md">
+              <span className="w-11 h-11 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center">
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  storefront
+                </span>
+              </span>
+              <div>
+                <span className="block font-body text-body-md text-on-surface-variant">
+                  {t('shopSalesOverviewLabel')}
+                </span>
+                <span className="font-headline text-headline-md text-on-surface tabular-nums">
+                  {loading ? '—' : formatInr(overview?.shopSales?.monthAmountPaise ?? 0)}
+                </span>
+                <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {formatLitres(overview?.shopSales?.monthMl ?? 0)} · {t('farmerSupplyTodayBtn')}:{' '}
+                  {formatInr(overview?.shopSales?.todayAmountPaise ?? 0)}
                 </span>
               </div>
             </div>

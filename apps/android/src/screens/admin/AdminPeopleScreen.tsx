@@ -17,6 +17,7 @@ import {
   adminCreatePersonSchema,
   formatIndianPhone,
   formatInr,
+  getIstMonth,
   type AdminPeopleListResponse,
   type DeliverySchedule,
   type ManageableRole,
@@ -24,6 +25,7 @@ import {
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
+import AdminShopSalesSection from '../../components/admin/AdminShopSalesSection';
 import FarmerSupplyOverviewCard from '../../components/admin/FarmerSupplyOverviewCard';
 import {
   Banner,
@@ -41,13 +43,20 @@ import { formatRupeeInputToPaise } from '../../lib/calendar';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
 import type { AdminStackParamList } from '../../navigation/AdminNavigator';
 
-const ROLE_TABS: Array<{ role: ManageableRole; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleFarmers' | 'peopleRoleBuffalo' }> = [
+const FARM_ROLE_TABS: Array<{ role: ManageableRole; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleBuffalo' }> = [
   { role: 'customer', labelKey: 'peopleRoleCustomers' },
   { role: 'delivery', labelKey: 'peopleRoleDelivery' },
   { role: 'grazing', labelKey: 'peopleRoleGrazing' },
-  { role: 'farmer', labelKey: 'peopleRoleFarmers' },
   { role: 'buffalo', labelKey: 'peopleRoleBuffalo' },
 ];
+
+const ROLE_TABS: Array<{ role: ManageableRole; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleFarmers' | 'peopleRoleBuffalo' }> = [
+  ...FARM_ROLE_TABS,
+  { role: 'farmer', labelKey: 'peopleRoleFarmers' },
+];
+
+type PeopleSection = 'farm' | 'shop';
+type ShopSubTab = 'sales' | 'farmers';
 
 type StatusFilter = 'active' | 'deactivated' | 'all';
 
@@ -56,7 +65,10 @@ export default function AdminPeopleScreen() {
   const { lang, t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
 
+  const [section, setSection] = useState<PeopleSection>('farm');
+  const [shopTab, setShopTab] = useState<ShopSubTab>('sales');
   const [role, setRole] = useState<ManageableRole>('customer');
+  const [month] = useState(getIstMonth());
   const [status, setStatus] = useState<StatusFilter>('active');
   const [search, setSearch] = useState('');
   const [data, setData] = useState<AdminPeopleListResponse | null>(null);
@@ -213,6 +225,7 @@ export default function AdminPeopleScreen() {
   };
 
   const activeTabLabel = t(ROLE_TABS.find((tab) => tab.role === role)?.labelKey ?? 'peopleRoleCustomers');
+  const showPeopleList = section === 'farm' || shopTab === 'farmers';
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -221,9 +234,11 @@ export default function AdminPeopleScreen() {
         userName={user?.name}
         showBell
         rightSlot={
-          <Pressable onPress={handleOpenAdd} style={styles.addHeaderBtn} accessibilityLabel={t('addPersonTitle')}>
-            <MaterialIcons name="person-add" size={20} color={colors['on-primary']} />
-          </Pressable>
+          showPeopleList ? (
+            <Pressable onPress={handleOpenAdd} style={styles.addHeaderBtn} accessibilityLabel={t('addPersonTitle')}>
+              <MaterialIcons name="person-add" size={20} color={colors['on-primary']} />
+            </Pressable>
+          ) : undefined
         }
       />
 
@@ -240,36 +255,124 @@ export default function AdminPeopleScreen() {
           />
         }
       >
-        {/* Role Tabs */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleChips}>
-          {ROLE_TABS.map((tab) => {
-            const active = role === tab.role;
-            const count = data?.counts?.[tab.role];
-            return (
-              <Pressable
-                key={tab.role}
-                onPress={() => setRole(tab.role)}
-                style={[styles.roleChip, active && styles.roleChipActive]}
-              >
-                <Text
-                  style={textStyle(
-                    'label-md',
-                    lang,
-                    active ? colors['on-primary'] : colors['on-surface'],
-                  )}
-                >
-                  {t(tab.labelKey)}
-                  {typeof count === 'number' ? ` (${count})` : ''}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {/* Top-level Section Tabs: Farm vs Shop */}
+        <View style={styles.sectionTabs}>
+          <Pressable
+            onPress={() => {
+              setSection('farm');
+              if (role === 'farmer') setRole('customer');
+            }}
+            style={[styles.sectionTab, section === 'farm' && styles.sectionTabActive]}
+          >
+            <MaterialIcons
+              name="agriculture"
+              size={18}
+              color={section === 'farm' ? colors['on-primary'] : colors['on-surface']}
+            />
+            <Text
+              style={textStyle(
+                'label-lg',
+                lang,
+                section === 'farm' ? colors['on-primary'] : colors['on-surface'],
+              )}
+            >
+              {t('peopleSectionFarm')}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              setSection('shop');
+              setRole('farmer');
+            }}
+            style={[styles.sectionTab, section === 'shop' && styles.sectionTabActive]}
+          >
+            <MaterialIcons
+              name="storefront"
+              size={18}
+              color={section === 'shop' ? colors['on-primary'] : colors['on-surface']}
+            />
+            <Text
+              style={textStyle(
+                'label-lg',
+                lang,
+                section === 'shop' ? colors['on-primary'] : colors['on-surface'],
+              )}
+            >
+              {t('peopleSectionShop')}
+            </Text>
+          </Pressable>
+        </View>
 
-        {/* Farmer supply overview (shown only on Farmers tab) */}
-        {role === 'farmer' ? (
-          <FarmerSupplyOverviewCard refreshKey={overviewRefreshKey} />
-        ) : null}
+        {section === 'farm' ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.roleChips}>
+            {FARM_ROLE_TABS.map((tab) => {
+              const active = role === tab.role;
+              const count = data?.counts?.[tab.role];
+              return (
+                <Pressable
+                  key={tab.role}
+                  onPress={() => setRole(tab.role)}
+                  style={[styles.roleChip, active && styles.roleChipActive]}
+                >
+                  <Text
+                    style={textStyle(
+                      'label-md',
+                      lang,
+                      active ? colors['on-primary'] : colors['on-surface'],
+                    )}
+                  >
+                    {t(tab.labelKey)}
+                    {typeof count === 'number' ? ` (${count})` : ''}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : (
+          <View style={styles.roleChipsRow}>
+            <Pressable
+              onPress={() => setShopTab('sales')}
+              style={[styles.roleChip, shopTab === 'sales' && styles.roleChipActive]}
+            >
+              <Text
+                style={textStyle(
+                  'label-md',
+                  lang,
+                  shopTab === 'sales' ? colors['on-primary'] : colors['on-surface'],
+                )}
+              >
+                {t('shopTabSales')}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setShopTab('farmers');
+                setRole('farmer');
+              }}
+              style={[styles.roleChip, shopTab === 'farmers' && styles.roleChipActive]}
+            >
+              <Text
+                style={textStyle(
+                  'label-md',
+                  lang,
+                  shopTab === 'farmers' ? colors['on-primary'] : colors['on-surface'],
+                )}
+              >
+                {t('peopleRoleFarmers')}
+                {typeof data?.counts?.farmer === 'number' ? ` (${data.counts.farmer})` : ''}
+              </Text>
+            </Pressable>
+          </View>
+        )}
+
+        {section === 'shop' && shopTab === 'sales' ? (
+          <AdminShopSalesSection month={month} refreshKey={overviewRefreshKey} />
+        ) : (
+          <>
+            {/* Farmer supply overview (shown only on Shop → Farmers tab) */}
+            {role === 'farmer' ? (
+              <FarmerSupplyOverviewCard refreshKey={overviewRefreshKey} />
+            ) : null}
 
         {/* Status filter */}
         <View style={styles.statusRow}>
@@ -391,6 +494,8 @@ export default function AdminPeopleScreen() {
                 onPress={() => void load(data.page + 1, true)}
               />
             ) : null}
+          </>
+        )}
           </>
         )}
       </ScrollScreen>
@@ -548,6 +653,30 @@ const styles = StyleSheet.create({
   roleChips: {
     gap: spacing['gutter-xs'],
     paddingVertical: 2,
+  },
+  roleChipsRow: {
+    flexDirection: 'row',
+    gap: spacing['gutter-xs'],
+  },
+  sectionTabs: {
+    flexDirection: 'row',
+    gap: spacing['gutter-sm'],
+  },
+  sectionTab: {
+    flex: 1,
+    minHeight: touchTargetMin,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors['surface-container-lowest'],
+    borderWidth: 1,
+    borderColor: colors['outline-variant'],
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  sectionTabActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
   },
   roleChip: {
     minHeight: 42,

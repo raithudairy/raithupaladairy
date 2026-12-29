@@ -19,6 +19,7 @@ import { milkPriceRouter } from './routes/milkPrice.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { paymentsRouter } from './routes/payments.js';
 import { settingsRouter } from './routes/settings.js';
+import { shopSalesRouter } from './routes/shopSales.js';
 import { workersRouter } from './routes/workers.js';
 
 export interface CreateAppOptions {
@@ -94,6 +95,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(farmersRouter);
   app.use(workersRouter);
   app.use(buffaloesRouter);
+  app.use(shopSalesRouter);
   app.use(adminOverviewRouter);
 
   app.use(notFoundHandler);

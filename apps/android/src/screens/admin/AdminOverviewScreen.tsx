@@ -193,6 +193,23 @@ export default function AdminOverviewScreen() {
           </View>
         </Card>
 
+        {/* Shop Sales summary */}
+        <Card>
+          <View style={styles.rowBetween}>
+            <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
+              {t('shopSalesOverviewLabel')} ({monthLabel})
+            </Text>
+            <MaterialIcons name="storefront" size={20} color={colors.primary} />
+          </View>
+          <Text style={textStyle('headline-md', lang, colors['on-surface'])}>
+            {loading ? '—' : formatInr(data?.shopSales?.monthAmountPaise ?? 0)}
+          </Text>
+          <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+            {formatLitres(data?.shopSales?.monthMl ?? 0)} · {t('farmerSupplyTodayBtn')}:{' '}
+            {formatInr(data?.shopSales?.todayAmountPaise ?? 0)} ({formatLitres(data?.shopSales?.todayMl ?? 0)})
+          </Text>
+        </Card>
+
         {/* Quick Counts */}
         <Card variant="cream">
           <View style={styles.countsGrid}>
