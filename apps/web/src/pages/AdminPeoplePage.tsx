@@ -615,9 +615,6 @@ export default function AdminPeoplePage() {
 
         {showPeopleList && (
         <>
-        {/* Farmer supply overview (shown only on Shop → Farmers tab) */}
-        {activeRole === 'farmer' && <FarmerSupplyOverviewCard month={month} />}
-
         {/* Search, Filter, + Add */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-gutter-sm lg:gap-gutter-md">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm flex-1">
@@ -978,6 +975,9 @@ export default function AdminPeoplePage() {
             </div>
           </>
         )}
+
+        {/* Farmer supply overview (below farmers list on Shop → Farmers tab) */}
+        {activeRole === 'farmer' && <FarmerSupplyOverviewCard month={month} />}
         </>
         )}
       </main>

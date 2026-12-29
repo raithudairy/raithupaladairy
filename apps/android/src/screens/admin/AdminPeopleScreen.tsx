@@ -369,11 +369,6 @@ export default function AdminPeopleScreen() {
           <AdminShopSalesSection month={month} refreshKey={overviewRefreshKey} />
         ) : (
           <>
-            {/* Farmer supply overview (shown only on Shop → Farmers tab) */}
-            {role === 'farmer' ? (
-              <FarmerSupplyOverviewCard refreshKey={overviewRefreshKey} />
-            ) : null}
-
         {/* Status filter */}
         <View style={styles.statusRow}>
           {(['active', 'deactivated', 'all'] as StatusFilter[]).map((s) => {
@@ -496,6 +491,10 @@ export default function AdminPeopleScreen() {
             ) : null}
           </>
         )}
+            {/* Farmer supply overview (below farmers list on Shop → Farmers tab) */}
+            {role === 'farmer' ? (
+              <FarmerSupplyOverviewCard refreshKey={overviewRefreshKey} />
+            ) : null}
           </>
         )}
       </ScrollScreen>

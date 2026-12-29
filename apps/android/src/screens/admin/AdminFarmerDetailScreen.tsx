@@ -469,7 +469,7 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
                     {formatLitres(s.quantityMl)} · {formatInr(s.pricePaisePerLitre)}/L · {formatInr(s.amountPaise)}
                   </Text>
                   <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
-                    Temp: {s.thermometer} · Lacto: {s.lactometer}
+                    Lacto: {s.lactometer} · Temp: {s.thermometer}
                   </Text>
                 </View>
                 <Pressable onPress={() => openEditSupply(s)} style={styles.smallBtn}>
@@ -712,19 +712,19 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
               <View style={styles.actionRow}>
                 <View style={{ flex: 1 }}>
                   <TextField
-                    label={`Thermometer (${detail?.readingBounds.thermometerMin ?? 30}–${detail?.readingBounds.thermometerMax ?? 45})`}
-                    value={supTemp}
-                    onChangeText={setSupTemp}
-                    placeholder="e.g. 37"
+                    label={`Lactometer (${detail?.readingBounds.lactometerMin ?? 15}–${detail?.readingBounds.lactometerMax ?? 40})`}
+                    value={supLacto}
+                    onChangeText={setSupLacto}
+                    placeholder="e.g. 28"
                     keyboardType="decimal-pad"
                   />
                 </View>
                 <View style={{ flex: 1 }}>
                   <TextField
-                    label={`Lactometer (${detail?.readingBounds.lactometerMin ?? 15}–${detail?.readingBounds.lactometerMax ?? 40})`}
-                    value={supLacto}
-                    onChangeText={setSupLacto}
-                    placeholder="e.g. 28"
+                    label={`Thermometer (${detail?.readingBounds.thermometerMin ?? 30}–${detail?.readingBounds.thermometerMax ?? 45})`}
+                    value={supTemp}
+                    onChangeText={setSupTemp}
+                    placeholder="e.g. 37"
                     keyboardType="decimal-pad"
                   />
                 </View>

@@ -448,7 +448,7 @@ export default function AdminFarmerDetailPage() {
                 Milk Supply Log · {formatMonthLabel(month)}
               </h2>
               <span className="font-label text-label-sm text-on-surface-variant">
-                Thermometer &amp; Lactometer
+                Lactometer &amp; Thermometer
               </span>
             </header>
 
@@ -485,7 +485,7 @@ export default function AdminFarmerDetailPage() {
                           {formatLitres(entry.quantityMl)}
                         </td>
                         <td className="px-gutter-md py-3 font-body text-label-sm text-on-surface-variant tabular-nums">
-                          {entry.thermometer}°C · {entry.lactometer} CLR
+                          {entry.lactometer} CLR · {entry.thermometer}°C
                         </td>
                         <td className="px-gutter-md py-3 font-body text-body-md text-on-surface tabular-nums">
                           {formatInr(entry.pricePaisePerLitre)} / L ·{' '}
@@ -787,19 +787,6 @@ export default function AdminFarmerDetailPage() {
               <div className="grid grid-cols-2 gap-gutter-sm">
                 <label className="flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface">
-                    {t('tempLabel')} (°C)
-                  </span>
-                  <input
-                    type="number"
-                    step="0.1"
-                    placeholder="e.g. 37"
-                    value={supThermo}
-                    onChange={(e) => setSupThermo(e.target.value)}
-                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface">
                     {t('lactometerLabel')} (CLR)
                   </span>
                   <input
@@ -808,6 +795,19 @@ export default function AdminFarmerDetailPage() {
                     placeholder="e.g. 28"
                     value={supLacto}
                     onChange={(e) => setSupLacto(e.target.value)}
+                    className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface">
+                    {t('tempLabel')} (°C)
+                  </span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="e.g. 37"
+                    value={supThermo}
+                    onChange={(e) => setSupThermo(e.target.value)}
                     className="min-h-[44px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest placeholder:text-outline tabular-nums"
                   />
                 </label>
