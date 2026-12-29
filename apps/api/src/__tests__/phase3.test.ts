@@ -1067,7 +1067,7 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       expect(addRes.status).toBe(201);
       const entryId = addRes.body.entry.id as string;
 
-      // Second delivery entry on same day for another customer -> groups into ONE admin notification
+      // Second delivery entry on same day for another customer -> separate detailed admin notification
       await request(TEST_APP)
         .post('/delivery/milk-entries')
         .set('Authorization', `Bearer ${deliveryToken}`)
@@ -1076,9 +1076,19 @@ describe('Phase 3 — Notifications, Email Queue, OTP & Forgot Password', () => 
       const adminMilkNotifs = await NotificationModel.find({
         userId: admin._id,
         type: 'milk_entry',
-      }).lean().exec();
-      expect(adminMilkNotifs).toHaveLength(1);
-      expect(adminMilkNotifs[0]!.message).toContain('2 milk entries added by Ravi Delivery');
+      })
+        .sort({ createdAt: 1 })
+        .lean()
+        .exec();
+      expect(adminMilkNotifs).toHaveLength(2);
+      expect(adminMilkNotifs[0]!.message).toMatch(
+        /^Milk entry added: 1 L for .+ by Ravi Delivery at .+ IST \(Morning, .+\)\.$/,
+      );
+      expect(adminMilkNotifs[0]!.link).toBe(`/admin/people/customers/${customerId}`);
+      expect(adminMilkNotifs[1]!.message).toMatch(
+        /^Milk entry added: ½ L for .+ by Ravi Delivery at .+ IST \(Morning, .+\)\.$/,
+      );
+      expect(adminMilkNotifs[1]!.link).toBe(`/admin/people/customers/${otherCust._id.toString()}`);
 
       const custNotifs = await request(TEST_APP)
         .get('/notifications')

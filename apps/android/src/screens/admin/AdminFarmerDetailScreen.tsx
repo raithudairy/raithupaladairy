@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -59,6 +59,7 @@ const FARMER_PRICE_PRESETS = ['60', '70', '80', '90', '100'] as const;
 export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
   const { farmerId, initialName } = route.params;
   const { lang } = useLanguage();
+  const insets = useSafeAreaInsets();
   const [month, setMonth] = useState(getIstMonth());
   const [detail, setDetail] = useState<FarmerDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -531,7 +532,12 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
       <Modal visible={supplyOpen} transparent animationType="slide" onRequestClose={() => setSupplyOpen(false)}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <View style={styles.backdrop}>
-            <View style={styles.sheet}>
+            <View
+              style={[
+                styles.sheet,
+                { paddingBottom: Math.max(insets.bottom, 24) + spacing['gutter-md'] },
+              ]}
+            >
               <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
                 {editingSupply ? 'Edit Milk Supply' : 'Add Milk Supply'}
               </Text>
@@ -797,9 +803,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors['surface-container-lowest'],
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
-    padding: spacing['gutter-lg'],
+    paddingHorizontal: spacing['gutter-lg'],
+    paddingTop: spacing['gutter-lg'],
     gap: spacing['gutter-sm'],
-    maxHeight: '90%',
+    maxHeight: '86%',
   },
   toggleRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chipBtn: {

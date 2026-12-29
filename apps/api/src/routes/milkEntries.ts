@@ -325,7 +325,7 @@ milkEntriesRouter.post(
         role: 'customer',
         isActive: true,
       })
-        .select('_id')
+        .select('_id name')
         .lean()
         .exec();
       if (!customer) {
@@ -358,11 +358,13 @@ milkEntriesRouter.post(
 
       await notifyDeliveryMilkEntry({
         customerId,
+        customerName: customer.name,
         deliveryWorkerId: req.user!._id,
         deliveryWorkerName: req.user!.name,
         date: todayIst,
         session: milkSession,
         quantityMl,
+        recordedAt: created.createdAt,
       });
 
       const price = await getEffectiveMilkPrice(month);

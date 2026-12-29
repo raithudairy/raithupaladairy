@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   RefreshControl,
@@ -8,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import NetInfo from '@react-native-community/netinfo';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
@@ -54,6 +56,7 @@ function getDefaultRouteFilter(): 'morning' | 'evening' {
 export default function DeliveryRouteScreen() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const insets = useSafeAreaInsets();
   const month = getIstMonth();
 
   const [search, setSearch] = useState('');
@@ -607,8 +610,14 @@ export default function DeliveryRouteScreen() {
         animationType="slide"
         onRequestClose={() => setSelected(null)}
       >
-        <View style={styles.backdrop}>
-          <View style={styles.sheet}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          <View style={styles.backdrop}>
+            <View
+              style={[
+                styles.sheet,
+                { paddingBottom: Math.max(insets.bottom, 24) + spacing['gutter-md'] },
+              ]}
+            >
             <View style={styles.rowBetween}>
               <View style={{ flex: 1 }}>
                 <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
@@ -694,8 +703,9 @@ export default function DeliveryRouteScreen() {
                 style={{ flex: 1 }}
               />
             </View>
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -791,8 +801,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors['surface-container-lowest'],
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
-    padding: spacing['gutter-lg'],
+    paddingHorizontal: spacing['gutter-lg'],
+    paddingTop: spacing['gutter-lg'],
     gap: spacing['gutter-md'],
+    maxHeight: '86%',
   },
   closeBtn: {
     width: 40,

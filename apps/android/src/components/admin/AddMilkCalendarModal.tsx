@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   formatLitres,
   formatMonthLabel,
@@ -35,6 +36,7 @@ export default function AddMilkCalendarModal({
   onSaved: (message: string) => void;
 }) {
   const { lang } = useLanguage();
+  const insets = useSafeAreaInsets();
   const todayIst = getIstDate();
 
   const [session, setSession] = useState<MilkSession>('morning');
@@ -134,7 +136,12 @@ export default function AddMilkCalendarModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={styles.backdrop}>
-          <View style={styles.sheet}>
+          <View
+            style={[
+              styles.sheet,
+              { paddingBottom: Math.max(insets.bottom, 24) + spacing['gutter-md'] },
+            ]}
+          >
             <View style={styles.rowBetween}>
               <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
                 Add Milk Entry
@@ -333,9 +340,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors['surface-container-lowest'],
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
-    padding: spacing['gutter-lg'],
+    paddingHorizontal: spacing['gutter-lg'],
+    paddingTop: spacing['gutter-lg'],
     gap: spacing['gutter-sm'],
-    maxHeight: '90%',
+    maxHeight: '86%',
   },
   body: {
     gap: spacing['gutter-md'],

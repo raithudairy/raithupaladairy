@@ -2,6 +2,7 @@ import type { Types } from 'mongoose';
 import {
   formatBusinessDate,
   formatInr,
+  formatIstTime,
   formatLitres,
   formatMonthLabel,
   formatSessionLabel,
@@ -94,27 +95,31 @@ export async function notifyAdminsNewCustomer(params: {
 }
 
 /**
- * Creates a customer milk_entry notification AND a grouped admin notification
- * ("N entries added by <Worker> today") to avoid flooding the admin bell.
+ * Creates a customer milk_entry notification AND a detailed per-entry admin
+ * notification (quantity, customer, delivery person, and IST time).
  */
 export async function notifyDeliveryMilkEntry(params: {
   customerId: Types.ObjectId;
+  customerName: string;
   deliveryWorkerId: Types.ObjectId;
   deliveryWorkerName: string;
   date: string;
   session: MilkSession;
   quantityMl: number;
+  recordedAt?: Date;
 }): Promise<void> {
   const sessionLabel = formatSessionLabel(params.session);
   const qtyLabel = formatLitres(params.quantityMl);
   const dateLabel = formatBusinessDate(params.date);
+  const timeLabel = formatIstTime(params.recordedAt ?? new Date());
 
   const admins = await UserModel.find({ role: 'admin', isActive: true })
     .select('_id')
     .lean<{ _id: Types.ObjectId }[]>()
     .exec();
 
-  const groupKey = `delivery:${params.deliveryWorkerId.toString()}:${params.date}`;
+  const adminMessage = `Milk entry added: ${qtyLabel} for ${params.customerName} by ${params.deliveryWorkerName} at ${timeLabel} (${sessionLabel}, ${dateLabel}).`;
+  const customerLink = `/admin/people/customers/${params.customerId.toString()}`;
 
   await Promise.all([
     createNotification({
@@ -123,36 +128,14 @@ export async function notifyDeliveryMilkEntry(params: {
       message: `${sessionLabel} milk recorded: ${qtyLabel} on ${dateLabel}.`,
       link: '/customer/milk',
     }),
-    ...admins.map(async (admin) => {
-      const existing = await NotificationModel.findOne({
+    ...admins.map((admin) =>
+      createNotification({
         userId: admin._id,
-        groupKey,
-      }).exec();
-
-      if (existing) {
-        const nextCount = (existing.groupCount ?? 1) + 1;
-        existing.groupCount = nextCount;
-        existing.message = `${nextCount} milk entries added by ${params.deliveryWorkerName} on ${dateLabel}.`;
-        existing.isRead = false;
-        existing.createdAt = new Date();
-        await existing.save();
-
-        void sendPushToUsers({
-          userIds: [admin._id],
-          type: 'milk_entry',
-          message: existing.message,
-          link: '/admin/overview',
-        });
-      } else {
-        await createNotification({
-          userId: admin._id,
-          type: 'milk_entry',
-          groupKey,
-          message: `1 milk entry added by ${params.deliveryWorkerName} on ${dateLabel}.`,
-          link: `/admin/overview`,
-        });
-      }
-    }),
+        type: 'milk_entry',
+        message: adminMessage,
+        link: customerLink,
+      }),
+    ),
   ]);
 }
 

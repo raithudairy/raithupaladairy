@@ -23,16 +23,28 @@ export default function KeyboardModalContainer({
 }) {
   const insets = useSafeAreaInsets();
   const isDialog = variant === 'dialog';
+  const sheetBottomPad = Math.max(insets.bottom, 24) + spacing['gutter-md'];
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
-      <View style={[styles.backdrop, isDialog && styles.dialogBackdrop]}>
+      <View
+        style={[
+          styles.backdrop,
+          isDialog && [
+            styles.dialogBackdrop,
+            {
+              paddingTop: Math.max(insets.top, spacing['gutter-md']),
+              paddingBottom: Math.max(insets.bottom, spacing['gutter-md']),
+            },
+          ],
+        ]}
+      >
         <View
           style={[
             isDialog ? styles.dialog : styles.sheet,
             isDialog
               ? { paddingBottom: spacing['gutter-lg'] }
-              : { paddingBottom: Math.max(insets.bottom, spacing['gutter-md']) },
+              : { paddingBottom: sheetBottomPad },
           ]}
         >
           <ScrollView
@@ -62,7 +74,7 @@ const styles = StyleSheet.create({
     padding: spacing['gutter-md'],
   },
   sheet: {
-    maxHeight: '88%',
+    maxHeight: '86%',
     backgroundColor: colors['surface-container-lowest'],
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
@@ -70,7 +82,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing['gutter-lg'],
   },
   dialog: {
-    maxHeight: '88%',
+    maxHeight: '86%',
     backgroundColor: colors['surface-container-lowest'],
     borderRadius: borderRadius.lg,
     paddingHorizontal: spacing['gutter-lg'],
