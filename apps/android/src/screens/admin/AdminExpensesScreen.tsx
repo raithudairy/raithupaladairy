@@ -36,6 +36,7 @@ import {
   TextField,
 } from '../../components/UIPrimitives';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatRupeeInputToPaise } from '../../lib/calendar';
@@ -79,6 +80,7 @@ const PLACE_META: Record<
 export default function AdminExpensesScreen() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const { showToast } = useToast();
 
   const [month, setMonth] = useState(getIstMonth());
   const [activePlace, setActivePlace] = useState<ExpenseCategory | null>(null);
@@ -171,11 +173,13 @@ export default function AdminExpensesScreen() {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
+        showToast(t('expenseUpdatedMsg'));
       } else {
         await apiFetch<ExpenseDTO>('/admin/expenses', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
+        showToast(t('expenseAddedMsg'));
       }
       setModalOpen(false);
       await load();
@@ -199,9 +203,12 @@ export default function AdminExpensesScreen() {
             void (async () => {
               try {
                 await apiFetch(`/admin/expenses/${exp.id}`, { method: 'DELETE' });
+                showToast(t('expenseDeletedMsg'));
                 await load();
               } catch (err) {
-                setError(err instanceof ApiError ? err.message : 'Could not delete expense.');
+                const msg = err instanceof ApiError ? err.message : 'Could not delete expense.';
+                setError(msg);
+                showToast(msg, 'error');
               }
             })();
           },

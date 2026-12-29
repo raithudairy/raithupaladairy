@@ -37,6 +37,7 @@ import {
   TextField,
 } from '../../components/UIPrimitives';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatRupeeInputToPaise } from '../../lib/calendar';
@@ -63,6 +64,7 @@ type StatusFilter = 'active' | 'deactivated' | 'all';
 export default function AdminPeopleScreen() {
   const { user } = useAuth();
   const { lang, t } = useLanguage();
+  const { showToast } = useToast();
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
 
   const [section, setSection] = useState<PeopleSection>('farm');
@@ -182,6 +184,7 @@ export default function AdminPeopleScreen() {
         body: JSON.stringify(parsed.data),
       });
       setAddOpen(false);
+      showToast(`${activeTabLabel} added successfully.`);
       await load();
     } catch (err) {
       setAddError(err instanceof ApiError ? err.message : 'Could not add person.');

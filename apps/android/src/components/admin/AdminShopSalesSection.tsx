@@ -32,6 +32,7 @@ import {
   PrimaryButton,
 } from '../UIPrimitives';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { useToast } from '../../context/ToastContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
 
@@ -60,6 +61,7 @@ interface AdminShopSalesSectionProps {
 
 export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminShopSalesSectionProps) {
   const { lang, t } = useLanguage();
+  const { showToast } = useToast();
   const [data, setData] = useState<ShopSalesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -131,6 +133,7 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
             paymentMethod,
           }),
         });
+        showToast(t('shopSaleUpdatedMsg'));
       } else {
         await apiFetch<ShopSaleDTO>('/admin/shop-sales', {
           method: 'POST',
@@ -141,6 +144,7 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
             paymentMethod,
           }),
         });
+        showToast(t('shopSaleAddedMsg'));
       }
       setModalOpen(false);
       await load();
@@ -165,9 +169,12 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
             void (async () => {
               try {
                 await apiFetch(`/admin/shop-sales/${sale.id}`, { method: 'DELETE' });
+                showToast(t('shopSaleDeletedMsg'));
                 await load();
               } catch (err) {
-                setError(err instanceof ApiError ? err.message : 'Could not delete shop sale.');
+                const msg = err instanceof ApiError ? err.message : 'Could not delete shop sale.';
+                setError(msg);
+                showToast(msg, 'error');
               }
             })();
           },

@@ -17,6 +17,7 @@ import {
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
 import { useLanguage } from '../context/LanguageContext';
+import { useToast } from '../context/ToastContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 const PLACE_META: Record<
@@ -51,6 +52,7 @@ const PLACE_META: Record<
 
 export default function AdminExpensesPage() {
   const { t } = useLanguage();
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const placeParam = searchParams.get('place');
   const activePlace: ExpenseCategory | null = EXPENSE_CATEGORIES.includes(
@@ -63,7 +65,6 @@ export default function AdminExpensesPage() {
   const [data, setData] = useState<ExpensesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
   // Add / Edit modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -80,13 +81,6 @@ export default function AdminExpensesPage() {
   // Delete modal
   const [deleteTarget, setDeleteTarget] = useState<ExpenseDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
-
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === message ? null : prev));
-    }, 3500);
-  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -226,30 +220,6 @@ export default function AdminExpensesPage() {
       onMonthChange={setMonth}
     >
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-md lg:py-gutter-lg flex flex-col gap-gutter-md lg:gap-gutter-lg">
-        {toast && (
-          <div
-            role="status"
-            className="rounded-md bg-success-container text-on-success-container border border-primary/20 px-gutter-md py-3 flex items-center justify-between gap-gutter-sm font-label text-label-md"
-          >
-            <div className="flex items-center gap-gutter-xs">
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                check_circle
-              </span>
-              <span>{toast}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              aria-label="Dismiss notification"
-              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container-lowest/60"
-            >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                close
-              </span>
-            </button>
-          </div>
-        )}
-
         {error && (
           <div
             role="alert"

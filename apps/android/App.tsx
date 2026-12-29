@@ -17,6 +17,7 @@ import { colors } from './src/theme/tokens';
 import { LanguageProvider } from './src/i18n/LanguageContext';
 import { ConnectingProvider } from './src/context/ConnectingContext';
 import { AuthProvider } from './src/context/AuthContext';
+import { ToastProvider } from './src/context/ToastContext';
 import RootNavigator from './src/navigation/RootNavigator';
 import AppUpdatePrompt from './src/components/AppUpdatePrompt';
 import { configureForegroundNotifications } from './src/lib/pushNotifications';
@@ -74,14 +75,16 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <LanguageProvider>
-        <ConnectingProvider>
-          <AuthProvider>
-            <NavigationContainer theme={navTheme}>
-              <RootNavigator />
-            </NavigationContainer>
-            <AppUpdatePrompt />
-          </AuthProvider>
-        </ConnectingProvider>
+        <ToastProvider>
+          <ConnectingProvider>
+            <AuthProvider>
+              <NavigationContainer theme={navTheme}>
+                <RootNavigator />
+              </NavigationContainer>
+              <AppUpdatePrompt />
+            </AuthProvider>
+          </ConnectingProvider>
+        </ToastProvider>
       </LanguageProvider>
     </SafeAreaProvider>
   );

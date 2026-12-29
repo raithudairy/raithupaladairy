@@ -24,6 +24,7 @@ import AdminShopSalesSection from '../components/AdminShopSalesSection';
 import FarmerSupplyOverviewCard from '../components/FarmerSupplyOverviewCard';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useToast } from '../context/ToastContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 const FARM_ROLE_TABS: { role: ManageableRole; label: string; labelKey: 'peopleRoleCustomers' | 'peopleRoleDelivery' | 'peopleRoleGrazing' | 'peopleRoleBuffalo'; singular: string }[] = [
@@ -50,6 +51,7 @@ function getRoleMeta(role: ManageableRole) {
 export default function AdminPeoplePage() {
   const { user: currentAdmin } = useAuth();
   const { t } = useLanguage();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const roleParam = searchParams.get('role');
@@ -82,7 +84,6 @@ export default function AdminPeoplePage() {
   });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
   // Action menu state
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -129,13 +130,6 @@ export default function AdminPeoplePage() {
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetSaving, setResetSaving] = useState(false);
   const [copiedPw, setCopiedPw] = useState(false);
-
-  const showToast = useCallback((message: string) => {
-    setToast(message);
-    window.setTimeout(() => {
-      setToast((prev) => (prev === message ? null : prev));
-    }, 3500);
-  }, []);
 
   // Debounce search
   useEffect(() => {
@@ -443,30 +437,6 @@ export default function AdminPeoplePage() {
   return (
     <AdminLayout title={t('tabPeople')} month={month} onMonthChange={setMonth}>
       <main className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-xl py-gutter-md lg:py-gutter-lg flex flex-col gap-gutter-md lg:gap-gutter-lg">
-        {toast && (
-          <div
-            role="status"
-            className="rounded-md bg-success-container text-on-success-container border border-primary/20 px-gutter-md py-3 flex items-center justify-between gap-gutter-sm font-label text-label-md"
-          >
-            <div className="flex items-center gap-gutter-xs">
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                check_circle
-              </span>
-              <span>{toast}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              aria-label="Dismiss notification"
-              className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container-lowest/60"
-            >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                close
-              </span>
-            </button>
-          </div>
-        )}
-
         {/* Top-level Section Tabs: Farm vs Shop */}
         <div
           className="grid grid-cols-2 gap-gutter-sm max-w-md"

@@ -7,6 +7,7 @@ import {
 } from './components/RouteGuards';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
+import { ToastProvider } from './context/ToastContext';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -57,8 +58,9 @@ function RouteLoadingFallback() {
 export default function App() {
   return (
     <LanguageProvider>
-      <AuthProvider>
-        <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
           <RouteRobotsMeta />
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
@@ -139,7 +141,8 @@ export default function App() {
             </Routes>
           </Suspense>
         </BrowserRouter>
-      </AuthProvider>
+        </AuthProvider>
+      </ToastProvider>
     </LanguageProvider>
   );
 }
