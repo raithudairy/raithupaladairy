@@ -41,6 +41,7 @@ export interface BillPdfEntry {
 export interface BillPdfPayload {
   customerName: string;
   customerPhone: string;
+  customerCode?: string | null;
   bill: BillDTO;
   entries: BillPdfEntry[];
 }
@@ -204,14 +205,20 @@ export async function generateBillPdfBuffer(payload: BillPdfPayload): Promise<Bu
       bold: true,
       color: '#73796D',
     });
-    writeMixedText(doc, payload.customerName, {
+    writeMixedText(
+      doc,
+      payload.customerCode
+        ? `${payload.customerName} (${payload.customerCode})`
+        : payload.customerName,
+      {
       x: left + 12,
       y: boxY + 20,
       width: pageWidth * 0.55,
       fontSize: 12,
       bold: true,
       color: '#2F4F2F',
-    });
+      },
+    );
     writeMixedText(doc, formatIndianPhone(payload.customerPhone), {
       x: left + 12,
       y: boxY + 38,

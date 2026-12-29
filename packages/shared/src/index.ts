@@ -11,6 +11,7 @@ export * from './dates.js';
 export * from './money.js';
 export * from './milk.js';
 export * from './initials.js';
+export * from './whatsapp.js';
 export * from './i18n.js';
 export * from './schemas.js';
 

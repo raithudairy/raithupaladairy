@@ -421,8 +421,8 @@ paymentsRouter.get(
 
       const [customer, bill, totalPaidForMonthPaise, allPaymentsAgg, ledger] = await Promise.all([
         UserModel.findById(payment.customerId)
-          .select('_id name phone')
-          .lean<{ _id: Types.ObjectId; name: string; phone: string }>()
+          .select('_id name phone customerCode')
+          .lean<{ _id: Types.ObjectId; name: string; phone: string; customerCode?: string | null }>()
           .exec(),
         BillModel.findOne({ customerId: payment.customerId, month: payment.billMonth })
           .select('finalAmountPaise')
@@ -452,6 +452,7 @@ paymentsRouter.get(
           id: customer._id.toString(),
           name: customer.name,
           phone: customer.phone,
+          customerCode: customer.customerCode ?? null,
         },
         billFinalAmountPaise: bill?.finalAmountPaise ?? 0,
         totalPaidForMonthPaise,

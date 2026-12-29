@@ -18,13 +18,17 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateQuery } from '../middleware/validate.js';
 import { BillModel } from '../models/Bill.js';
 import { BuffaloModel } from '../models/Buffalo.js';
+import { BuffaloProductionModel } from '../models/BuffaloProduction.js';
 import { CustomerLedgerModel } from '../models/CustomerLedger.js';
 import { CustomerMilkEntryModel } from '../models/CustomerMilkEntry.js';
 import { CustomerPaymentModel } from '../models/CustomerPayment.js';
 import { ExpenseModel } from '../models/Expense.js';
+import { FarmerPaymentModel } from '../models/FarmerPayment.js';
+import { FarmerSupplyModel } from '../models/FarmerSupply.js';
 import { FinancialAuditLogModel } from '../models/FinancialAuditLog.js';
 import { ShopSaleModel } from '../models/ShopSale.js';
 import { UserModel } from '../models/User.js';
+import { WorkerPaymentModel } from '../models/WorkerPayment.js';
 import { computePaymentStatus } from '../services/billingService.js';
 import { fetchActorNameMap, toActorRef } from '../utils/actors.js';
 
@@ -108,6 +112,12 @@ adminOverviewRouter.get(
         monthShopSales,
         todayExpenses,
         monthExpenses,
+        monthCustomerPaymentsByMethod,
+        monthFarmerSupplyAgg,
+        monthFarmerPaymentsByMethod,
+        monthWorkerPaymentsByMethod,
+        todayBuffaloProdAgg,
+        todayFarmerSupplyAgg,
       ] = await Promise.all([
         CustomerMilkEntryModel.find({ date: todayIst })
           .select('session quantityMl')
@@ -171,9 +181,34 @@ adminOverviewRouter.get(
           .lean<{ amountPaise: number }[]>()
           .exec(),
         ExpenseModel.find({ month })
-          .select('category amountPaise')
-          .lean<{ category: ExpenseCategory; amountPaise: number }[]>()
+          .select('category amountPaise paymentMethod')
+          .lean<{ category: ExpenseCategory; amountPaise: number; paymentMethod: 'cash' | 'upi' }[]>()
           .exec(),
+        CustomerPaymentModel.aggregate<{ _id: string; total: number }>([
+          { $match: { paidOn: { $gte: `${month}-01`, $lte: `${month}-31` } } },
+          ...VALID_PAYMENT_LOOKUPS,
+          { $group: { _id: '$method', total: { $sum: '$amountPaise' } } },
+        ]).exec(),
+        FarmerSupplyModel.aggregate<{ _id: null; totalPaise: number }>([
+          { $match: { month } },
+          { $group: { _id: null, totalPaise: { $sum: '$amountPaise' } } },
+        ]).exec(),
+        FarmerPaymentModel.aggregate<{ _id: string; total: number }>([
+          { $match: { paidOn: { $gte: `${month}-01`, $lte: `${month}-31` } } },
+          { $group: { _id: '$method', total: { $sum: '$amountPaise' } } },
+        ]).exec(),
+        WorkerPaymentModel.aggregate<{ _id: string; total: number }>([
+          { $match: { paidOn: { $gte: `${month}-01`, $lte: `${month}-31` } } },
+          { $group: { _id: '$method', total: { $sum: '$amountPaise' } } },
+        ]).exec(),
+        BuffaloProductionModel.aggregate<{ _id: null; totalMl: number }>([
+          { $match: { date: todayIst } },
+          { $group: { _id: null, totalMl: { $sum: '$quantityMl' } } },
+        ]).exec(),
+        FarmerSupplyModel.aggregate<{ _id: null; totalMl: number }>([
+          { $match: { date: todayIst } },
+          { $group: { _id: null, totalMl: { $sum: '$quantityMl' } } },
+        ]).exec(),
       ]);
 
       let totalMl = 0;
@@ -245,6 +280,10 @@ adminOverviewRouter.get(
       }
 
       let expenseMonthAmountPaise = 0;
+      let businessExpensesPaise = 0;
+      let businessExpensesCashPaise = 0;
+      let businessExpensesUpiPaise = 0;
+      let houseExpensesPaise = 0;
       const expenseByCategory: Record<ExpenseCategory, number> = {
         house: 0,
         farm: 0,
@@ -256,15 +295,52 @@ adminOverviewRouter.get(
         if (EXPENSE_CATEGORIES.includes(e.category)) {
           expenseByCategory[e.category] += e.amountPaise;
         }
+        if (e.category === 'house') {
+          houseExpensesPaise += e.amountPaise;
+        } else {
+          businessExpensesPaise += e.amountPaise;
+          if (e.paymentMethod === 'cash') businessExpensesCashPaise += e.amountPaise;
+          else businessExpensesUpiPaise += e.amountPaise;
+        }
       }
+
+      const methodTotal = (rows: { _id: string; total: number }[], key: string) =>
+        rows.find((r) => r._id === key)?.total ?? 0;
+      const sumAll = (rows: { _id: string; total: number }[]) =>
+        rows.reduce((acc, r) => acc + r.total, 0);
+
+      const customerCashPaise = methodTotal(monthCustomerPaymentsByMethod, 'cash');
+      const customerUpiPaise = methodTotal(monthCustomerPaymentsByMethod, 'upi');
+      const farmerPaymentsPaise = sumAll(monthFarmerPaymentsByMethod);
+      const farmerCashPaise = methodTotal(monthFarmerPaymentsByMethod, 'cash');
+      const farmerUpiPaise = methodTotal(monthFarmerPaymentsByMethod, 'upi');
+      const workerPaymentsPaise = sumAll(monthWorkerPaymentsByMethod);
+      const workerCashPaise = methodTotal(monthWorkerPaymentsByMethod, 'cash');
+      const workerUpiPaise = methodTotal(monthWorkerPaymentsByMethod, 'upi');
+      const farmerSupplyPayablePaise = monthFarmerSupplyAgg[0]?.totalPaise ?? 0;
+
+      const totalIncomePaise = revenueThisMonthPaise + shopMonthAmountPaise;
+      const totalOutflowPaise =
+        farmerPaymentsPaise + workerPaymentsPaise + businessExpensesPaise;
+      const netProfitPaise = totalIncomePaise - totalOutflowPaise;
+      const netCashPaise =
+        customerCashPaise + shopMonthCashPaise - (farmerCashPaise + workerCashPaise + businessExpensesCashPaise);
+      const netUpiPaise =
+        customerUpiPaise + shopMonthUpiPaise - (farmerUpiPaise + workerUpiPaise + businessExpensesUpiPaise);
+
+      const buffaloProductionMl = todayBuffaloProdAgg[0]?.totalMl ?? 0;
+      const farmerSupplyMl = todayFarmerSupplyAgg[0]?.totalMl ?? 0;
+      const totalInMl = buffaloProductionMl + farmerSupplyMl;
+      const totalOutMl = totalMl + shopTodayMl;
+      const differenceMl = totalInMl - totalOutMl;
 
       // Hydrate high balance customer names
       const highIds = balancesAgg.map((b) => b._id);
       const highUsers =
         highIds.length > 0
           ? await UserModel.find({ _id: { $in: highIds }, role: 'customer', isActive: true })
-              .select('_id name phone')
-              .lean<{ _id: Types.ObjectId; name: string; phone: string }[]>()
+              .select('_id name phone customerCode')
+              .lean<{ _id: Types.ObjectId; name: string; phone: string; customerCode?: string | null }[]>()
               .exec()
           : [];
       const userMap = new Map(highUsers.map((u) => [u._id.toString(), u]));
@@ -277,6 +353,7 @@ adminOverviewRouter.get(
             customerId: u._id.toString(),
             name: u.name,
             phone: u.phone,
+            customerCode: u.customerCode ?? null,
             balancePaise: (b as unknown as { balancePaise: number }).balancePaise,
           };
         })
@@ -323,6 +400,33 @@ adminOverviewRouter.get(
           monthAmountPaise: expenseMonthAmountPaise,
           monthCount: monthExpenses.length,
           byCategory: expenseByCategory,
+        },
+        profitSummary: {
+          customerPaymentsPaise: revenueThisMonthPaise,
+          customerCashPaise,
+          customerUpiPaise,
+          shopSalesPaise: shopMonthAmountPaise,
+          shopCashPaise: shopMonthCashPaise,
+          shopUpiPaise: shopMonthUpiPaise,
+          totalIncomePaise,
+          farmerSupplyPayablePaise,
+          farmerPaymentsPaise,
+          workerPaymentsPaise,
+          businessExpensesPaise,
+          houseExpensesPaise,
+          totalOutflowPaise,
+          netProfitPaise,
+          netCashPaise,
+          netUpiPaise,
+        },
+        dailyMilkBalance: {
+          buffaloProductionMl,
+          farmerSupplyMl,
+          totalInMl,
+          customerDeliveryMl: totalMl,
+          shopSalesMl: shopTodayMl,
+          totalOutMl,
+          differenceMl,
         },
         counts: {
           customers: customersCount,

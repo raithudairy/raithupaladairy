@@ -3,6 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import {
   DELIVERY_SCHEDULES,
   MILK_QUICK_QUANTITIES_ML,
+  buildWhatsAppBillMessage,
+  buildWhatsAppPaymentReminderMessage,
+  buildWhatsAppUrl,
   formatBusinessDate,
   formatIndianPhone,
   formatInr,
@@ -45,7 +48,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export default function AdminCustomerDetailPage() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const { customerId } = useParams<{ customerId: string }>();
   const [month, setMonth] = useState(getIstMonth());
 
@@ -692,6 +695,65 @@ export default function AdminCustomerDetailPage() {
                       <span>Download Bill</span>
                     </button>
                   )}
+                  {bill && person && (() => {
+                    const url = buildWhatsAppUrl(
+                      person.phone,
+                      buildWhatsAppBillMessage({
+                        lang,
+                        customerName: person.name,
+                        customerCode: person.customerCode,
+                        month: bill.month,
+                        totalMl: bill.totalMl,
+                        pricePaisePerLitre: bill.priceSnapshotPaise,
+                        milkChargesPaise: bill.milkChargesPaise,
+                        previousDuePaise: bill.previousDuePaise,
+                        advanceAppliedPaise: bill.advanceAppliedPaise,
+                        finalAmountPaise: bill.finalAmountPaise,
+                        paidForMonthPaise: bill.paidForMonthPaise,
+                        remainingForMonthPaise: bill.remainingForMonthPaise,
+                      }),
+                    );
+                    if (!url) return null;
+                    return (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md py-3 rounded-md bg-success-container text-on-success-container border border-primary/20 font-label text-label-md hover:opacity-90"
+                      >
+                        <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                          chat
+                        </span>
+                        <span>{t('whatsappShareBill')}</span>
+                      </a>
+                    );
+                  })()}
+                  {person && (payData?.ledger.duePaise ?? 0) > 0 && (() => {
+                    const url = buildWhatsAppUrl(
+                      person.phone,
+                      buildWhatsAppPaymentReminderMessage({
+                        lang,
+                        customerName: person.name,
+                        customerCode: person.customerCode,
+                        duePaise: payData?.ledger.duePaise ?? 0,
+                        month: bill ? bill.month : null,
+                      }),
+                    );
+                    if (!url) return null;
+                    return (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md py-3 rounded-md bg-warning-container text-on-warning-container border border-warning/20 font-label text-label-md hover:opacity-90"
+                      >
+                        <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                          send
+                        </span>
+                        <span>{t('whatsappReminderBtn')}</span>
+                      </a>
+                    );
+                  })()}
                 </div>
                 {!bill && (
                   <span className="font-body text-label-sm text-on-surface-variant">

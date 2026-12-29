@@ -1,4 +1,6 @@
 import {
+  buildWhatsAppReceiptMessage,
+  buildWhatsAppUrl,
   formatBusinessDate,
   formatIndianPhone,
   formatInr,
@@ -22,7 +24,21 @@ const METHOD_LABEL_KEYS: Record<ReceiptDTO['method'], 'methodCash' | 'methodUpi'
 };
 
 export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
+  const waUrl = buildWhatsAppUrl(
+    receipt.customer.phone,
+    buildWhatsAppReceiptMessage({
+      lang,
+      customerName: receipt.customer.name,
+      customerCode: receipt.customer.customerCode,
+      receiptNumber: receipt.receiptNumber,
+      billMonth: receipt.billMonth,
+      amountPaise: receipt.amountPaise,
+      paidOn: receipt.paidOn,
+      method: receipt.method,
+      remainingBalancePaise: receipt.remainingBalancePaise,
+    }),
+  );
   const handleAdminDownload = () => {
     // Only rendered when receipt.canDownload === true (Admin only)
     const lines = [
@@ -98,6 +114,7 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
             <dt className="text-on-surface-variant">{t('customerLabel')}</dt>
             <dd className="font-label text-label-md text-on-surface text-right">
               {receipt.customer.name}
+              {receipt.customer.customerCode ? ` (${receipt.customer.customerCode})` : ''}
             </dd>
           </div>
           <div className="flex justify-between gap-gutter-sm">
@@ -154,6 +171,19 @@ export default function ReceiptModal({ receipt, onClose }: ReceiptModalProps) {
             <span className="font-body text-label-sm text-on-surface-variant mr-auto">
               {t('receiptViewOnlyNote')}
             </span>
+          )}
+          {receipt.canDownload && waUrl && (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-md bg-success-container text-on-success-container border border-primary/20 font-label text-label-md hover:opacity-90"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                chat
+              </span>
+              <span>{t('whatsappReceiptBtn')}</span>
+            </a>
           )}
           {receipt.canDownload && (
             <button

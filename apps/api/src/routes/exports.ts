@@ -9,6 +9,8 @@ import { HttpError } from '../middleware/errorHandler.js';
 import { BillModel } from '../models/Bill.js';
 import { CustomerMilkEntryModel } from '../models/CustomerMilkEntry.js';
 import { CustomerPaymentModel } from '../models/CustomerPayment.js';
+import { ExpenseModel } from '../models/Expense.js';
+import { ShopSaleModel } from '../models/ShopSale.js';
 import { UserModel } from '../models/User.js';
 import { buildCsvDocument } from '../utils/csv.js';
 
@@ -135,6 +137,47 @@ exportsRouter.get('/admin/exports/:resource', async (req, res, next) => {
             b.generatedAt.toISOString(),
           ];
         }),
+      );
+    } else if (resource === 'shop-sales') {
+      const query = monthFilter ? { month: monthFilter } : {};
+      const sales = await ShopSaleModel.find(query)
+        .sort({ date: -1, createdAt: -1 })
+        .lean()
+        .exec();
+
+      csv = buildCsvDocument(
+        ['Date', 'Month', 'Session', 'Quantity (mL)', 'Quantity (L)', 'Price/L (INR)', 'Amount (INR)', 'Payment Method', 'Recorded At'],
+        sales.map((s) => [
+          s.date,
+          s.month,
+          s.session,
+          s.quantityMl,
+          (s.quantityMl / 1000).toFixed(3),
+          (s.pricePaisePerLitre / 100).toFixed(2),
+          (s.amountPaise / 100).toFixed(2),
+          s.paymentMethod.toUpperCase(),
+          new Date(s.createdAt).toISOString(),
+        ]),
+      );
+    } else if (resource === 'expenses') {
+      const query = monthFilter ? { month: monthFilter } : {};
+      const expenses = await ExpenseModel.find(query)
+        .sort({ date: -1, createdAt: -1 })
+        .lean()
+        .exec();
+
+      csv = buildCsvDocument(
+        ['Date', 'Month', 'Place', 'Title', 'Amount (INR)', 'Payment Method', 'Description', 'Recorded At'],
+        expenses.map((e) => [
+          e.date,
+          e.month,
+          e.category,
+          e.title,
+          (e.amountPaise / 100).toFixed(2),
+          e.paymentMethod.toUpperCase(),
+          e.description ?? '',
+          new Date(e.createdAt).toISOString(),
+        ]),
       );
     } else {
       const query = monthFilter ? { billMonth: monthFilter } : {};

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -14,6 +15,9 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   DELIVERY_SCHEDULES,
+  buildWhatsAppBillMessage,
+  buildWhatsAppPaymentReminderMessage,
+  buildWhatsAppUrl,
   formatBusinessDate,
   formatIndianPhone,
   formatInr,
@@ -617,6 +621,54 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
               variant="outline"
               loading={actionBusy}
               onPress={() => void handleSharePdf()}
+              style={styles.actionBtn}
+            />
+          ) : null}
+          {bill && person ? (
+            <PrimaryButton
+              label={t('whatsappShareBill')}
+              icon="chat"
+              onPress={() => {
+                const url = buildWhatsAppUrl(
+                  person.phone,
+                  buildWhatsAppBillMessage({
+                    lang,
+                    customerName: person.name,
+                    customerCode: person.customerCode,
+                    month: bill.month,
+                    totalMl: bill.totalMl,
+                    pricePaisePerLitre: bill.priceSnapshotPaise,
+                    milkChargesPaise: bill.milkChargesPaise,
+                    previousDuePaise: bill.previousDuePaise,
+                    advanceAppliedPaise: bill.advanceAppliedPaise,
+                    finalAmountPaise: bill.finalAmountPaise,
+                    paidForMonthPaise: bill.paidForMonthPaise,
+                    remainingForMonthPaise: bill.remainingForMonthPaise,
+                  }),
+                );
+                if (url) void Linking.openURL(url);
+              }}
+              style={styles.actionBtn}
+            />
+          ) : null}
+          {person && (payData?.ledger.duePaise ?? 0) > 0 ? (
+            <PrimaryButton
+              label={t('whatsappReminderBtn')}
+              icon="send"
+              variant="outline"
+              onPress={() => {
+                const url = buildWhatsAppUrl(
+                  person.phone,
+                  buildWhatsAppPaymentReminderMessage({
+                    lang,
+                    customerName: person.name,
+                    customerCode: person.customerCode,
+                    duePaise: payData?.ledger.duePaise ?? 0,
+                    month: bill ? bill.month : null,
+                  }),
+                );
+                if (url) void Linking.openURL(url);
+              }}
               style={styles.actionBtn}
             />
           ) : null}

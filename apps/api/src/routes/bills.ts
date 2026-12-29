@@ -192,8 +192,8 @@ billsRouter.get(
 
       const [customer, entries, bill] = await Promise.all([
         UserModel.findById(billDoc.customerId)
-          .select('name phone')
-          .lean<{ name: string; phone: string }>()
+          .select('name phone customerCode')
+          .lean<{ name: string; phone: string; customerCode?: string | null }>()
           .exec(),
         CustomerMilkEntryModel.find({
           customerId: billDoc.customerId,
@@ -213,6 +213,7 @@ billsRouter.get(
       const pdfBuffer = await generateBillPdfBuffer({
         customerName: customer.name,
         customerPhone: customer.phone,
+        customerCode: customer.customerCode ?? null,
         bill,
         entries,
       });

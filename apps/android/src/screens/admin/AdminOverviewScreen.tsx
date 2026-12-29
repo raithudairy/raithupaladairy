@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
+  buildWhatsAppPaymentReminderMessage,
+  buildWhatsAppUrl,
   formatBusinessDate,
   formatInr,
   formatLitres,
@@ -257,6 +259,103 @@ export default function AdminOverviewScreen() {
           </View>
         </Card>
 
+        {/* Monthly Profit & Cash Flow */}
+        <Card>
+          <View style={styles.rowBetween}>
+            <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+              {t('profitSummaryTitle')}
+            </Text>
+            <Text
+              style={textStyle(
+                'label-md',
+                lang,
+                (data?.profitSummary?.netProfitPaise ?? 0) >= 0 ? colors.primary : colors.error,
+              )}
+            >
+              {t('profitNetLabel')}: {loading ? '—' : formatInr(data?.profitSummary?.netProfitPaise ?? 0)}
+            </Text>
+          </View>
+          <View style={styles.twoCol}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('profitIncomeLabel')}
+              </Text>
+              <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+                {loading ? '—' : formatInr(data?.profitSummary?.totalIncomePaise ?? 0)}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('profitCustomerPayments')}: {formatInr(data?.profitSummary?.customerPaymentsPaise ?? 0)}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('profitShopSales')}: {formatInr(data?.profitSummary?.shopSalesPaise ?? 0)}
+              </Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('profitOutflowLabel')}
+              </Text>
+              <Text style={textStyle('title-md', lang, colors.error)}>
+                {loading ? '—' : formatInr(data?.profitSummary?.totalOutflowPaise ?? 0)}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('profitFarmerPayments')}: {formatInr(data?.profitSummary?.farmerPaymentsPaise ?? 0)}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('profitWorkerPayments')}: {formatInr(data?.profitSummary?.workerPaymentsPaise ?? 0)}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('tabExpenses')}: {formatInr(data?.profitSummary?.businessExpensesPaise ?? 0)}
+              </Text>
+            </View>
+          </View>
+          <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+            {t('profitCashInHand')}: {formatInr(data?.profitSummary?.netCashPaise ?? 0)} ·{' '}
+            {t('profitNetUpi')}: {formatInr(data?.profitSummary?.netUpiPaise ?? 0)} ·{' '}
+            {t('expenseHouse')}: {formatInr(data?.profitSummary?.houseExpensesPaise ?? 0)}
+          </Text>
+        </Card>
+
+        {/* Daily Milk Balance */}
+        <Card variant="cream">
+          <View style={styles.rowBetween}>
+            <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+              {t('milkBalanceTitle')}
+            </Text>
+            <Text
+              style={textStyle(
+                'label-md',
+                lang,
+                (data?.dailyMilkBalance?.differenceMl ?? 0) >= 0 ? colors.primary : colors.error,
+              )}
+            >
+              {(data?.dailyMilkBalance?.differenceMl ?? 0) >= 0
+                ? t('milkLeftoverLabel')
+                : t('milkShortageLabel')}
+              : {formatLitres(Math.abs(data?.dailyMilkBalance?.differenceMl ?? 0))}
+            </Text>
+          </View>
+          <View style={styles.twoCol}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('milkInLabel')}: {formatLitres(data?.dailyMilkBalance?.totalInMl ?? 0)}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('milkBuffaloProd')}: {formatLitres(data?.dailyMilkBalance?.buffaloProductionMl ?? 0)} ·{' '}
+                {t('milkFarmerSupply')}: {formatLitres(data?.dailyMilkBalance?.farmerSupplyMl ?? 0)}
+              </Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('milkOutLabel')}: {formatLitres(data?.dailyMilkBalance?.totalOutMl ?? 0)}
+              </Text>
+              <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                {t('milkCustomerDel')}: {formatLitres(data?.dailyMilkBalance?.customerDeliveryMl ?? 0)} ·{' '}
+                {t('milkShopSales')}: {formatLitres(data?.dailyMilkBalance?.shopSalesMl ?? 0)}
+              </Text>
+            </View>
+          </View>
+        </Card>
+
         {/* Needs Attention (high-balance customers; grazing deferred -> 0) */}
         <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
           <View style={styles.sectionHeader}>
@@ -290,6 +389,35 @@ export default function AdminOverviewScreen() {
                     {formatInr(c.balancePaise)} {t('due')}
                   </Text>
                 </View>
+                <Pressable
+                  onPress={() => {
+                    const url = buildWhatsAppUrl(
+                      c.phone,
+                      buildWhatsAppPaymentReminderMessage({
+                        lang,
+                        customerName: c.name,
+                        customerCode: c.customerCode,
+                        duePaise: c.balancePaise,
+                      }),
+                    );
+                    if (url) void Linking.openURL(url);
+                  }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 4,
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: colors['success-container'],
+                  }}
+                  accessibilityLabel={t('whatsappReminderBtn')}
+                >
+                  <MaterialIcons name="chat" size={14} color={colors['on-success-container']} />
+                  <Text style={textStyle('label-sm', lang, colors['on-success-container'])}>
+                    {t('whatsappReminderBtn')}
+                  </Text>
+                </Pressable>
                 <MaterialIcons name="chevron-right" size={22} color={colors['on-surface-variant']} />
               </Pressable>
             ))

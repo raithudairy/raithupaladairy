@@ -1,6 +1,8 @@
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
+  buildWhatsAppReceiptMessage,
+  buildWhatsAppUrl,
   formatBusinessDate,
   formatInr,
   formatMonthLabel,
@@ -63,7 +65,15 @@ export default function ReceiptModal({
             </View>
 
             <View style={styles.rows}>
-              <Row label="Customer" value={receipt.customer.name} lang={lang} />
+              <Row
+                label="Customer"
+                value={
+                  receipt.customer.customerCode
+                    ? `${receipt.customer.name} (${receipt.customer.customerCode})`
+                    : receipt.customer.name
+                }
+                lang={lang}
+              />
               <Row label="Billing month" value={formatMonthLabel(receipt.billMonth)} lang={lang} />
               <Row label="Paid on" value={formatBusinessDate(receipt.paidOn)} lang={lang} />
               <Row label="Method" value={METHOD_LABELS[receipt.method]} lang={lang} />
@@ -89,6 +99,29 @@ export default function ReceiptModal({
             </View>
           </ScrollView>
 
+          {receipt.canDownload ? (
+            <PrimaryButton
+              label={t('whatsappReceiptBtn')}
+              icon="chat"
+              onPress={() => {
+                const url = buildWhatsAppUrl(
+                  receipt.customer.phone,
+                  buildWhatsAppReceiptMessage({
+                    lang,
+                    customerName: receipt.customer.name,
+                    customerCode: receipt.customer.customerCode,
+                    receiptNumber: receipt.receiptNumber,
+                    billMonth: receipt.billMonth,
+                    amountPaise: receipt.amountPaise,
+                    paidOn: receipt.paidOn,
+                    method: receipt.method,
+                    remainingBalancePaise: receipt.remainingBalancePaise,
+                  }),
+                );
+                if (url) void Linking.openURL(url);
+              }}
+            />
+          ) : null}
           <PrimaryButton label={t('commonClose')} variant="outline" onPress={onClose} />
         </View>
       </View>

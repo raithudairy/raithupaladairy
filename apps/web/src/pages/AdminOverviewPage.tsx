@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  buildWhatsAppPaymentReminderMessage,
+  buildWhatsAppUrl,
   formatInr,
   formatLitres,
   formatMonthLabel,
@@ -12,7 +14,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
 export default function AdminOverviewPage() {
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
   const [month, setMonth] = useState(getIstMonth());
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -448,6 +450,165 @@ export default function AdminOverviewPage() {
           </Link>
         </section>
 
+        {/* Monthly Profit & Cash Flow + Daily Milk Balance */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+          <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+            <div className="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  {t('profitSummaryTitle')}
+                </h2>
+                <p className="font-body text-body-md text-on-surface-variant">{monthLabel}</p>
+              </div>
+              <span
+                className={`px-3 py-1 rounded-full font-label text-label-md tabular-nums ${
+                  (overview?.profitSummary?.netProfitPaise ?? 0) >= 0
+                    ? 'bg-success-container text-on-success-container'
+                    : 'bg-error-container text-on-error-container'
+                }`}
+              >
+                {t('profitNetLabel')}:{' '}
+                {loading ? '—' : formatInr(overview?.profitSummary?.netProfitPaise ?? 0)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <div className="rounded-md bg-success-container/60 p-3">
+                <span className="block font-label text-label-sm text-on-surface-variant">
+                  {t('profitIncomeLabel')}
+                </span>
+                <span className="font-headline text-title-lg text-on-surface tabular-nums">
+                  {loading ? '—' : formatInr(overview?.profitSummary?.totalIncomePaise ?? 0)}
+                </span>
+                <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('profitCustomerPayments')}:{' '}
+                  {formatInr(overview?.profitSummary?.customerPaymentsPaise ?? 0)}
+                </span>
+                <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('profitShopSales')}: {formatInr(overview?.profitSummary?.shopSalesPaise ?? 0)}
+                </span>
+              </div>
+
+              <div className="rounded-md bg-error-container/50 p-3">
+                <span className="block font-label text-label-sm text-on-surface-variant">
+                  {t('profitOutflowLabel')}
+                </span>
+                <span className="font-headline text-title-lg text-on-surface tabular-nums">
+                  {loading ? '—' : formatInr(overview?.profitSummary?.totalOutflowPaise ?? 0)}
+                </span>
+                <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('profitFarmerPayments')}:{' '}
+                  {formatInr(overview?.profitSummary?.farmerPaymentsPaise ?? 0)}
+                </span>
+                <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('profitWorkerPayments')}:{' '}
+                  {formatInr(overview?.profitSummary?.workerPaymentsPaise ?? 0)}
+                </span>
+                <span className="block font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('profitBusinessExpenses')}:{' '}
+                  {formatInr(overview?.profitSummary?.businessExpensesPaise ?? 0)}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-gutter-xs pt-2 border-t border-outline-variant">
+              <div className="rounded-md bg-surface-container px-3 py-2">
+                <span className="block font-label text-label-sm text-on-surface-variant">
+                  {t('profitCashInHand')}
+                </span>
+                <span className="font-label text-label-md text-on-surface tabular-nums">
+                  {formatInr(overview?.profitSummary?.netCashPaise ?? 0)}
+                </span>
+              </div>
+              <div className="rounded-md bg-surface-container px-3 py-2">
+                <span className="block font-label text-label-sm text-on-surface-variant">
+                  {t('profitNetUpi')}
+                </span>
+                <span className="font-label text-label-md text-on-surface tabular-nums">
+                  {formatInr(overview?.profitSummary?.netUpiPaise ?? 0)}
+                </span>
+              </div>
+              <div className="rounded-md bg-surface-container px-3 py-2 col-span-2 sm:col-span-1">
+                <span className="block font-label text-label-sm text-on-surface-variant">
+                  {t('profitHouseSeparate')}
+                </span>
+                <span className="font-label text-label-md text-on-surface tabular-nums">
+                  {formatInr(overview?.profitSummary?.houseExpensesPaise ?? 0)}
+                </span>
+              </div>
+            </div>
+
+            <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
+              {t('profitFarmerPayableNote')}:{' '}
+              {formatInr(overview?.profitSummary?.farmerSupplyPayablePaise ?? 0)}
+            </span>
+          </article>
+
+          <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
+            <div className="flex items-start justify-between gap-gutter-sm">
+              <div>
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  {t('milkBalanceTitle')}
+                </h2>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  {overview?.todayIst ?? '—'}
+                </p>
+              </div>
+              {(() => {
+                const diff = overview?.dailyMilkBalance?.differenceMl ?? 0;
+                return (
+                  <span
+                    className={`px-3 py-1 rounded-full font-label text-label-md tabular-nums ${
+                      diff >= 0
+                        ? 'bg-success-container text-on-success-container'
+                        : 'bg-warning-container text-on-warning-container'
+                    }`}
+                  >
+                    {diff >= 0 ? t('milkLeftoverLabel') : t('milkShortageLabel')}:{' '}
+                    {formatLitres(Math.abs(diff))}
+                  </span>
+                );
+              })()}
+            </div>
+
+            <div className="grid grid-cols-2 gap-gutter-sm">
+              <div className="rounded-md bg-success-container/60 p-3 flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  {t('milkInLabel')}
+                </span>
+                <span className="font-headline text-title-lg text-on-surface tabular-nums">
+                  {loading ? '—' : formatLitres(overview?.dailyMilkBalance?.totalInMl ?? 0)}
+                </span>
+                <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('milkBuffaloProd')}:{' '}
+                  {formatLitres(overview?.dailyMilkBalance?.buffaloProductionMl ?? 0)}
+                </span>
+                <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('milkFarmerSupply')}:{' '}
+                  {formatLitres(overview?.dailyMilkBalance?.farmerSupplyMl ?? 0)}
+                </span>
+              </div>
+
+              <div className="rounded-md bg-secondary-container/60 p-3 flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  {t('milkOutLabel')}
+                </span>
+                <span className="font-headline text-title-lg text-on-surface tabular-nums">
+                  {loading ? '—' : formatLitres(overview?.dailyMilkBalance?.totalOutMl ?? 0)}
+                </span>
+                <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('milkCustomerDel')}:{' '}
+                  {formatLitres(overview?.dailyMilkBalance?.customerDeliveryMl ?? 0)}
+                </span>
+                <span className="font-body text-label-sm text-on-surface-variant tabular-nums">
+                  {t('milkShopSales')}:{' '}
+                  {formatLitres(overview?.dailyMilkBalance?.shopSalesMl ?? 0)}
+                </span>
+              </div>
+            </div>
+          </article>
+        </section>
+
         {/* Needs Attention */}
         <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
           <header className="flex items-center justify-between">
@@ -481,12 +642,39 @@ export default function AdminOverviewPage() {
                       </p>
                     </div>
                   </div>
-                  <Link
-                    to={`/admin/people/customers/${c.customerId}`}
-                    className="font-label text-label-md text-primary hover:underline shrink-0"
-                  >
-                    {t('viewBtn')}
-                  </Link>
+                  <div className="flex items-center gap-gutter-sm shrink-0">
+                    {(() => {
+                      const waUrl = buildWhatsAppUrl(
+                        c.phone,
+                        buildWhatsAppPaymentReminderMessage({
+                          lang,
+                          customerName: c.name,
+                          customerCode: c.customerCode,
+                          duePaise: c.balancePaise,
+                        }),
+                      );
+                      if (!waUrl) return null;
+                      return (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full bg-success-container text-on-success-container font-label text-label-sm hover:opacity-90"
+                        >
+                          <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                            chat
+                          </span>
+                          <span>{t('whatsappReminderBtn')}</span>
+                        </a>
+                      );
+                    })()}
+                    <Link
+                      to={`/admin/people/customers/${c.customerId}`}
+                      className="font-label text-label-md text-primary hover:underline shrink-0"
+                    >
+                      {t('viewBtn')}
+                    </Link>
+                  </div>
                 </li>
               ))}
             </ul>

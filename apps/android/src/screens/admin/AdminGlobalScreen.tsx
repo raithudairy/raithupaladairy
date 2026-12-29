@@ -34,7 +34,13 @@ import { colors, spacing, textStyle } from '../../theme/tokens';
 const EXPORT_LABELS: Record<
   ExportResource,
   {
-    labelKey: 'exportCustomersCsv' | 'exportMilkEntriesCsv' | 'exportBillsCsv' | 'exportPaymentsCsv';
+    labelKey:
+      | 'exportCustomersCsv'
+      | 'exportMilkEntriesCsv'
+      | 'exportBillsCsv'
+      | 'exportPaymentsCsv'
+      | 'exportShopSalesCsv'
+      | 'exportExpensesCsv';
     monthly: boolean;
   }
 > = {
@@ -42,6 +48,8 @@ const EXPORT_LABELS: Record<
   'milk-entries': { labelKey: 'exportMilkEntriesCsv', monthly: true },
   bills: { labelKey: 'exportBillsCsv', monthly: true },
   payments: { labelKey: 'exportPaymentsCsv', monthly: true },
+  'shop-sales': { labelKey: 'exportShopSalesCsv', monthly: true },
+  expenses: { labelKey: 'exportExpensesCsv', monthly: true },
 };
 
 export default function AdminGlobalScreen() {

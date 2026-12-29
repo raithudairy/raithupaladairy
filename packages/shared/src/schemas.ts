@@ -565,6 +565,7 @@ export interface ReceiptDTO {
     id: string;
     name: string;
     phone: string;
+    customerCode?: string | null;
   };
   billFinalAmountPaise: number;
   totalPaidForMonthPaise: number;
@@ -637,6 +638,33 @@ export interface AdminOverviewResponse {
     monthCount: number;
     byCategory: Record<ExpenseCategory, number>;
   };
+  profitSummary?: {
+    customerPaymentsPaise: number;
+    customerCashPaise: number;
+    customerUpiPaise: number;
+    shopSalesPaise: number;
+    shopCashPaise: number;
+    shopUpiPaise: number;
+    totalIncomePaise: number;
+    farmerSupplyPayablePaise: number;
+    farmerPaymentsPaise: number;
+    workerPaymentsPaise: number;
+    businessExpensesPaise: number;
+    houseExpensesPaise: number;
+    totalOutflowPaise: number;
+    netProfitPaise: number;
+    netCashPaise: number;
+    netUpiPaise: number;
+  };
+  dailyMilkBalance?: {
+    buffaloProductionMl: number;
+    farmerSupplyMl: number;
+    totalInMl: number;
+    customerDeliveryMl: number;
+    shopSalesMl: number;
+    totalOutMl: number;
+    differenceMl: number;
+  };
   counts: {
     customers: number;
     workers: number;
@@ -647,6 +675,7 @@ export interface AdminOverviewResponse {
       customerId: string;
       name: string;
       phone: string;
+      customerCode?: string | null;
       balancePaise: number;
     }[];
   };
@@ -1449,7 +1478,14 @@ export interface BuffaloDetailResponse {
 // Phase 7 — Admin Global Settings & CSV Exports
 // ============================================================================
 
-export const EXPORT_RESOURCES = ['customers', 'milk-entries', 'bills', 'payments'] as const;
+export const EXPORT_RESOURCES = [
+  'customers',
+  'milk-entries',
+  'bills',
+  'payments',
+  'shop-sales',
+  'expenses',
+] as const;
 export type ExportResource = (typeof EXPORT_RESOURCES)[number];
 
 export interface AppSettingsDTO {
