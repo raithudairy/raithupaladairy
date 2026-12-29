@@ -310,6 +310,26 @@ export interface AdminPeopleListResponse {
   bulkCustomerCount?: number;
 }
 
+export interface BulkCustomersOverviewPeriod {
+  totalMl: number;
+  totalAmountPaise: number;
+  morningMl: number;
+  eveningMl: number;
+  entryCount: number;
+  customerCount: number;
+}
+
+export interface BulkCustomersOverviewResponse {
+  todayIst: string;
+  month: string;
+  activeBulkCount: number;
+  today: BulkCustomersOverviewPeriod;
+  monthSummary: BulkCustomersOverviewPeriod & {
+    receivedPaise: number;
+    duePaise: number;
+  };
+}
+
 export interface MilkPriceHistoryEntry {
   month: string;
   pricePaisePerLitre: number;

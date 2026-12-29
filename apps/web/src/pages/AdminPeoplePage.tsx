@@ -22,6 +22,7 @@ import {
 import AdminLayout from '../components/AdminLayout';
 import AdminProductsSection from '../components/AdminProductsSection';
 import AdminShopSalesSection from '../components/AdminShopSalesSection';
+import BulkCustomersOverviewCard from '../components/BulkCustomersOverviewCard';
 import FarmerSupplyOverviewCard from '../components/FarmerSupplyOverviewCard';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -1025,6 +1026,9 @@ export default function AdminPeoplePage() {
 
         {/* Farmer supply overview (below farmers list on Shop → Farmers tab) */}
         {activeRole === 'farmer' && <FarmerSupplyOverviewCard month={month} />}
+
+        {/* Bulk customers overview (below bulk list on Shop → Bulk Customers tab) */}
+        {isBulkCustomersView && <BulkCustomersOverviewCard month={month} />}
         </>
         )}
       </main>

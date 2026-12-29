@@ -7,9 +7,11 @@ import {
   adminPeopleQuerySchema,
   adminResetPasswordSchema,
   adminUpdatePersonSchema,
+  computeMilkAmountPaise,
   extractPhoneDigits,
   getIstDate,
   getIstMonth,
+  monthQuerySchema,
   objectIdSchema,
   type AdminCreatePersonInput,
   type AdminDeactivateInput,
@@ -17,6 +19,7 @@ import {
   type AdminPeopleQuery,
   type AdminResetPasswordInput,
   type AdminUpdatePersonInput,
+  type BulkCustomersOverviewResponse,
   type ManageableRole,
   type ResetPasswordResponse,
   type WorkerType,
@@ -382,6 +385,153 @@ adminPeopleRouter.post(
       next(err);
     } finally {
       await session.endSession();
+    }
+  },
+);
+
+// GET /admin/people/bulk-customers/overview?month=YYYY-MM
+adminPeopleRouter.get(
+  '/bulk-customers/overview',
+  validateQuery(monthQuerySchema),
+  async (req, res, next) => {
+    try {
+      const todayIst = getIstDate();
+      const month = (req.query as { month?: string }).month ?? getIstMonth();
+
+      const bulkUsers = await UserModel.find({
+        role: 'customer',
+        customerType: 'bulk',
+      })
+        .select('_id isActive customPricePaisePerLitre')
+        .lean<
+          Array<{
+            _id: Types.ObjectId;
+            isActive: boolean;
+            customPricePaisePerLitre?: number | null;
+          }>
+        >()
+        .exec();
+
+      const bulkIds = bulkUsers.map((u) => u._id);
+      const activeBulkCount = bulkUsers.filter((u) => u.isActive).length;
+      const rateMap = new Map(
+        bulkUsers.map((u) => [u._id.toString(), u.customPricePaisePerLitre ?? 0]),
+      );
+
+      if (bulkIds.length === 0) {
+        const empty: BulkCustomersOverviewResponse = {
+          todayIst,
+          month,
+          activeBulkCount: 0,
+          today: {
+            totalMl: 0,
+            totalAmountPaise: 0,
+            morningMl: 0,
+            eveningMl: 0,
+            entryCount: 0,
+            customerCount: 0,
+          },
+          monthSummary: {
+            totalMl: 0,
+            totalAmountPaise: 0,
+            morningMl: 0,
+            eveningMl: 0,
+            entryCount: 0,
+            customerCount: 0,
+            receivedPaise: 0,
+            duePaise: 0,
+          },
+        };
+        res.status(200).json(empty);
+        return;
+      }
+
+      const [todayEntries, monthEntries, monthPaymentsAgg, ledgerAgg] = await Promise.all([
+        CustomerMilkEntryModel.find({ customerId: { $in: bulkIds }, date: todayIst })
+          .select('customerId session quantityMl')
+          .lean<Array<{ customerId: Types.ObjectId; session: 'morning' | 'evening'; quantityMl: number }>>()
+          .exec(),
+        CustomerMilkEntryModel.find({ customerId: { $in: bulkIds }, month })
+          .select('customerId session quantityMl')
+          .lean<Array<{ customerId: Types.ObjectId; session: 'morning' | 'evening'; quantityMl: number }>>()
+          .exec(),
+        CustomerPaymentModel.aggregate<{ _id: null; total: number }>([
+          {
+            $match: {
+              customerId: { $in: bulkIds },
+              paidOn: { $gte: `${month}-01`, $lte: `${month}-31` },
+            },
+          },
+          { $group: { _id: null, total: { $sum: '$amountPaise' } } },
+        ]).exec(),
+        CustomerLedgerModel.aggregate<{
+          _id: Types.ObjectId;
+          charges: number;
+          credits: number;
+        }>([
+          { $match: { customerId: { $in: bulkIds } } },
+          {
+            $group: {
+              _id: '$customerId',
+              charges: {
+                $sum: { $cond: [{ $eq: ['$type', 'charge'] }, '$amountPaise', 0] },
+              },
+              credits: {
+                $sum: { $cond: [{ $eq: ['$type', 'credit'] }, '$amountPaise', 0] },
+              },
+            },
+          },
+        ]).exec(),
+      ]);
+
+      const summarize = (
+        rows: Array<{ customerId: Types.ObjectId; session: 'morning' | 'evening'; quantityMl: number }>,
+      ) => {
+        let totalMl = 0;
+        let totalAmountPaise = 0;
+        let morningMl = 0;
+        let eveningMl = 0;
+        const custSet = new Set<string>();
+        for (const r of rows) {
+          const cid = r.customerId.toString();
+          custSet.add(cid);
+          totalMl += r.quantityMl;
+          const rate = rateMap.get(cid) ?? 0;
+          if (rate > 0) totalAmountPaise += computeMilkAmountPaise(r.quantityMl, rate);
+          if (r.session === 'morning') morningMl += r.quantityMl;
+          else eveningMl += r.quantityMl;
+        }
+        return {
+          totalMl,
+          totalAmountPaise,
+          morningMl,
+          eveningMl,
+          entryCount: rows.length,
+          customerCount: custSet.size,
+        };
+      };
+
+      const receivedPaise = monthPaymentsAgg[0]?.total ?? 0;
+      let duePaise = 0;
+      for (const l of ledgerAgg) {
+        const bal = l.charges - l.credits;
+        if (bal > 0) duePaise += bal;
+      }
+
+      const response: BulkCustomersOverviewResponse = {
+        todayIst,
+        month,
+        activeBulkCount,
+        today: summarize(todayEntries),
+        monthSummary: {
+          ...summarize(monthEntries),
+          receivedPaise,
+          duePaise,
+        },
+      };
+      res.status(200).json(response);
+    } catch (err) {
+      next(err);
     }
   },
 );

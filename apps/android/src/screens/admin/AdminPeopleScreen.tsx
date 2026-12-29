@@ -27,6 +27,7 @@ import AppHeader from '../../components/AppHeader';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import AdminProductsSection from '../../components/admin/AdminProductsSection';
 import AdminShopSalesSection from '../../components/admin/AdminShopSalesSection';
+import BulkCustomersOverviewCard from '../../components/admin/BulkCustomersOverviewCard';
 import FarmerSupplyOverviewCard from '../../components/admin/FarmerSupplyOverviewCard';
 import {
   Banner,
@@ -559,6 +560,11 @@ export default function AdminPeopleScreen() {
             {/* Farmer supply overview (below farmers list on Shop → Farmers tab) */}
             {role === 'farmer' ? (
               <FarmerSupplyOverviewCard refreshKey={overviewRefreshKey} />
+            ) : null}
+
+            {/* Bulk customers overview (below bulk list on Shop → Bulk Customers tab) */}
+            {isBulkView ? (
+              <BulkCustomersOverviewCard month={month} refreshKey={overviewRefreshKey} />
             ) : null}
           </>
         )}
