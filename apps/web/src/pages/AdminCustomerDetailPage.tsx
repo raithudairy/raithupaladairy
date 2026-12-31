@@ -33,6 +33,7 @@ import {
   type RegenerateBillResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import OpeningBalanceCard from '../components/OpeningBalanceCard';
 import { PaymentStatusChip } from '../components/PaymentStatusChip';
 import { useLanguage } from '../context/LanguageContext';
 import ReceiptModal from '../components/ReceiptModal';
@@ -941,6 +942,9 @@ export default function AdminCustomerDetailPage() {
             </section>
 
             {/* Daily Milk Entries & Bills/Payments Split */}
+            {customerId && (
+              <OpeningBalanceCard customerId={customerId} onChanged={() => void loadAll()} />
+            )}
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-gutter-lg items-start">
               {/* Daily Milk Entries (2 cols) */}
               <section className="xl:col-span-2 bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">

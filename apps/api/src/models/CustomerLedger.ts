@@ -6,7 +6,8 @@ export type LedgerRefType =
   | 'bill_adjustment'
   | 'payment'
   | 'payment_adjustment'
-  | 'payment_reversal';
+  | 'payment_reversal'
+  | 'opening_balance';
 
 export interface ICustomerLedger {
   customerId: Types.ObjectId;
@@ -27,7 +28,14 @@ const customerLedgerSchema = new mongoose.Schema<ICustomerLedger>(
     amountPaise: { type: Number, required: true, min: 1 },
     refType: {
       type: String,
-      enum: ['bill', 'bill_adjustment', 'payment', 'payment_adjustment', 'payment_reversal'],
+      enum: [
+        'bill',
+        'bill_adjustment',
+        'payment',
+        'payment_adjustment',
+        'payment_reversal',
+        'opening_balance',
+      ],
       required: true,
     },
     refId: { type: mongoose.Schema.Types.ObjectId, required: true },

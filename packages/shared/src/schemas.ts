@@ -2084,6 +2084,49 @@ export interface ExpenseTemplateDTO {
   createdAt: string;
 }
 
+// ============================================================================
+// Customer Opening Balance / Old Due
+// ============================================================================
+
+export const createOpeningBalanceSchema = z.object({
+  amountPaise: z
+    .number(requiredError('Amount is required'))
+    .int('Amount must be in integer paise')
+    .min(1, 'Amount must be greater than zero')
+    .max(100_000_000, 'Amount is too large'),
+  month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM'),
+  note: z.string().trim().max(200).nullable().optional(),
+});
+export type CreateOpeningBalanceInput = z.infer<typeof createOpeningBalanceSchema>;
+
+export const updateOpeningBalanceSchema = z
+  .object({
+    amountPaise: z
+      .number()
+      .int('Amount must be in integer paise')
+      .min(1, 'Amount must be greater than zero')
+      .max(100_000_000, 'Amount is too large')
+      .optional(),
+    month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+    note: z.string().trim().max(200).nullable().optional(),
+  })
+  .refine(
+    (d) => d.amountPaise !== undefined || d.month !== undefined || d.note !== undefined,
+    { message: 'Provide at least one field to update' },
+  );
+export type UpdateOpeningBalanceInput = z.infer<typeof updateOpeningBalanceSchema>;
+
+export interface OpeningBalanceDTO {
+  id: string;
+  customerId: string;
+  amountPaise: number;
+  month: string;
+  note: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+
 
 
 

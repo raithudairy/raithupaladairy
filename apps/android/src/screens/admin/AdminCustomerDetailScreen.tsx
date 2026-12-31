@@ -39,6 +39,7 @@ import {
 import AddMilkCalendarModal from '../../components/admin/AddMilkCalendarModal';
 import DatePickerField from '../../components/DatePickerField';
 import CustomerAccountModals from '../../components/admin/CustomerAccountModals';
+import OpeningBalanceCard from '../../components/OpeningBalanceCard';
 import ReceiptModal from '../../components/ReceiptModal';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import {
@@ -759,6 +760,8 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
         </View>
 
         {/* Milk Entries */}
+        <OpeningBalanceCard customerId={customerId} onChanged={() => void loadAll()} />
+
         <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
           <View style={styles.sectionHeader}>
             <Text style={textStyle('title-md', lang, colors['on-surface'])}>

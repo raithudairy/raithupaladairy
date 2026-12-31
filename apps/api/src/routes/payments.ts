@@ -1,14 +1,19 @@
 import { Router } from 'express';
 import mongoose, { type Types } from 'mongoose';
 import {
+  createOpeningBalanceSchema,
   createPaymentSchema,
   monthQuerySchema,
   objectIdSchema,
+  updateOpeningBalanceSchema,
   updatePaymentSchema,
+  type CreateOpeningBalanceInput,
   type CreatePaymentInput,
   type CustomerPaymentDTO,
   type CustomerPaymentsResponse,
+  type OpeningBalanceDTO,
   type ReceiptDTO,
+  type UpdateOpeningBalanceInput,
   type UpdatePaymentInput,
 } from '@raithupaladairy/shared';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -464,6 +469,165 @@ paymentsRouter.get(
       };
 
       res.status(200).json({ receipt });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// GET /customers/:customerId/opening-balances
+paymentsRouter.get(
+  '/customers/:customerId/opening-balances',
+  requireAuth,
+  requireRole('admin', 'delivery', 'customer'),
+  async (req, res, next) => {
+    try {
+      const customerId = parseObjectId(req.params.customerId, 'customer ID');
+      assertCanReadCustomer(req.user!, customerId);
+
+      const docs = await CustomerLedgerModel.find({
+        customerId,
+        refType: 'opening_balance',
+      })
+        .sort({ month: -1, createdAt: -1 })
+        .lean<
+          {
+            _id: Types.ObjectId;
+            customerId: Types.ObjectId;
+            amountPaise: number;
+            month: string;
+            note: string | null;
+            createdBy: Types.ObjectId;
+            createdAt: Date;
+          }[]
+        >()
+        .exec();
+
+      const actorMap = await fetchActorNameMap(docs.map((d) => d.createdBy));
+      const items: OpeningBalanceDTO[] = docs.map((d) => ({
+        id: d._id.toString(),
+        customerId: d.customerId.toString(),
+        amountPaise: d.amountPaise,
+        month: d.month,
+        note: d.note ?? null,
+        createdByName: toActorRef(d.createdBy, actorMap)?.name ?? null,
+        createdAt: new Date(d.createdAt).toISOString(),
+      }));
+
+      res.status(200).json({ items });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// POST /admin/customers/:customerId/opening-balances
+paymentsRouter.post(
+  '/admin/customers/:customerId/opening-balances',
+  requireAuth,
+  requireRole('admin'),
+  validateBody(createOpeningBalanceSchema),
+  async (req, res, next) => {
+    try {
+      const customerId = parseObjectId(req.params.customerId, 'customer ID');
+      const customer = await UserModel.findOne({ _id: customerId, role: 'customer' })
+        .select('_id')
+        .lean()
+        .exec();
+      if (!customer) {
+        throw new HttpError(404, 'Customer not found', { code: 'NOT_FOUND' });
+      }
+
+      const body = req.body as CreateOpeningBalanceInput;
+      const doc = await CustomerLedgerModel.create({
+        customerId,
+        type: 'charge',
+        amountPaise: body.amountPaise,
+        refType: 'opening_balance',
+        refId: new mongoose.Types.ObjectId(),
+        month: body.month,
+        note: body.note ?? 'Previous unpaid balance',
+        createdBy: req.user!._id,
+      });
+
+      const ledger = await getCustomerLedgerBalance(customerId);
+      const item: OpeningBalanceDTO = {
+        id: doc._id.toString(),
+        customerId: doc.customerId.toString(),
+        amountPaise: doc.amountPaise,
+        month: doc.month,
+        note: doc.note ?? null,
+        createdByName: req.user!.name,
+        createdAt: new Date(doc.createdAt).toISOString(),
+      };
+
+      res.status(201).json({ item, ledger });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// PATCH /admin/opening-balances/:id
+paymentsRouter.patch(
+  '/admin/opening-balances/:id',
+  requireAuth,
+  requireRole('admin'),
+  validateBody(updateOpeningBalanceSchema),
+  async (req, res, next) => {
+    try {
+      const id = parseObjectId(req.params.id, 'opening balance ID');
+      const body = req.body as UpdateOpeningBalanceInput;
+
+      const doc = await CustomerLedgerModel.findOne({
+        _id: id,
+        refType: 'opening_balance',
+      }).exec();
+      if (!doc) {
+        throw new HttpError(404, 'Opening balance entry not found', { code: 'NOT_FOUND' });
+      }
+
+      if (body.amountPaise !== undefined) doc.amountPaise = body.amountPaise;
+      if (body.month !== undefined) doc.month = body.month;
+      if (body.note !== undefined) doc.note = body.note;
+      await doc.save();
+
+      const ledger = await getCustomerLedgerBalance(doc.customerId);
+      const actorMap = await fetchActorNameMap([doc.createdBy]);
+      const item: OpeningBalanceDTO = {
+        id: doc._id.toString(),
+        customerId: doc.customerId.toString(),
+        amountPaise: doc.amountPaise,
+        month: doc.month,
+        note: doc.note ?? null,
+        createdByName: toActorRef(doc.createdBy, actorMap)?.name ?? null,
+        createdAt: new Date(doc.createdAt).toISOString(),
+      };
+
+      res.status(200).json({ item, ledger });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// DELETE /admin/opening-balances/:id
+paymentsRouter.delete(
+  '/admin/opening-balances/:id',
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      const id = parseObjectId(req.params.id, 'opening balance ID');
+      const doc = await CustomerLedgerModel.findOneAndDelete({
+        _id: id,
+        refType: 'opening_balance',
+      }).exec();
+      if (!doc) {
+        throw new HttpError(404, 'Opening balance entry not found', { code: 'NOT_FOUND' });
+      }
+      const ledger = await getCustomerLedgerBalance(doc.customerId);
+      res.status(200).json({ deleted: true, id: doc._id.toString(), ledger });
     } catch (err) {
       next(err);
     }
