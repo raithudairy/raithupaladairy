@@ -97,8 +97,61 @@ export function buildWhatsAppPaymentReminderMessage(params: {
   customerCode?: string | null;
   duePaise: number;
   month?: string | null;
+  bill?: {
+    month: string;
+    totalMl: number;
+    pricePaisePerLitre: number;
+    milkChargesPaise: number;
+    previousDuePaise: number;
+    advanceAppliedPaise: number;
+    finalAmountPaise: number;
+    paidForMonthPaise: number;
+    remainingForMonthPaise: number;
+  } | null;
 }): string {
   const customerLabel = formatNameWithCode(params.customerName, params.customerCode);
+
+  if (params.bill) {
+    const b = params.bill;
+    const monthLabel = formatMonthLabel(b.month, true);
+    const qty = formatLitres(b.totalMl);
+    const rate = formatInr(b.pricePaisePerLitre);
+    const milkCharges = formatInr(b.milkChargesPaise);
+    const finalAmt = formatInr(b.finalAmountPaise);
+    const paid = formatInr(b.paidForMonthPaise);
+    const due = formatInr(Math.max(0, params.duePaise || b.remainingForMonthPaise));
+
+    if (params.lang === 'te') {
+      const lines = [
+        'RaithuPalaDairy (రైతు పాలు)',
+        `నమస్కారం ${customerLabel},`,
+        `${monthLabel} పాల బిల్లు వివరాలు:`,
+        `మొత్తం పాలు: ${qty} × ${rate}/L = ${milkCharges}`,
+      ];
+      if (b.previousDuePaise > 0) lines.push(`పాత బకాయి: ${formatInr(b.previousDuePaise)}`);
+      if (b.advanceAppliedPaise > 0) lines.push(`అడ్వాన్స్ తగ్గింపు: -${formatInr(b.advanceAppliedPaise)}`);
+      lines.push(`మొత్తం బిల్లు: ${finalAmt}`);
+      lines.push(`చెల్లించినది: ${paid}`);
+      lines.push(`మిగిలిన బకాయి: ${due}`);
+      lines.push('', 'దయచేసి వీలైనంత త్వరగా చెల్లించగలరు.', 'ధన్యవాదాలు!');
+      return lines.join('\n');
+    }
+
+    const lines = [
+      'RaithuPalaDairy',
+      `Hello ${customerLabel},`,
+      `Milk Bill Reminder — ${monthLabel}:`,
+      `Total Milk: ${qty} × ${rate}/L = ${milkCharges}`,
+    ];
+    if (b.previousDuePaise > 0) lines.push(`Previous Due: ${formatInr(b.previousDuePaise)}`);
+    if (b.advanceAppliedPaise > 0) lines.push(`Advance Applied: -${formatInr(b.advanceAppliedPaise)}`);
+    lines.push(`Total Bill: ${finalAmt}`);
+    lines.push(`Paid: ${paid}`);
+    lines.push(`Balance Due: ${due}`);
+    lines.push('', 'Please arrange payment at your convenience.', 'Thank you!');
+    return lines.join('\n');
+  }
+
   const due = formatInr(Math.max(0, params.duePaise));
   const monthPart = params.month ? formatMonthLabel(params.month, true) : null;
 
@@ -115,7 +168,7 @@ export function buildWhatsAppPaymentReminderMessage(params: {
   }
 
   return [
-    'RaithuPalaDairy (రైతు పాలు)',
+    'RaithuPalaDairy',
     `Hello ${customerLabel},`,
     monthPart
       ? `Friendly reminder: your milk bill balance for ${monthPart} is ${due}.`

@@ -363,27 +363,95 @@ adminOverviewRouter.get(
       const totalOutMl = totalMl + shopTodayMl;
       const differenceMl = totalInMl - totalOutMl;
 
-      // Hydrate high balance customer names
+      // Hydrate high balance customer names & selected/latest bill summary
       const highIds = balancesAgg.map((b) => b._id);
-      const highUsers =
+      const [highUsers, candidateBills, candidatePaymentsAgg] =
         highIds.length > 0
-          ? await UserModel.find({ _id: { $in: highIds }, role: 'customer', isActive: true })
-              .select('_id name phone customerCode')
-              .lean<{ _id: Types.ObjectId; name: string; phone: string; customerCode?: string | null }[]>()
-              .exec()
-          : [];
+          ? await Promise.all([
+              UserModel.find({ _id: { $in: highIds }, role: 'customer', isActive: true })
+                .select('_id name phone customerCode')
+                .lean<{ _id: Types.ObjectId; name: string; phone: string; customerCode?: string | null }[]>()
+                .exec(),
+              BillModel.find({ customerId: { $in: highIds } })
+                .sort({ month: -1 })
+                .select(
+                  '_id customerId month totalMl priceSnapshotPaise milkChargesPaise previousDuePaise advanceAppliedPaise finalAmountPaise',
+                )
+                .lean<
+                  Array<{
+                    _id: Types.ObjectId;
+                    customerId: Types.ObjectId;
+                    month: string;
+                    totalMl: number;
+                    priceSnapshotPaise: number;
+                    milkChargesPaise: number;
+                    previousDuePaise: number;
+                    advanceAppliedPaise: number;
+                    finalAmountPaise: number;
+                  }>
+                >()
+                .exec(),
+              CustomerPaymentModel.aggregate<{
+                _id: { customerId: Types.ObjectId; billMonth: string };
+                total: number;
+              }>([
+                { $match: { customerId: { $in: highIds } } },
+                {
+                  $group: {
+                    _id: { customerId: '$customerId', billMonth: '$billMonth' },
+                    total: { $sum: '$amountPaise' },
+                  },
+                },
+              ]).exec(),
+            ])
+          : [[], [], []];
       const userMap = new Map(highUsers.map((u) => [u._id.toString(), u]));
+      const paidByCustMonth = new Map(
+        candidatePaymentsAgg.map((p) => [
+          `${p._id.customerId.toString()}:${p._id.billMonth}`,
+          p.total,
+        ]),
+      );
+
+      // Prefer selected month's bill; otherwise fall back to latest generated bill
+      const pickedBillMap = new Map<string, (typeof candidateBills)[number]>();
+      for (const b of candidateBills) {
+        const cid = b.customerId.toString();
+        const existing = pickedBillMap.get(cid);
+        if (!existing || b.month === month) {
+          pickedBillMap.set(cid, b);
+        }
+      }
 
       const highBalanceCustomers = balancesAgg
         .map((b) => {
-          const u = userMap.get(b._id.toString());
+          const cid = b._id.toString();
+          const u = userMap.get(cid);
           if (!u) return null;
+          const picked = pickedBillMap.get(cid);
+          const paidForMonth = picked
+            ? (paidByCustMonth.get(`${cid}:${picked.month}`) ?? 0)
+            : 0;
           return {
-            customerId: u._id.toString(),
+            customerId: cid,
             name: u.name,
             phone: u.phone,
             customerCode: u.customerCode ?? null,
             balancePaise: (b as unknown as { balancePaise: number }).balancePaise,
+            latestBill: picked
+              ? {
+                  billId: picked._id.toString(),
+                  month: picked.month,
+                  totalMl: picked.totalMl,
+                  priceSnapshotPaise: picked.priceSnapshotPaise,
+                  milkChargesPaise: picked.milkChargesPaise,
+                  previousDuePaise: picked.previousDuePaise,
+                  advanceAppliedPaise: picked.advanceAppliedPaise,
+                  finalAmountPaise: picked.finalAmountPaise,
+                  paidForMonthPaise: paidForMonth,
+                  remainingForMonthPaise: Math.max(0, picked.finalAmountPaise - paidForMonth),
+                }
+              : null,
           };
         })
         .filter((x): x is NonNullable<typeof x> => x !== null);

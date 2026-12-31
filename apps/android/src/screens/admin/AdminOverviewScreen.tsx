@@ -22,13 +22,16 @@ import {
   StatusChip,
 } from '../../components/UIPrimitives';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
+import { downloadAndSharePdf } from '../../lib/pdf';
 import { colors, spacing, textStyle } from '../../theme/tokens';
 import type { AdminStackParamList } from '../../navigation/AdminNavigator';
 
 export default function AdminOverviewScreen() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const { lang, t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<AdminStackParamList>>();
   const [month, setMonth] = useState(getIstMonth());
@@ -37,6 +40,7 @@ export default function AdminOverviewScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sharingBillId, setSharingBillId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -392,15 +396,63 @@ export default function AdminOverviewScreen() {
                     {formatInr(c.balancePaise)} {t('due')}
                   </Text>
                 </View>
+                {c.latestBill ? (
+                  <Pressable
+                    disabled={sharingBillId === c.latestBill.billId}
+                    onPress={async () => {
+                      const bill = c.latestBill!;
+                      setSharingBillId(bill.billId);
+                      try {
+                        await downloadAndSharePdf(
+                          `/bills/${bill.billId}/pdf`,
+                          `${c.name}-${formatMonthLabel(bill.month, true)}.pdf`,
+                        );
+                      } catch (err) {
+                        showToast(
+                          err instanceof Error ? err.message : 'Could not share bill PDF.',
+                          'error',
+                        );
+                      } finally {
+                        setSharingBillId(null);
+                      }
+                    }}
+                    style={{
+                      padding: 6,
+                      borderRadius: 999,
+                      backgroundColor: colors['surface-container-high'],
+                      opacity: sharingBillId === c.latestBill.billId ? 0.5 : 1,
+                    }}
+                    accessibilityLabel="Share Bill PDF"
+                  >
+                    <MaterialIcons
+                      name="picture-as-pdf"
+                      size={16}
+                      color={colors['on-surface-variant']}
+                    />
+                  </Pressable>
+                ) : null}
                 <Pressable
                   onPress={() => {
                     const url = buildWhatsAppUrl(
                       c.phone,
                       buildWhatsAppPaymentReminderMessage({
-                        lang,
+                        lang: 'en',
                         customerName: c.name,
                         customerCode: c.customerCode,
                         duePaise: c.balancePaise,
+                        bill: c.latestBill
+                          ? {
+                              month: c.latestBill.month,
+                              totalMl: c.latestBill.totalMl,
+                              pricePaisePerLitre: c.latestBill.priceSnapshotPaise,
+                              milkChargesPaise: c.latestBill.milkChargesPaise,
+                              previousDuePaise: c.latestBill.previousDuePaise,
+                              advanceAppliedPaise: c.latestBill.advanceAppliedPaise,
+                              finalAmountPaise: c.latestBill.finalAmountPaise,
+                              paidForMonthPaise: c.latestBill.paidForMonthPaise,
+                              remainingForMonthPaise: c.latestBill.remainingForMonthPaise,
+                            }
+                          : null,
                       }),
                     );
                     if (url) void Linking.openURL(url);

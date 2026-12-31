@@ -11,10 +11,12 @@ import {
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
 import { useLanguage } from '../context/LanguageContext';
-import { ApiError, apiFetch } from '../lib/api';
+import { useToast } from '../context/ToastContext';
+import { ApiError, apiFetch, downloadAuthorizedFile } from '../lib/api';
 
 export default function AdminOverviewPage() {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
+  const { showToast } = useToast();
   const [month, setMonth] = useState(getIstMonth());
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -651,25 +653,50 @@ export default function AdminOverviewPage() {
                       const waUrl = buildWhatsAppUrl(
                         c.phone,
                         buildWhatsAppPaymentReminderMessage({
-                          lang,
+                          lang: 'en',
                           customerName: c.name,
                           customerCode: c.customerCode,
                           duePaise: c.balancePaise,
+                          bill: c.latestBill
+                            ? {
+                                month: c.latestBill.month,
+                                totalMl: c.latestBill.totalMl,
+                                pricePaisePerLitre: c.latestBill.priceSnapshotPaise,
+                                milkChargesPaise: c.latestBill.milkChargesPaise,
+                                previousDuePaise: c.latestBill.previousDuePaise,
+                                advanceAppliedPaise: c.latestBill.advanceAppliedPaise,
+                                finalAmountPaise: c.latestBill.finalAmountPaise,
+                                paidForMonthPaise: c.latestBill.paidForMonthPaise,
+                                remainingForMonthPaise: c.latestBill.remainingForMonthPaise,
+                              }
+                            : null,
                         }),
                       );
                       if (!waUrl) return null;
                       return (
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (c.latestBill) {
+                              void downloadAuthorizedFile(
+                                `/bills/${c.latestBill.billId}/pdf`,
+                                `${c.name}-${c.latestBill.month}.pdf`,
+                              ).catch((err) => {
+                                showToast(
+                                  err instanceof ApiError ? err.message : 'Could not download PDF',
+                                  'error',
+                                );
+                              });
+                            }
+                            window.open(waUrl, '_blank', 'noopener,noreferrer');
+                          }}
                           className="inline-flex items-center gap-1 min-h-[36px] px-3 rounded-full bg-success-container text-on-success-container font-label text-label-sm hover:opacity-90"
                         >
                           <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
                             chat
                           </span>
                           <span>{t('whatsappReminderBtn')}</span>
-                        </a>
+                        </button>
                       );
                     })()}
                     <Link

@@ -48,7 +48,7 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 };
 
 export default function AdminCustomerDetailPage() {
-  const { lang, t } = useLanguage();
+  const { t } = useLanguage();
   const { customerId } = useParams<{ customerId: string }>();
   const [month, setMonth] = useState(getIstMonth());
 
@@ -780,7 +780,7 @@ export default function AdminCustomerDetailPage() {
                     const url = buildWhatsAppUrl(
                       person.phone,
                       buildWhatsAppBillMessage({
-                        lang,
+                        lang: 'en',
                         customerName: person.name,
                         customerCode: person.customerCode,
                         month: bill.month,
@@ -813,26 +813,43 @@ export default function AdminCustomerDetailPage() {
                     const url = buildWhatsAppUrl(
                       person.phone,
                       buildWhatsAppPaymentReminderMessage({
-                        lang,
+                        lang: 'en',
                         customerName: person.name,
                         customerCode: person.customerCode,
                         duePaise: payData?.ledger.duePaise ?? 0,
                         month: bill ? bill.month : null,
+                        bill: bill
+                          ? {
+                              month: bill.month,
+                              totalMl: bill.totalMl,
+                              pricePaisePerLitre: bill.priceSnapshotPaise,
+                              milkChargesPaise: bill.milkChargesPaise,
+                              previousDuePaise: bill.previousDuePaise,
+                              advanceAppliedPaise: bill.advanceAppliedPaise,
+                              finalAmountPaise: bill.finalAmountPaise,
+                              paidForMonthPaise: bill.paidForMonthPaise,
+                              remainingForMonthPaise: bill.remainingForMonthPaise,
+                            }
+                          : null,
                       }),
                     );
                     if (!url) return null;
                     return (
-                      <a
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (bill) {
+                            void handleDownloadBillPdf(bill);
+                          }
+                          window.open(url, '_blank', 'noopener,noreferrer');
+                        }}
                         className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md py-3 rounded-md bg-warning-container text-on-warning-container border border-warning/20 font-label text-label-md hover:opacity-90"
                       >
                         <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                           send
                         </span>
                         <span>{t('whatsappReminderBtn')}</span>
-                      </a>
+                      </button>
                     );
                   })()}
                 </div>

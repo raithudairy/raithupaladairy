@@ -37,6 +37,7 @@ import {
   type RegenerateBillResponse,
 } from '@raithupaladairy/shared';
 import AddMilkCalendarModal from '../../components/admin/AddMilkCalendarModal';
+import DatePickerField from '../../components/DatePickerField';
 import CustomerAccountModals from '../../components/admin/CustomerAccountModals';
 import ReceiptModal from '../../components/ReceiptModal';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
@@ -702,7 +703,7 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
                 const url = buildWhatsAppUrl(
                   person.phone,
                   buildWhatsAppBillMessage({
-                    lang,
+                    lang: 'en',
                     customerName: person.name,
                     customerCode: person.customerCode,
                     month: bill.month,
@@ -730,11 +731,24 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
                 const url = buildWhatsAppUrl(
                   person.phone,
                   buildWhatsAppPaymentReminderMessage({
-                    lang,
+                    lang: 'en',
                     customerName: person.name,
                     customerCode: person.customerCode,
                     duePaise: payData?.ledger.duePaise ?? 0,
                     month: bill ? bill.month : null,
+                    bill: bill
+                      ? {
+                          month: bill.month,
+                          totalMl: bill.totalMl,
+                          pricePaisePerLitre: bill.priceSnapshotPaise,
+                          milkChargesPaise: bill.milkChargesPaise,
+                          previousDuePaise: bill.previousDuePaise,
+                          advanceAppliedPaise: bill.advanceAppliedPaise,
+                          finalAmountPaise: bill.finalAmountPaise,
+                          paidForMonthPaise: bill.paidForMonthPaise,
+                          remainingForMonthPaise: bill.remainingForMonthPaise,
+                        }
+                      : null,
                   }),
                 );
                 if (url) void Linking.openURL(url);
@@ -886,11 +900,10 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
             placeholder="e.g. 1500"
             keyboardType="decimal-pad"
           />
-          <TextField
-            label="Paid on (YYYY-MM-DD)"
+          <DatePickerField
+            label="Paid on"
             value={payDate}
-            onChangeText={setPayDate}
-            placeholder="2026-12-20"
+            onChange={setPayDate}
           />
           <View style={styles.qtyRow}>
             {PAYMENT_METHODS.map((m) => (

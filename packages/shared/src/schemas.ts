@@ -730,6 +730,18 @@ export interface AdminOverviewResponse {
       phone: string;
       customerCode?: string | null;
       balancePaise: number;
+      latestBill?: {
+        billId: string;
+        month: string;
+        totalMl: number;
+        priceSnapshotPaise: number;
+        milkChargesPaise: number;
+        previousDuePaise: number;
+        advanceAppliedPaise: number;
+        finalAmountPaise: number;
+        paidForMonthPaise: number;
+        remainingForMonthPaise: number;
+      } | null;
     }[];
   };
 }
