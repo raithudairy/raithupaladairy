@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -15,6 +16,8 @@ import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
+  buildWhatsAppFarmerStatementMessage,
+  buildWhatsAppUrl,
   formatBusinessDate,
   formatIndianPhone,
   formatInr,
@@ -43,6 +46,7 @@ import {
 } from '../../components/UIPrimitives';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
+import { downloadAndSharePdf } from '../../lib/pdf';
 import {
   buildMonthCalendarCells,
   formatRupeeInputToPaise,
@@ -449,6 +453,58 @@ export default function AdminFarmerDetailScreen({ route, navigation }: Props) {
             style={{ flex: 1 }}
           />
         </View>
+        {farmer ? (
+          <View style={styles.actionRow}>
+            <PrimaryButton
+              label="Share Slip PDF"
+              icon="picture-as-pdf"
+              variant="outline"
+              onPress={() => {
+                void downloadAndSharePdf(
+                  `/farmers/${farmer.id}/slip/pdf?month=${encodeURIComponent(month)}`,
+                  `${farmer.name}-Slip-${formatMonthLabel(month, true)}.pdf`,
+                ).catch((err) => {
+                  setToast({
+                    tone: 'error',
+                    text: err instanceof Error ? err.message : 'Could not share slip PDF.',
+                  });
+                });
+              }}
+              style={{ flex: 1 }}
+            />
+            <PrimaryButton
+              label="WhatsApp Slip"
+              icon="chat"
+              onPress={() => {
+                const entries = detail?.supply ?? [];
+                let morningMl = 0;
+                let eveningMl = 0;
+                let lactoSum = 0;
+                for (const s of entries) {
+                  if (s.session === 'morning') morningMl += s.quantityMl;
+                  else eveningMl += s.quantityMl;
+                  lactoSum += s.lactometer;
+                }
+                const url = buildWhatsAppUrl(
+                  farmer.phone,
+                  buildWhatsAppFarmerStatementMessage({
+                    farmerName: farmer.name,
+                    month,
+                    totalMl: detail?.summary.totalMl ?? 0,
+                    morningMl,
+                    eveningMl,
+                    avgLactometer: entries.length > 0 ? lactoSum / entries.length : null,
+                    earnedPaise: detail?.summary.earnedPaise ?? 0,
+                    paidPaise: detail?.summary.paidPaise ?? 0,
+                    remainingPaise: detail?.summary.remainingPaise ?? 0,
+                  }),
+                );
+                if (url) void Linking.openURL(url);
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        ) : null}
 
         <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
           <View style={styles.sectionHeader}>

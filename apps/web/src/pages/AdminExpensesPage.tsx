@@ -16,6 +16,7 @@ import {
   type ExpensesResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import ExpenseTemplatesCard from '../components/ExpenseTemplatesCard';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, apiFetch } from '../lib/api';
@@ -682,6 +683,7 @@ export default function AdminExpensesPage() {
             </div>
           </div>
         )}
+        <ExpenseTemplatesCard onExpenseLogged={() => void load()} />
       </main>
     </AdminLayout>
   );

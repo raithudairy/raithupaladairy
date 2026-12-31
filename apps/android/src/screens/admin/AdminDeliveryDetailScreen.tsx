@@ -26,6 +26,7 @@ import {
   type WorkerPaymentDTO,
 } from '@raithupaladairy/shared';
 import CustomerAccountModals from '../../components/admin/CustomerAccountModals';
+import DeliveryCollectionsCard from '../../components/DeliveryCollectionsCard';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import {
   Banner,
@@ -229,6 +230,8 @@ export default function AdminDeliveryDetailScreen({ route, navigation }: Props) 
         </View>
 
         <PrimaryButton label="Add Payment" icon="payments" onPress={openAddPayment} />
+
+        <DeliveryCollectionsCard mode="admin" month={month} deliveryPersonId={workerId} />
 
         <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
           <View style={styles.sectionHeader}>

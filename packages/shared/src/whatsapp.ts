@@ -220,3 +220,37 @@ export function buildWhatsAppReceiptMessage(params: {
     'Thank you!',
   ].join('\n');
 }
+
+export function buildWhatsAppFarmerStatementMessage(params: {
+  farmerName: string;
+  month: string;
+  totalMl: number;
+  morningMl: number;
+  eveningMl: number;
+  avgLactometer: number | null;
+  earnedPaise: number;
+  paidPaise: number;
+  remainingPaise: number;
+}): string {
+  const monthLabel = formatMonthLabel(params.month, true);
+  const lines = [
+    'RaithuPalaDairy',
+    `Hello ${params.farmerName},`,
+    `Monthly Milk Supply Statement — ${monthLabel}:`,
+    `Total Supplied: ${formatLitres(params.totalMl)} (M: ${formatLitres(params.morningMl)} · E: ${formatLitres(params.eveningMl)})`,
+  ];
+  if (params.avgLactometer !== null) {
+    lines.push(`Avg Lactometer: ${params.avgLactometer.toFixed(1)} CLR`);
+  }
+  lines.push(`Total Earned: ${formatInr(params.earnedPaise)}`);
+  lines.push(`Amount Paid: ${formatInr(params.paidPaise)}`);
+  lines.push(
+    params.remainingPaise > 0
+      ? `Remaining Balance: ${formatInr(params.remainingPaise)}`
+      : params.remainingPaise < 0
+        ? `Advance Paid: ${formatInr(Math.abs(params.remainingPaise))}`
+        : 'Status: Settled in full',
+  );
+  lines.push('', 'Please see the attached PDF statement for daily details.', 'Thank you!');
+  return lines.join('\n');
+}

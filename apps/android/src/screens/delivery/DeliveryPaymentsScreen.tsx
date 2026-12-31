@@ -9,6 +9,7 @@ import {
   type WorkerPaymentsResponse,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
+import DeliveryCollectionsCard from '../../components/DeliveryCollectionsCard';
 import {
   Banner,
   Card,
@@ -85,6 +86,8 @@ export default function DeliveryPaymentsScreen() {
             {loading ? '—' : formatInr(data?.totalPaidPaise ?? 0)}
           </Text>
         </Card>
+
+        <DeliveryCollectionsCard mode="delivery" month={month} />
 
         {error ? <Banner tone="error" text={error} /> : null}
 

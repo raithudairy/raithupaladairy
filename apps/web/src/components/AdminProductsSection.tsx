@@ -88,6 +88,9 @@ export default function AdminProductsSection({ month }: { month: string }) {
   const [prodName, setProdName] = useState('');
   const [prodUnit, setProdUnit] = useState<ProductUnit>('kg');
   const [prodPrice, setProdPrice] = useState('');
+  const [prodTrackStock, setProdTrackStock] = useState(false);
+  const [prodStockQty, setProdStockQty] = useState('');
+  const [prodLowStock, setProdLowStock] = useState('');
   const [prodError, setProdError] = useState<string | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
 
@@ -134,6 +137,9 @@ export default function AdminProductsSection({ month }: { month: string }) {
     setProdName('');
     setProdUnit('kg');
     setProdPrice('');
+    setProdTrackStock(false);
+    setProdStockQty('0');
+    setProdLowStock('0');
     setProdError(null);
     setProductModalOpen(true);
   };
@@ -143,6 +149,9 @@ export default function AdminProductsSection({ month }: { month: string }) {
     setProdName(p.name);
     setProdUnit(p.unit);
     setProdPrice(String(p.pricePaisePerUnit / 100));
+    setProdTrackStock(Boolean(p.trackStock));
+    setProdStockQty(String(p.stockQty ?? 0));
+    setProdLowStock(String(p.lowStockThreshold ?? 0));
     setProdError(null);
     setProductModalOpen(true);
   };
@@ -161,6 +170,9 @@ export default function AdminProductsSection({ month }: { month: string }) {
       return;
     }
 
+    const stockQtyVal = prodTrackStock ? Math.max(0, Number(prodStockQty) || 0) : 0;
+    const lowStockVal = prodTrackStock ? Math.max(0, Number(prodLowStock) || 0) : 0;
+
     setSavingProduct(true);
     try {
       if (editingProduct) {
@@ -170,6 +182,9 @@ export default function AdminProductsSection({ month }: { month: string }) {
             name: trimmed,
             unit: prodUnit,
             pricePaisePerUnit: rupeesToPaise(priceNum),
+            trackStock: prodTrackStock,
+            stockQty: stockQtyVal,
+            lowStockThreshold: lowStockVal,
           }),
         });
         showToast(t('productUpdatedMsg'));
@@ -180,6 +195,9 @@ export default function AdminProductsSection({ month }: { month: string }) {
             name: trimmed,
             unit: prodUnit,
             pricePaisePerUnit: rupeesToPaise(priceNum),
+            trackStock: prodTrackStock,
+            stockQty: stockQtyVal,
+            lowStockThreshold: lowStockVal,
           }),
         });
         showToast(t('productAddedMsg'));
@@ -298,17 +316,24 @@ export default function AdminProductsSection({ month }: { month: string }) {
     setSavingSale(true);
     try {
       if (editingSale) {
-        await apiFetch(`/admin/product-sales/${editingSale.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({
-            date: saleDate,
-            paymentMethod,
-            items: payloadItems,
-          }),
-        });
-        showToast(t('productSaleUpdatedMsg'));
+        const res = await apiFetch<{ lowStockWarnings?: string[] }>(
+          `/admin/product-sales/${editingSale.id}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({
+              date: saleDate,
+              paymentMethod,
+              items: payloadItems,
+            }),
+          },
+        );
+        if (res.lowStockWarnings && res.lowStockWarnings.length > 0) {
+          showToast(res.lowStockWarnings[0]!, 'info');
+        } else {
+          showToast(t('productSaleUpdatedMsg'));
+        }
       } else {
-        await apiFetch('/admin/product-sales', {
+        const res = await apiFetch<{ lowStockWarnings?: string[] }>('/admin/product-sales', {
           method: 'POST',
           body: JSON.stringify({
             date: saleDate,
@@ -316,7 +341,11 @@ export default function AdminProductsSection({ month }: { month: string }) {
             items: payloadItems,
           }),
         });
-        showToast(t('productSaleAddedMsg'));
+        if (res.lowStockWarnings && res.lowStockWarnings.length > 0) {
+          showToast(res.lowStockWarnings[0]!, 'info');
+        } else {
+          showToast(t('productSaleAddedMsg'));
+        }
       }
       setSaleModalOpen(false);
       await loadAll();
@@ -408,6 +437,18 @@ export default function AdminProductsSection({ month }: { month: string }) {
                   <p className="font-body text-label-sm text-on-surface-variant tabular-nums">
                     {formatInr(p.pricePaisePerUnit)} / {UNIT_LABELS[p.unit]}
                   </p>
+                  {p.trackStock && (
+                    <span
+                      className={`inline-block mt-1 px-2 py-0.5 rounded-full font-label text-label-sm tabular-nums ${
+                        (p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0)
+                          ? 'bg-warning-container text-on-warning-container'
+                          : 'bg-success-container text-on-success-container'
+                      }`}
+                    >
+                      {(p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0) ? 'Low Stock: ' : 'Stock: '}
+                      {p.stockQty ?? 0} {UNIT_LABELS[p.unit]}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <button
@@ -625,6 +666,47 @@ export default function AdminProductsSection({ month }: { month: string }) {
                 />
               </label>
             </div>
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={prodTrackStock}
+                onChange={(e) => setProdTrackStock(e.target.checked)}
+                className="w-4 h-4 accent-primary"
+              />
+              <span className="font-label text-label-md text-on-surface">
+                Track Stock &amp; Low-Stock Alert
+              </span>
+            </label>
+            {prodTrackStock && (
+              <div className="grid grid-cols-2 gap-gutter-sm">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface">
+                    Current Stock ({UNIT_LABELS[prodUnit]})
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={prodStockQty}
+                    onChange={(e) => setProdStockQty(e.target.value)}
+                    className="min-h-[42px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest text-body-md tabular-nums"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-label-sm text-on-surface">
+                    Alert Below ({UNIT_LABELS[prodUnit]})
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={prodLowStock}
+                    onChange={(e) => setProdLowStock(e.target.value)}
+                    className="min-h-[42px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest text-body-md tabular-nums"
+                  />
+                </label>
+              </div>
+            )}
             <div className="flex justify-end gap-gutter-sm">
               <button type="button" onClick={() => setProductModalOpen(false)} className="min-h-[44px] px-4 rounded-md bg-surface-container border border-outline-variant font-label text-label-md text-on-surface">
                 {t('commonCancel')}

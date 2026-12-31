@@ -16,7 +16,7 @@ import {
 import NotificationBell from '../components/NotificationBell';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { ApiError, apiFetch } from '../lib/api';
+import { ApiError, apiFetch, downloadAuthorizedFile } from '../lib/api';
 
 type FarmerTab = 'overview' | 'supply' | 'payments';
 
@@ -240,6 +240,23 @@ export default function FarmerDashboardPage() {
               <span className="font-body text-body-md text-on-surface-variant tabular-nums">
                 {user?.name} · {user ? formatIndianPhone(user.phone) : ''}
               </span>
+              {user && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void downloadAuthorizedFile(
+                      `/farmers/${user.id}/slip/pdf?month=${encodeURIComponent(month)}`,
+                      `${user.name}-Slip-${month}.pdf`,
+                    ).catch(() => undefined);
+                  }}
+                  className="mt-2 self-start inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-md bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    download
+                  </span>
+                  <span>Download Statement PDF</span>
+                </button>
+              )}
             </article>
           </section>
 

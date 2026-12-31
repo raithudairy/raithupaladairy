@@ -3,15 +3,18 @@ import mongoose, { type Types } from 'mongoose';
 import {
   EXPENSE_CATEGORIES,
   createExpenseSchema,
+  createExpenseTemplateSchema,
   expensesQuerySchema,
   getIstDate,
   getIstMonth,
   isFutureIstDate,
   updateExpenseSchema,
   type CreateExpenseInput,
+  type CreateExpenseTemplateInput,
   type ExpenseCategory,
   type ExpenseCategorySummary,
   type ExpenseDTO,
+  type ExpenseTemplateDTO,
   type ExpensesQuery,
   type ExpensesResponse,
   type UpdateExpenseInput,
@@ -20,6 +23,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { HttpError } from '../middleware/errorHandler.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 import { ExpenseModel, type IExpense } from '../models/Expense.js';
+import { ExpenseTemplateModel, type IExpenseTemplate } from '../models/ExpenseTemplate.js';
 import { fetchActorNameMap, toActorRef } from '../utils/actors.js';
 
 export const expensesRouter = Router();
@@ -248,6 +252,88 @@ expensesRouter.delete(
         throw new HttpError(404, 'Expense not found');
       }
 
+      res.status(200).json({ deleted: true, id });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// GET /admin/expense-templates
+expensesRouter.get(
+  '/admin/expense-templates',
+  requireAuth,
+  requireRole('admin'),
+  async (_req, res, next) => {
+    try {
+      const docs = await ExpenseTemplateModel.find({})
+        .sort({ category: 1, title: 1 })
+        .lean<Array<IExpenseTemplate & { _id: Types.ObjectId }>>()
+        .exec();
+      const templates: ExpenseTemplateDTO[] = docs.map((d) => ({
+        id: d._id.toString(),
+        category: d.category,
+        title: d.title,
+        amountPaise: d.amountPaise,
+        paymentMethod: d.paymentMethod,
+        description: d.description ?? null,
+        createdAt: new Date(d.createdAt).toISOString(),
+      }));
+      res.status(200).json({ templates });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// POST /admin/expense-templates
+expensesRouter.post(
+  '/admin/expense-templates',
+  requireAuth,
+  requireRole('admin'),
+  validateBody(createExpenseTemplateSchema),
+  async (req, res, next) => {
+    try {
+      const body = req.body as CreateExpenseTemplateInput;
+      const doc = await ExpenseTemplateModel.create({
+        category: body.category,
+        title: body.title.trim(),
+        amountPaise: body.amountPaise,
+        paymentMethod: body.paymentMethod,
+        description: body.description ?? null,
+        createdBy: req.user!._id,
+      });
+      const template: ExpenseTemplateDTO = {
+        id: doc._id.toString(),
+        category: doc.category,
+        title: doc.title,
+        amountPaise: doc.amountPaise,
+        paymentMethod: doc.paymentMethod,
+        description: doc.description ?? null,
+        createdAt: new Date(doc.createdAt).toISOString(),
+      };
+      res.status(201).json({ template });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// DELETE /admin/expense-templates/:id
+expensesRouter.delete(
+  '/admin/expense-templates/:id',
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      const id = String(req.params.id ?? '');
+      if (!mongoose.isValidObjectId(id)) {
+        throw new HttpError(400, 'Invalid template ID');
+      }
+      const deleted = await ExpenseTemplateModel.findByIdAndDelete(id).exec();
+      if (!deleted) {
+        throw new HttpError(404, 'Expense template not found');
+      }
       res.status(200).json({ deleted: true, id });
     } catch (err) {
       next(err);

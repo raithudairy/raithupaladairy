@@ -435,3 +435,300 @@ export async function generateBillPdfBuffer(payload: BillPdfPayload): Promise<Bu
     doc.end();
   });
 }
+
+export interface FarmerSlipEntry {
+  date: string;
+  session: MilkSession;
+  quantityMl: number;
+  lactometer: number;
+  thermometer: number;
+  pricePaisePerLitre: number;
+  amountPaise: number;
+}
+
+export interface FarmerSlipPayment {
+  paidOn: string;
+  method: string;
+  amountPaise: number;
+  reference: string | null;
+}
+
+export interface FarmerSlipPdfPayload {
+  farmerName: string;
+  farmerPhone: string;
+  month: string;
+  totalMl: number;
+  morningMl: number;
+  eveningMl: number;
+  avgLactometer: number | null;
+  earnedPaise: number;
+  paidPaise: number;
+  remainingPaise: number;
+  entries: FarmerSlipEntry[];
+  payments: FarmerSlipPayment[];
+}
+
+export function buildFarmerSlipFilename(farmerName: string, month: string): {
+  filename: string;
+  asciiFallback: string;
+} {
+  const monthPart = formatFilenameMonth(month);
+  const cleaned = farmerName
+    .trim()
+    .replace(/[\\/:*?"<>|\r\n]+/g, '')
+    .replace(/\s+/g, '');
+  const safeName = cleaned.length > 0 ? cleaned : 'Farmer';
+  const asciiBase = safeName
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/[^A-Za-z0-9_-]/g, '');
+  const asciiFallback = `${asciiBase.length > 0 ? asciiBase : 'Farmer'}-Slip-${monthPart}.pdf`;
+  return {
+    filename: `${safeName}-Slip-${monthPart}.pdf`,
+    asciiFallback,
+  };
+}
+
+export function generateFarmerSlipPdf(payload: FarmerSlipPdfPayload): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 40 });
+    const chunks: Buffer[] = [];
+    doc.on('data', (chunk) => chunks.push(chunk as Buffer));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    doc.registerFont('NotoRegular', FONT_REGULAR);
+    doc.registerFont('NotoBold', FONT_BOLD);
+    doc.registerFont('NotoTeluguRegular', FONT_TE_REGULAR);
+    doc.registerFont('NotoTeluguBold', FONT_TE_BOLD);
+
+    const pageLeft = 40;
+    const contentWidth = doc.page.width - 80;
+    let y = 40;
+
+    if (fs.existsSync(LOGO_PATH)) {
+      doc.image(LOGO_PATH, pageLeft, y, { width: 42, height: 42 });
+    }
+    writeMixedText(doc, APP_NAME, {
+      x: pageLeft + 52,
+      y: y + 2,
+      width: 280,
+      fontSize: 18,
+      bold: true,
+      color: '#2F4F2F',
+    });
+    writeMixedText(doc, 'Farmer Monthly Payout Statement', {
+      x: pageLeft + 52,
+      y: y + 25,
+      width: 280,
+      fontSize: 10,
+      color: '#42493E',
+    });
+    writeMixedText(doc, formatMonthLabel(payload.month, true), {
+      x: pageLeft + contentWidth - 180,
+      y: y + 10,
+      width: 180,
+      align: 'right',
+      fontSize: 12,
+      bold: true,
+      color: '#4F7942',
+    });
+
+    y += 56;
+    doc.moveTo(pageLeft, y).lineTo(pageLeft + contentWidth, y).strokeColor('#C2C9BB').lineWidth(1).stroke();
+    y += 12;
+
+    writeMixedText(doc, `Farmer: ${payload.farmerName}`, {
+      x: pageLeft,
+      y,
+      width: 280,
+      fontSize: 11,
+      bold: true,
+      color: '#2F4F2F',
+    });
+    writeMixedText(doc, `Phone: ${formatIndianPhone(payload.farmerPhone)}`, {
+      x: pageLeft + 290,
+      y,
+      width: contentWidth - 290,
+      align: 'right',
+      fontSize: 10,
+      color: '#42493E',
+    });
+    y += 22;
+
+    // Summary box
+    const boxRows: { label: string; value: string; bold?: boolean; color?: string }[] = [
+      { label: 'Total Milk Supplied', value: formatLitres(payload.totalMl) },
+      {
+        label: 'Morning / Evening',
+        value: `${formatLitres(payload.morningMl)} / ${formatLitres(payload.eveningMl)}`,
+      },
+      {
+        label: 'Avg Lactometer',
+        value: payload.avgLactometer !== null ? `${payload.avgLactometer.toFixed(1)} CLR` : '—',
+      },
+      { label: 'Total Earned', value: formatInr(payload.earnedPaise), bold: true },
+      { label: 'Amount Paid', value: formatInr(payload.paidPaise), color: '#4F7942' },
+      {
+        label: payload.remainingPaise < 0 ? 'Advance Paid' : 'Remaining Balance',
+        value: formatInr(Math.abs(payload.remainingPaise)),
+        bold: true,
+        color: payload.remainingPaise > 0 ? '#B3402F' : '#4F7942',
+      },
+    ];
+    const rowH = 18;
+    const boxH = boxRows.length * rowH + 16;
+    doc.rect(pageLeft, y, contentWidth, boxH).fillAndStroke('#FAF8F3', '#C2C9BB');
+    boxRows.forEach((row, idx) => {
+      const ry = y + 8 + idx * rowH;
+      writeMixedText(doc, row.label, {
+        x: pageLeft + 12,
+        y: ry,
+        width: 220,
+        fontSize: row.bold ? 10 : 9,
+        bold: row.bold,
+        color: row.color ?? '#42493E',
+      });
+      writeMixedText(doc, row.value, {
+        x: pageLeft + 240,
+        y: ry,
+        width: contentWidth - 252,
+        align: 'right',
+        fontSize: row.bold ? 10 : 9,
+        bold: row.bold,
+        color: row.color ?? '#2F4F2F',
+      });
+    });
+    y += boxH + 18;
+
+    // Daily supply table
+    writeMixedText(doc, `Daily Supply (${payload.entries.length} entries)`, {
+      x: pageLeft,
+      y,
+      width: contentWidth,
+      fontSize: 11,
+      bold: true,
+      color: '#2F4F2F',
+    });
+    y += 18;
+
+    const cols = [
+      { label: 'Date', w: 92, align: 'left' as const },
+      { label: 'Session', w: 68, align: 'left' as const },
+      { label: 'Qty', w: 68, align: 'right' as const },
+      { label: 'CLR', w: 58, align: 'right' as const },
+      { label: 'Temp', w: 58, align: 'right' as const },
+      { label: 'Rate/L', w: 78, align: 'right' as const },
+      { label: 'Amount', w: contentWidth - 422, align: 'right' as const },
+    ];
+
+    const drawHeader = () => {
+      doc.rect(pageLeft, y, contentWidth, 20).fill('#EDF1E9');
+      let cx = pageLeft;
+      for (const col of cols) {
+        writeMixedText(doc, col.label, {
+          x: cx + 4,
+          y: y + 5,
+          width: col.w - 8,
+          align: col.align,
+          fontSize: 8.5,
+          bold: true,
+          color: '#2F4F2F',
+        });
+        cx += col.w;
+      }
+      y += 22;
+    };
+
+    drawHeader();
+    if (payload.entries.length === 0) {
+      writeMixedText(doc, 'No supply entries recorded for this month.', {
+        x: pageLeft + 4,
+        y,
+        width: contentWidth - 8,
+        fontSize: 9,
+        color: '#42493E',
+      });
+      y += 20;
+    } else {
+      for (const entry of payload.entries) {
+        if (y > doc.page.height - 80) {
+          doc.addPage();
+          y = 40;
+          drawHeader();
+        }
+        const cells = [
+          formatBusinessDate(entry.date),
+          formatSessionLabel(entry.session),
+          formatLitres(entry.quantityMl),
+          String(entry.lactometer),
+          `${entry.thermometer}°C`,
+          formatInr(entry.pricePaisePerLitre),
+          formatInr(entry.amountPaise),
+        ];
+        let cx = pageLeft;
+        cells.forEach((val, idx) => {
+          const col = cols[idx]!;
+          writeMixedText(doc, val, {
+            x: cx + 4,
+            y,
+            width: col.w - 8,
+            align: col.align,
+            fontSize: 8.5,
+            color: '#2F4F2F',
+          });
+          cx += col.w;
+        });
+        y += 16;
+        doc
+          .moveTo(pageLeft, y - 2)
+          .lineTo(pageLeft + contentWidth, y - 2)
+          .strokeColor('#E6EAE1')
+          .lineWidth(0.5)
+          .stroke();
+      }
+    }
+
+    if (payload.payments.length > 0) {
+      y += 14;
+      if (y > doc.page.height - 100) {
+        doc.addPage();
+        y = 40;
+      }
+      writeMixedText(doc, `Payments Recorded (${payload.payments.length})`, {
+        x: pageLeft,
+        y,
+        width: contentWidth,
+        fontSize: 11,
+        bold: true,
+        color: '#2F4F2F',
+      });
+      y += 18;
+      for (const pay of payload.payments) {
+        if (y > doc.page.height - 60) {
+          doc.addPage();
+          y = 40;
+        }
+        const refPart = pay.reference ? ` · ${pay.reference}` : '';
+        writeMixedText(doc, `${formatBusinessDate(pay.paidOn)} · ${pay.method.toUpperCase()}${refPart}`, {
+          x: pageLeft + 4,
+          y,
+          width: contentWidth - 120,
+          fontSize: 9,
+          color: '#42493E',
+        });
+        writeMixedText(doc, formatInr(pay.amountPaise), {
+          x: pageLeft + contentWidth - 110,
+          y,
+          width: 106,
+          align: 'right',
+          fontSize: 9,
+          bold: true,
+          color: '#4F7942',
+        });
+        y += 16;
+      }
+    }
+
+    doc.end();
+  });
+}

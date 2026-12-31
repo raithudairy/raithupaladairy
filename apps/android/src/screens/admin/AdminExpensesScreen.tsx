@@ -25,6 +25,7 @@ import {
   type ExpensesResponse,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
+import ExpenseTemplatesCard from '../../components/ExpenseTemplatesCard';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import {
   Banner,
@@ -501,6 +502,7 @@ export default function AdminExpensesScreen() {
             )}
           </>
         )}
+        <ExpenseTemplatesCard onExpenseLogged={() => void load()} />
       </ScrollScreen>
 
       {/* Add / Edit Expense Modal */}

@@ -44,9 +44,32 @@ function toProductDto(doc: IProduct & { _id: Types.ObjectId }): ProductDTO {
     unit: doc.unit,
     pricePaisePerUnit: doc.pricePaisePerUnit,
     isActive: doc.isActive,
+    trackStock: Boolean(doc.trackStock),
+    stockQty: doc.stockQty ?? 0,
+    lowStockThreshold: doc.lowStockThreshold ?? 0,
     createdAt: new Date(doc.createdAt).toISOString(),
     updatedAt: new Date(doc.updatedAt).toISOString(),
   };
+}
+
+async function applyStockDelta(
+  items: IProductSaleItem[],
+  direction: -1 | 1,
+): Promise<string[]> {
+  const warnings: string[] = [];
+  for (const it of items) {
+    const prod = await ProductModel.findById(it.productId).exec();
+    if (!prod || !prod.trackStock) continue;
+    const nextQty = Number((prod.stockQty + direction * it.quantity).toFixed(4));
+    if (direction === -1 && nextQty < 0) {
+      warnings.push(`${prod.name} went below 0 stock (was ${prod.stockQty} ${prod.unit}).`);
+    } else if (direction === -1 && nextQty <= (prod.lowStockThreshold ?? 0)) {
+      warnings.push(`${prod.name} is low on stock (${nextQty} ${prod.unit} left).`);
+    }
+    prod.stockQty = Math.max(0, nextQty);
+    await prod.save();
+  }
+  return warnings;
 }
 
 function toSaleDto(
@@ -158,6 +181,9 @@ productsRouter.post(
         unit: body.unit,
         pricePaisePerUnit: body.pricePaisePerUnit,
         isActive: true,
+        trackStock: body.trackStock ?? false,
+        stockQty: body.stockQty ?? 0,
+        lowStockThreshold: body.lowStockThreshold ?? 0,
         createdBy: req.user!._id,
         updatedBy: null,
       });
@@ -190,6 +216,11 @@ productsRouter.patch(
         existing.pricePaisePerUnit = body.pricePaisePerUnit;
       }
       if (body.isActive !== undefined) existing.isActive = body.isActive;
+      if (body.trackStock !== undefined) existing.trackStock = body.trackStock;
+      if (body.stockQty !== undefined) existing.stockQty = Number(body.stockQty.toFixed(4));
+      if (body.lowStockThreshold !== undefined) {
+        existing.lowStockThreshold = Number(body.lowStockThreshold.toFixed(4));
+      }
       existing.updatedBy = req.user!._id;
       await existing.save();
 
@@ -318,9 +349,10 @@ productsRouter.post(
         recordedBy: req.user!._id,
         updatedBy: null,
       });
+      const lowStockWarnings = await applyStockDelta(items, -1);
 
       const actorMap = await fetchActorNameMap([created.recordedBy]);
-      res.status(201).json(toSaleDto(created.toObject(), actorMap));
+      res.status(201).json({ ...toSaleDto(created.toObject(), actorMap), lowStockWarnings });
     } catch (err) {
       next(err);
     }
@@ -355,8 +387,12 @@ productsRouter.patch(
       if (body.paymentMethod !== undefined) {
         existing.paymentMethod = body.paymentMethod;
       }
+      let lowStockWarnings: string[] = [];
       if (body.items !== undefined) {
+        const previousItems = existing.items.map((it) => ({ ...it }));
         const resolved = await resolveSaleItems(body.items);
+        await applyStockDelta(previousItems, 1);
+        lowStockWarnings = await applyStockDelta(resolved.items, -1);
         existing.items = resolved.items;
         existing.totalAmountPaise = resolved.totalAmountPaise;
       }
@@ -364,7 +400,7 @@ productsRouter.patch(
       await existing.save();
 
       const actorMap = await fetchActorNameMap([existing.recordedBy, existing.updatedBy]);
-      res.status(200).json(toSaleDto(existing.toObject(), actorMap));
+      res.status(200).json({ ...toSaleDto(existing.toObject(), actorMap), lowStockWarnings });
     } catch (err) {
       next(err);
     }
@@ -382,6 +418,7 @@ productsRouter.delete('/admin/product-sales/:id', async (req, res, next) => {
     if (!deleted) {
       throw new HttpError(404, 'Product sale not found');
     }
+    await applyStockDelta(deleted.items, 1);
     res.status(200).json({ deleted: true, id });
   } catch (err) {
     next(err);

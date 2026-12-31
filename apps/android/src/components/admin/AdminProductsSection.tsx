@@ -112,6 +112,9 @@ export default function AdminProductsSection({
   const [prodName, setProdName] = useState('');
   const [prodUnit, setProdUnit] = useState<ProductUnit>('kg');
   const [prodPrice, setProdPrice] = useState('');
+  const [prodTrackStock, setProdTrackStock] = useState(false);
+  const [prodStockQty, setProdStockQty] = useState('');
+  const [prodLowStock, setProdLowStock] = useState('');
   const [prodError, setProdError] = useState<string | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
 
@@ -155,6 +158,9 @@ export default function AdminProductsSection({
     setProdName('');
     setProdUnit('kg');
     setProdPrice('');
+    setProdTrackStock(false);
+    setProdStockQty('0');
+    setProdLowStock('0');
     setProdError(null);
     setProductModalOpen(true);
   };
@@ -164,6 +170,9 @@ export default function AdminProductsSection({
     setProdName(p.name);
     setProdUnit(p.unit);
     setProdPrice(String(p.pricePaisePerUnit / 100));
+    setProdTrackStock(Boolean(p.trackStock));
+    setProdStockQty(String(p.stockQty ?? 0));
+    setProdLowStock(String(p.lowStockThreshold ?? 0));
     setProdError(null);
     setProductModalOpen(true);
   };
@@ -180,18 +189,34 @@ export default function AdminProductsSection({
       setProdError('Enter a valid price greater than zero.');
       return;
     }
+    const stockQtyVal = prodTrackStock ? Math.max(0, Number(prodStockQty) || 0) : 0;
+    const lowStockVal = prodTrackStock ? Math.max(0, Number(prodLowStock) || 0) : 0;
     setSavingProduct(true);
     try {
       if (editingProduct) {
         await apiFetch(`/admin/products/${editingProduct.id}`, {
           method: 'PATCH',
-          body: JSON.stringify({ name: trimmed, unit: prodUnit, pricePaisePerUnit: paise }),
+          body: JSON.stringify({
+            name: trimmed,
+            unit: prodUnit,
+            pricePaisePerUnit: paise,
+            trackStock: prodTrackStock,
+            stockQty: stockQtyVal,
+            lowStockThreshold: lowStockVal,
+          }),
         });
         showToast(t('productUpdatedMsg'));
       } else {
         await apiFetch('/admin/products', {
           method: 'POST',
-          body: JSON.stringify({ name: trimmed, unit: prodUnit, pricePaisePerUnit: paise }),
+          body: JSON.stringify({
+            name: trimmed,
+            unit: prodUnit,
+            pricePaisePerUnit: paise,
+            trackStock: prodTrackStock,
+            stockQty: stockQtyVal,
+            lowStockThreshold: lowStockVal,
+          }),
         });
         showToast(t('productAddedMsg'));
       }
@@ -305,17 +330,28 @@ export default function AdminProductsSection({
     setSavingSale(true);
     try {
       if (editingSale) {
-        await apiFetch(`/admin/product-sales/${editingSale.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ date: saleDate, paymentMethod, items: payloadItems }),
-        });
-        showToast(t('productSaleUpdatedMsg'));
+        const res = await apiFetch<{ lowStockWarnings?: string[] }>(
+          `/admin/product-sales/${editingSale.id}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({ date: saleDate, paymentMethod, items: payloadItems }),
+          },
+        );
+        if (res.lowStockWarnings && res.lowStockWarnings.length > 0) {
+          showToast(res.lowStockWarnings[0]!, 'info');
+        } else {
+          showToast(t('productSaleUpdatedMsg'));
+        }
       } else {
-        await apiFetch('/admin/product-sales', {
+        const res = await apiFetch<{ lowStockWarnings?: string[] }>('/admin/product-sales', {
           method: 'POST',
           body: JSON.stringify({ date: saleDate, paymentMethod, items: payloadItems }),
         });
-        showToast(t('productSaleAddedMsg'));
+        if (res.lowStockWarnings && res.lowStockWarnings.length > 0) {
+          showToast(res.lowStockWarnings[0]!, 'info');
+        } else {
+          showToast(t('productSaleAddedMsg'));
+        }
       }
       setSaleModalOpen(false);
       await loadAll();
@@ -404,6 +440,20 @@ export default function AdminProductsSection({
                 <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
                   {formatInr(p.pricePaisePerUnit)} / {UNIT_LABELS[p.unit]}
                 </Text>
+                {p.trackStock ? (
+                  <Text
+                    style={textStyle(
+                      'label-sm',
+                      lang,
+                      (p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0)
+                        ? colors.error
+                        : colors['on-success-container'],
+                    )}
+                  >
+                    {(p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0) ? 'Low Stock: ' : 'Stock: '}
+                    {p.stockQty ?? 0} {UNIT_LABELS[p.unit]}
+                  </Text>
+                ) : null}
               </View>
               <Pressable onPress={() => openEditProduct(p)} style={styles.iconBtn}>
                 <MaterialIcons name="edit" size={18} color={colors['on-surface-variant']} />
@@ -579,6 +629,39 @@ export default function AdminProductsSection({
             placeholder="e.g. 600"
             keyboardType="decimal-pad"
           />
+          <Pressable
+            onPress={() => setProdTrackStock((v) => !v)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}
+          >
+            <MaterialIcons
+              name={prodTrackStock ? 'check-box' : 'check-box-outline-blank'}
+              size={22}
+              color={colors.primary}
+            />
+            <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+              Track Stock &amp; Low-Stock Alert
+            </Text>
+          </Pressable>
+          {prodTrackStock ? (
+            <View style={styles.splitRow}>
+              <View style={{ flex: 1 }}>
+                <TextField
+                  label={`Stock (${UNIT_LABELS[prodUnit]})`}
+                  value={prodStockQty}
+                  onChangeText={setProdStockQty}
+                  keyboardType="decimal-pad"
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <TextField
+                  label={`Alert at (${UNIT_LABELS[prodUnit]})`}
+                  value={prodLowStock}
+                  onChangeText={setProdLowStock}
+                  keyboardType="decimal-pad"
+                />
+              </View>
+            </View>
+          ) : null}
           <View style={styles.splitRow}>
             <PrimaryButton label={t('commonCancel')} variant="outline" onPress={() => setProductModalOpen(false)} style={{ flex: 1 }} />
             <PrimaryButton label={t('commonSubmit')} loading={savingProduct} onPress={() => void handleSaveProduct()} style={{ flex: 1 }} />

@@ -6,6 +6,9 @@ export interface IProduct {
   unit: ProductUnit;
   pricePaisePerUnit: number;
   isActive: boolean;
+  trackStock: boolean;
+  stockQty: number;
+  lowStockThreshold: number;
   createdBy: Types.ObjectId;
   updatedBy: Types.ObjectId | null;
   createdAt: Date;
@@ -18,6 +21,9 @@ const productSchema = new mongoose.Schema<IProduct>(
     unit: { type: String, enum: PRODUCT_UNITS, required: true },
     pricePaisePerUnit: { type: Number, required: true, min: 1 },
     isActive: { type: Boolean, default: true },
+    trackStock: { type: Boolean, default: false },
+    stockQty: { type: Number, default: 0, min: 0 },
+    lowStockThreshold: { type: Number, default: 0, min: 0 },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },

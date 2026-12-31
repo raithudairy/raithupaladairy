@@ -10,6 +10,7 @@ import { adminPeopleRouter } from './routes/adminPeople.js';
 import { createAuthRouter } from './routes/auth.js';
 import { billsRouter } from './routes/bills.js';
 import { buffaloesRouter } from './routes/buffaloes.js';
+import { deliveryCollectionsRouter } from './routes/deliveryCollections.js';
 import { expensesRouter } from './routes/expenses.js';
 import { farmersRouter } from './routes/farmers.js';
 import { healthRouter } from './routes/health.js';
@@ -97,6 +98,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   app.use(farmersRouter);
   app.use(workersRouter);
   app.use(buffaloesRouter);
+  app.use(deliveryCollectionsRouter);
   app.use(shopSalesRouter);
   app.use(productsRouter);
   app.use(expensesRouter);

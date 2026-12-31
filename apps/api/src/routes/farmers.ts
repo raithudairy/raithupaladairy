@@ -39,6 +39,10 @@ import {
   notifyFarmerPaymentRecorded,
   notifyFarmerSupplyRecorded,
 } from '../services/notificationService.js';
+import {
+  buildFarmerSlipFilename,
+  generateFarmerSlipPdf,
+} from '../services/pdfService.js';
 import { getFarmerReadingBounds } from '../services/settingsService.js';
 import { fetchActorNameMap, toActorRef } from '../utils/actors.js';
 import { toPersonSummary, type UserLean } from '../utils/dto.js';
@@ -854,6 +858,95 @@ farmersRouter.get(
         payments,
       };
       res.status(200).json(response);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// GET /farmers/:farmerId/slip/pdf?month=YYYY-MM — Admin or owning farmer PDF payout slip
+farmersRouter.get(
+  '/farmers/:farmerId/slip/pdf',
+  requireAuth,
+  validateQuery(monthQuerySchema),
+  async (req, res, next) => {
+    try {
+      const farmerId = parseObjectId(req.params.farmerId, 'farmer ID');
+      const user = req.user!;
+      if (user.role !== 'admin' && !(user.role === 'farmer' && user._id.toString() === farmerId.toString())) {
+        throw new HttpError(403, 'Not authorized to view this statement', { code: 'FORBIDDEN' });
+      }
+      const month = (req.query as { month?: string }).month ?? getIstMonth();
+
+      const farmerDoc = await UserModel.findOne({ _id: farmerId, role: 'farmer' })
+        .select('_id name phone')
+        .lean<{ _id: Types.ObjectId; name: string; phone: string } | null>()
+        .exec();
+      if (!farmerDoc) {
+        throw new HttpError(404, 'Farmer not found', { code: 'NOT_FOUND' });
+      }
+
+      const [supplyDocs, paymentDocs] = await Promise.all([
+        FarmerSupplyModel.find({ farmerId, month })
+          .sort({ date: 1, session: 1 })
+          .lean<SupplyLean[]>()
+          .exec(),
+        FarmerPaymentModel.find({ farmerId, month })
+          .sort({ paidOn: 1, createdAt: 1 })
+          .lean<PaymentLean[]>()
+          .exec(),
+      ]);
+
+      let totalMl = 0;
+      let morningMl = 0;
+      let eveningMl = 0;
+      let lactoSum = 0;
+      let earnedPaise = 0;
+      for (const s of supplyDocs) {
+        totalMl += s.quantityMl;
+        if (s.session === 'morning') morningMl += s.quantityMl;
+        else eveningMl += s.quantityMl;
+        lactoSum += s.lactometer;
+        earnedPaise += s.amountPaise;
+      }
+      const avgLactometer = supplyDocs.length > 0 ? lactoSum / supplyDocs.length : null;
+      const paidPaise = paymentDocs.reduce((sum, p) => sum + p.amountPaise, 0);
+
+      const pdfBuffer = await generateFarmerSlipPdf({
+        farmerName: farmerDoc.name,
+        farmerPhone: farmerDoc.phone,
+        month,
+        totalMl,
+        morningMl,
+        eveningMl,
+        avgLactometer,
+        earnedPaise,
+        paidPaise,
+        remainingPaise: earnedPaise - paidPaise,
+        entries: supplyDocs.map((s) => ({
+          date: s.date,
+          session: s.session,
+          quantityMl: s.quantityMl,
+          lactometer: s.lactometer,
+          thermometer: s.thermometer,
+          pricePaisePerLitre: s.pricePaisePerLitre,
+          amountPaise: s.amountPaise,
+        })),
+        payments: paymentDocs.map((p) => ({
+          paidOn: p.paidOn,
+          method: p.method,
+          amountPaise: p.amountPaise,
+          reference: p.reference ?? null,
+        })),
+      });
+
+      const { filename, asciiFallback } = buildFarmerSlipFilename(farmerDoc.name, month);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+      );
+      res.status(200).send(pdfBuffer);
     } catch (err) {
       next(err);
     }

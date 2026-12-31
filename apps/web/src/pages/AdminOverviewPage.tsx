@@ -10,6 +10,8 @@ import {
   type AdminOverviewResponse,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
+import DayBookCard from '../components/DayBookCard';
+import ProfitTrendCard from '../components/ProfitTrendCard';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, apiFetch, downloadAuthorizedFile } from '../lib/api';
@@ -711,6 +713,9 @@ export default function AdminOverviewPage() {
             </ul>
           )}
         </article>
+
+        <DayBookCard />
+        <ProfitTrendCard month={month} />
       </main>
     </AdminLayout>
   );

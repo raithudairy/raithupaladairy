@@ -14,6 +14,8 @@ import {
   type AdminOverviewResponse,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
+import DayBookCard from '../../components/DayBookCard';
+import ProfitTrendCard from '../../components/ProfitTrendCard';
 import {
   Card,
   EmptyState,
@@ -478,6 +480,9 @@ export default function AdminOverviewScreen() {
             ))
           )}
         </Card>
+
+        <DayBookCard />
+        <ProfitTrendCard month={month} />
       </ScrollScreen>
     </View>
   );

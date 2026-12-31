@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  buildWhatsAppFarmerStatementMessage,
+  buildWhatsAppUrl,
   formatBusinessDate,
   formatIndianPhone,
   formatInr,
@@ -23,7 +25,7 @@ import {
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
 import { useLanguage } from '../context/LanguageContext';
-import { ApiError, apiFetch } from '../lib/api';
+import { ApiError, apiFetch, downloadAuthorizedFile } from '../lib/api';
 
 const MIN_SUPPLY_MONTH = '2020-01';
 const FARMER_PRICE_PRESETS = ['60', '70', '80', '90', '100'] as const;
@@ -407,6 +409,77 @@ export default function AdminFarmerDetailPage() {
               </span>
               <span>{t('addPaymentBtn')}</span>
             </button>
+            {farmer && (
+              <button
+                type="button"
+                onClick={() => {
+                  void downloadAuthorizedFile(
+                    `/farmers/${farmer.id}/slip/pdf?month=${encodeURIComponent(month)}`,
+                    `${farmer.name}-Slip-${month}.pdf`,
+                  ).catch((err) => {
+                    setToast({
+                      ok: false,
+                      text: err instanceof ApiError ? err.message : 'Could not download slip PDF',
+                    });
+                  });
+                }}
+                className="inline-flex items-center gap-gutter-xs min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest text-on-surface border border-outline-variant font-label text-label-md hover:border-primary"
+              >
+                <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                  download
+                </span>
+                <span>Slip PDF</span>
+              </button>
+            )}
+            {farmer && (() => {
+              const entries = data?.supply ?? [];
+              let morningMl = 0;
+              let eveningMl = 0;
+              let lactoSum = 0;
+              for (const s of entries) {
+                if (s.session === 'morning') morningMl += s.quantityMl;
+                else eveningMl += s.quantityMl;
+                lactoSum += s.lactometer;
+              }
+              const waUrl = buildWhatsAppUrl(
+                farmer.phone,
+                buildWhatsAppFarmerStatementMessage({
+                  farmerName: farmer.name,
+                  month,
+                  totalMl: data?.summary.totalMl ?? 0,
+                  morningMl,
+                  eveningMl,
+                  avgLactometer: entries.length > 0 ? lactoSum / entries.length : null,
+                  earnedPaise: data?.summary.earnedPaise ?? 0,
+                  paidPaise: data?.summary.paidPaise ?? 0,
+                  remainingPaise: data?.summary.remainingPaise ?? 0,
+                }),
+              );
+              if (!waUrl) return null;
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void downloadAuthorizedFile(
+                      `/farmers/${farmer.id}/slip/pdf?month=${encodeURIComponent(month)}`,
+                      `${farmer.name}-Slip-${month}.pdf`,
+                    ).catch((err) => {
+                      setToast({
+                        ok: false,
+                        text: err instanceof ApiError ? err.message : 'Could not download slip PDF',
+                      });
+                    });
+                    window.open(waUrl, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="inline-flex items-center gap-gutter-xs min-h-[48px] px-gutter-md py-3 rounded-md bg-success-container text-on-success-container border border-primary/20 font-label text-label-md hover:opacity-90"
+                >
+                  <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+                    chat
+                  </span>
+                  <span>WhatsApp Slip</span>
+                </button>
+              );
+            })()}
           </div>
         </section>
 

@@ -24,6 +24,7 @@ import {
   type WorkerPaymentsResponse,
 } from '@raithupaladairy/shared';
 import NotificationBell from '../components/NotificationBell';
+import DeliveryCollectionsCard from '../components/DeliveryCollectionsCard';
 import { PaymentStatusChip } from '../components/PaymentStatusChip';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -1085,6 +1086,8 @@ export default function DeliveryDashboardPage() {
 
           {/* PAYMENTS TAB */}
           {tab === 'payments' && (
+            <div className="flex flex-col gap-gutter-lg">
+            <DeliveryCollectionsCard mode="delivery" month={month} />
             <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
               <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div>
@@ -1138,6 +1141,7 @@ export default function DeliveryDashboardPage() {
                 </div>
               )}
             </section>
+            </div>
           )}
         </main>
       </div>

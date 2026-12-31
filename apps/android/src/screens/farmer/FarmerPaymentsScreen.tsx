@@ -14,11 +14,14 @@ import {
   Card,
   EmptyState,
   MonthSelector,
+  PrimaryButton,
   ScrollScreen,
 } from '../../components/UIPrimitives';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
+import { downloadAndSharePdf } from '../../lib/pdf';
 import { colors, spacing, textStyle } from '../../theme/tokens';
 
 const METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -30,12 +33,14 @@ const METHOD_LABELS: Record<PaymentMethod, string> = {
 
 export default function FarmerPaymentsScreen() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const { lang, t } = useLanguage();
   const [month, setMonth] = useState(getIstMonth());
   const [data, setData] = useState<FarmerPaymentsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sharingPdf, setSharingPdf] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -116,6 +121,31 @@ export default function FarmerPaymentsScreen() {
               </Text>
             </View>
           </View>
+          {user ? (
+            <PrimaryButton
+              label="Download Statement PDF"
+              icon="picture-as-pdf"
+              variant="outline"
+              loading={sharingPdf}
+              onPress={async () => {
+                setSharingPdf(true);
+                try {
+                  await downloadAndSharePdf(
+                    `/farmers/${user.id}/slip/pdf?month=${encodeURIComponent(month)}`,
+                    `${user.name}-Slip-${formatMonthLabel(month, true)}.pdf`,
+                  );
+                } catch (err) {
+                  showToast(
+                    err instanceof Error ? err.message : 'Could not share statement PDF.',
+                    'error',
+                  );
+                } finally {
+                  setSharingPdf(false);
+                }
+              }}
+              style={{ marginTop: 8 }}
+            />
+          ) : null}
         </Card>
 
         {error ? <Banner tone="error" text={error} /> : null}

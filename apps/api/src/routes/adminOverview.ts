@@ -4,24 +4,33 @@ import {
   EXPENSE_CATEGORIES,
   WORKER_TYPES,
   auditLogsQuerySchema,
+  dayBookQuerySchema,
   getIstDate,
   getIstMonth,
   monthQuerySchema,
+  saveDayClosingSchema,
+  shiftMonth,
   type AdminOverviewResponse,
   type AuditAction,
   type AuditEntityType,
+  type DayBookBucket,
+  type DayBookResponse,
   type ExpenseCategory,
   type FinancialAuditLogDTO,
   type MilkSizeBreakdown,
+  type ProfitTrendPoint,
+  type ProfitTrendResponse,
+  type SaveDayClosingInput,
 } from '@raithupaladairy/shared';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { validateQuery } from '../middleware/validate.js';
+import { validateBody, validateQuery } from '../middleware/validate.js';
 import { BillModel } from '../models/Bill.js';
 import { BuffaloModel } from '../models/Buffalo.js';
 import { BuffaloProductionModel } from '../models/BuffaloProduction.js';
 import { CustomerLedgerModel } from '../models/CustomerLedger.js';
 import { CustomerMilkEntryModel } from '../models/CustomerMilkEntry.js';
 import { CustomerPaymentModel } from '../models/CustomerPayment.js';
+import { DayClosingModel } from '../models/DayClosing.js';
 import { ExpenseModel } from '../models/Expense.js';
 import { FarmerPaymentModel } from '../models/FarmerPayment.js';
 import { FarmerSupplyModel } from '../models/FarmerSupply.js';
@@ -603,6 +612,274 @@ adminOverviewRouter.get(
       }));
 
       res.status(200).json({ logs });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+function emptyBucket(): DayBookBucket {
+  return { cashPaise: 0, upiPaise: 0, otherPaise: 0, totalPaise: 0 };
+}
+
+function addToBucket(bucket: DayBookBucket, method: string, amountPaise: number): void {
+  const normalized = method.toLowerCase();
+  if (normalized === 'cash') bucket.cashPaise += amountPaise;
+  else if (normalized === 'upi') bucket.upiPaise += amountPaise;
+  else bucket.otherPaise += amountPaise;
+  bucket.totalPaise += amountPaise;
+}
+
+function addBuckets(a: DayBookBucket, b: DayBookBucket): DayBookBucket {
+  return {
+    cashPaise: a.cashPaise + b.cashPaise,
+    upiPaise: a.upiPaise + b.upiPaise,
+    otherPaise: a.otherPaise + b.otherPaise,
+    totalPaise: a.totalPaise + b.totalPaise,
+  };
+}
+
+function subtractBuckets(a: DayBookBucket, b: DayBookBucket): DayBookBucket {
+  return {
+    cashPaise: a.cashPaise - b.cashPaise,
+    upiPaise: a.upiPaise - b.upiPaise,
+    otherPaise: a.otherPaise - b.otherPaise,
+    totalPaise: a.totalPaise - b.totalPaise,
+  };
+}
+
+async function computeDayBook(date: string): Promise<DayBookResponse> {
+  const todayIst = getIstDate();
+  const [
+    shopSales,
+    productSales,
+    customerPayments,
+    expenses,
+    farmerPayments,
+    workerPayments,
+    closingDoc,
+  ] = await Promise.all([
+    ShopSaleModel.find({ date })
+      .select('amountPaise paymentMethod')
+      .lean<{ amountPaise: number; paymentMethod: string }[]>()
+      .exec(),
+    ProductSaleModel.find({ date })
+      .select('totalAmountPaise paymentMethod')
+      .lean<{ totalAmountPaise: number; paymentMethod: string }[]>()
+      .exec(),
+    CustomerPaymentModel.aggregate<{ _id: string; total: number }>([
+      { $match: { paidOn: date } },
+      ...VALID_PAYMENT_LOOKUPS,
+      { $group: { _id: '$method', total: { $sum: '$amountPaise' } } },
+    ]).exec(),
+    ExpenseModel.find({ date })
+      .select('category amountPaise paymentMethod')
+      .lean<{ category: ExpenseCategory; amountPaise: number; paymentMethod: string }[]>()
+      .exec(),
+    FarmerPaymentModel.find({ paidOn: date })
+      .select('amountPaise method')
+      .lean<{ amountPaise: number; method: string }[]>()
+      .exec(),
+    WorkerPaymentModel.find({ paidOn: date })
+      .select('amountPaise method')
+      .lean<{ amountPaise: number; method: string }[]>()
+      .exec(),
+    DayClosingModel.findOne({ date })
+      .lean<{
+        date: string;
+        expectedCashPaise: number;
+        actualCashPaise: number;
+        variancePaise: number;
+        note: string | null;
+        closedBy: Types.ObjectId;
+        updatedAt: Date;
+      } | null>()
+      .exec(),
+  ]);
+
+  const shopMilk = emptyBucket();
+  for (const s of shopSales) addToBucket(shopMilk, s.paymentMethod, s.amountPaise);
+
+  const productSalesBucket = emptyBucket();
+  for (const p of productSales) addToBucket(productSalesBucket, p.paymentMethod, p.totalAmountPaise);
+
+  const custPayBucket = emptyBucket();
+  for (const c of customerPayments) addToBucket(custPayBucket, c._id, c.total);
+
+  const inTotal = addBuckets(addBuckets(shopMilk, productSalesBucket), custPayBucket);
+
+  const expensesAll = emptyBucket();
+  const expensesHouse = emptyBucket();
+  for (const e of expenses) {
+    addToBucket(expensesAll, e.paymentMethod, e.amountPaise);
+    if (e.category === 'house') addToBucket(expensesHouse, e.paymentMethod, e.amountPaise);
+  }
+
+  const farmerPayBucket = emptyBucket();
+  for (const f of farmerPayments) addToBucket(farmerPayBucket, f.method, f.amountPaise);
+
+  const workerPayBucket = emptyBucket();
+  for (const w of workerPayments) addToBucket(workerPayBucket, w.method, w.amountPaise);
+
+  const outTotal = addBuckets(addBuckets(expensesAll, farmerPayBucket), workerPayBucket);
+  const net = subtractBuckets(inTotal, outTotal);
+
+  let closing: DayBookResponse['closing'] = null;
+  if (closingDoc) {
+    const actorMap = await fetchActorNameMap([closingDoc.closedBy]);
+    const actor = toActorRef(closingDoc.closedBy, actorMap);
+    closing = {
+      date: closingDoc.date,
+      expectedCashPaise: closingDoc.expectedCashPaise,
+      actualCashPaise: closingDoc.actualCashPaise,
+      variancePaise: closingDoc.variancePaise,
+      note: closingDoc.note ?? null,
+      closedByName: actor?.name ?? null,
+      updatedAt: new Date(closingDoc.updatedAt).toISOString(),
+    };
+  }
+
+  return {
+    date,
+    todayIst,
+    moneyIn: {
+      shopMilk,
+      productSales: productSalesBucket,
+      customerPayments: custPayBucket,
+      total: inTotal,
+    },
+    moneyOut: {
+      expensesAll,
+      expensesHouse,
+      farmerPayments: farmerPayBucket,
+      workerPayments: workerPayBucket,
+      total: outTotal,
+    },
+    net,
+    closing,
+  };
+}
+
+// GET /admin/day-book?date=YYYY-MM-DD
+adminOverviewRouter.get(
+  '/admin/day-book',
+  requireAuth,
+  requireRole('admin'),
+  validateQuery(dayBookQuerySchema),
+  async (req, res, next) => {
+    try {
+      const date = (req.query as { date?: string }).date ?? getIstDate();
+      const result = await computeDayBook(date);
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// PUT /admin/day-book/closing
+adminOverviewRouter.put(
+  '/admin/day-book/closing',
+  requireAuth,
+  requireRole('admin'),
+  validateBody(saveDayClosingSchema),
+  async (req, res, next) => {
+    try {
+      const body = req.body as SaveDayClosingInput;
+      const live = await computeDayBook(body.date);
+      const expectedCashPaise = live.net.cashPaise;
+      const variancePaise = body.actualCashPaise - expectedCashPaise;
+
+      await DayClosingModel.findOneAndUpdate(
+        { date: body.date },
+        {
+          $set: {
+            expectedCashPaise,
+            actualCashPaise: body.actualCashPaise,
+            variancePaise,
+            note: body.note ?? null,
+            closedBy: req.user!._id,
+          },
+        },
+        { upsert: true, new: true },
+      ).exec();
+
+      const updated = await computeDayBook(body.date);
+      res.status(200).json(updated);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+// GET /admin/profit-trend?month=YYYY-MM — 6-month income vs outflow vs profit
+adminOverviewRouter.get(
+  '/admin/profit-trend',
+  requireAuth,
+  requireRole('admin'),
+  validateQuery(monthQuerySchema),
+  async (req, res, next) => {
+    try {
+      const endMonth = (req.query as { month?: string }).month ?? getIstMonth();
+      const months: string[] = [];
+      for (let i = 5; i >= 0; i--) {
+        months.push(shiftMonth(endMonth, -i));
+      }
+      const startMonth = months[0]!;
+      const startDate = `${startMonth}-01`;
+      const endDate = `${endMonth}-31`;
+
+      const [custPay, shopSales, productSales, farmerPay, workerPay, bizExpenses] =
+        await Promise.all([
+          CustomerPaymentModel.aggregate<{ _id: string; total: number }>([
+            { $match: { paidOn: { $gte: startDate, $lte: endDate } } },
+            ...VALID_PAYMENT_LOOKUPS,
+            { $group: { _id: { $substr: ['$paidOn', 0, 7] }, total: { $sum: '$amountPaise' } } },
+          ]).exec(),
+          ShopSaleModel.aggregate<{ _id: string; total: number }>([
+            { $match: { month: { $in: months } } },
+            { $group: { _id: '$month', total: { $sum: '$amountPaise' } } },
+          ]).exec(),
+          ProductSaleModel.aggregate<{ _id: string; total: number }>([
+            { $match: { month: { $in: months } } },
+            { $group: { _id: '$month', total: { $sum: '$totalAmountPaise' } } },
+          ]).exec(),
+          FarmerPaymentModel.aggregate<{ _id: string; total: number }>([
+            { $match: { paidOn: { $gte: startDate, $lte: endDate } } },
+            { $group: { _id: { $substr: ['$paidOn', 0, 7] }, total: { $sum: '$amountPaise' } } },
+          ]).exec(),
+          WorkerPaymentModel.aggregate<{ _id: string; total: number }>([
+            { $match: { paidOn: { $gte: startDate, $lte: endDate } } },
+            { $group: { _id: { $substr: ['$paidOn', 0, 7] }, total: { $sum: '$amountPaise' } } },
+          ]).exec(),
+          ExpenseModel.aggregate<{ _id: string; total: number }>([
+            { $match: { month: { $in: months }, category: { $ne: 'house' } } },
+            { $group: { _id: '$month', total: { $sum: '$amountPaise' } } },
+          ]).exec(),
+        ]);
+
+      const toMap = (rows: { _id: string; total: number }[]) =>
+        new Map(rows.map((r) => [r._id, r.total]));
+      const cMap = toMap(custPay);
+      const sMap = toMap(shopSales);
+      const pMap = toMap(productSales);
+      const fMap = toMap(farmerPay);
+      const wMap = toMap(workerPay);
+      const eMap = toMap(bizExpenses);
+
+      const points: ProfitTrendPoint[] = months.map((m) => {
+        const incomePaise = (cMap.get(m) ?? 0) + (sMap.get(m) ?? 0) + (pMap.get(m) ?? 0);
+        const outflowPaise = (fMap.get(m) ?? 0) + (wMap.get(m) ?? 0) + (eMap.get(m) ?? 0);
+        return {
+          month: m,
+          incomePaise,
+          outflowPaise,
+          profitPaise: incomePaise - outflowPaise,
+        };
+      });
+
+      const response: ProfitTrendResponse = { endMonth, points };
+      res.status(200).json(response);
     } catch (err) {
       next(err);
     }

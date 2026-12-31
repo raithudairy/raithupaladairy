@@ -1800,6 +1800,9 @@ export const createProductSchema = z.object({
     .int('Price must be in integer paise')
     .min(1, 'Price must be greater than zero')
     .max(100_000_000, 'Price is too large'),
+  trackStock: z.boolean().optional(),
+  stockQty: z.number().min(0, 'Stock cannot be negative').max(1_000_000).optional(),
+  lowStockThreshold: z.number().min(0, 'Threshold cannot be negative').max(1_000_000).optional(),
 });
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 
@@ -1814,13 +1817,19 @@ export const updateProductSchema = z
       .max(100_000_000, 'Price is too large')
       .optional(),
     isActive: z.boolean().optional(),
+    trackStock: z.boolean().optional(),
+    stockQty: z.number().min(0, 'Stock cannot be negative').max(1_000_000).optional(),
+    lowStockThreshold: z.number().min(0, 'Threshold cannot be negative').max(1_000_000).optional(),
   })
   .refine(
     (d) =>
       d.name !== undefined ||
       d.unit !== undefined ||
       d.pricePaisePerUnit !== undefined ||
-      d.isActive !== undefined,
+      d.isActive !== undefined ||
+      d.trackStock !== undefined ||
+      d.stockQty !== undefined ||
+      d.lowStockThreshold !== undefined,
     { message: 'Provide at least one field to update' },
   );
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
@@ -1869,6 +1878,9 @@ export interface ProductDTO {
   unit: ProductUnit;
   pricePaisePerUnit: number;
   isActive: boolean;
+  trackStock?: boolean;
+  stockQty?: number;
+  lowStockThreshold?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -1922,4 +1934,156 @@ export interface ProductSalesResponse {
   page: number;
   limit: number;
 }
+
+// ============================================================================
+// Daily Cash Drawer / Day Book Closing
+// ============================================================================
+
+export const dayBookQuerySchema = z.object({
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
+});
+export type DayBookQuery = z.infer<typeof dayBookQuerySchema>;
+
+export const saveDayClosingSchema = z.object({
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD'),
+  actualCashPaise: z
+    .number(requiredError('Actual cash amount is required'))
+    .int('Amount must be in integer paise')
+    .min(0, 'Amount cannot be negative')
+    .max(100_000_000, 'Amount is too large'),
+  note: z.string().trim().max(300).nullable().optional(),
+});
+export type SaveDayClosingInput = z.infer<typeof saveDayClosingSchema>;
+
+export interface DayBookBucket {
+  cashPaise: number;
+  upiPaise: number;
+  otherPaise: number;
+  totalPaise: number;
+}
+
+export interface DayBookClosingDTO {
+  date: string;
+  expectedCashPaise: number;
+  actualCashPaise: number;
+  variancePaise: number;
+  note: string | null;
+  closedByName: string | null;
+  updatedAt: string;
+}
+
+export interface DayBookResponse {
+  date: string;
+  todayIst: string;
+  moneyIn: {
+    shopMilk: DayBookBucket;
+    productSales: DayBookBucket;
+    customerPayments: DayBookBucket;
+    total: DayBookBucket;
+  };
+  moneyOut: {
+    expensesAll: DayBookBucket;
+    expensesHouse: DayBookBucket;
+    farmerPayments: DayBookBucket;
+    workerPayments: DayBookBucket;
+    total: DayBookBucket;
+  };
+  net: DayBookBucket;
+  closing: DayBookClosingDTO | null;
+}
+
+// ============================================================================
+// Delivery Person Cash Handover / Collections
+// ============================================================================
+
+export const DELIVERY_COLLECTION_STATUSES = ['pending', 'settled', 'rejected'] as const;
+export type DeliveryCollectionStatus = (typeof DELIVERY_COLLECTION_STATUSES)[number];
+
+export const createDeliveryCollectionSchema = z.object({
+  customerId: objectIdSchema,
+  amountPaise: z
+    .number(requiredError('Amount is required'))
+    .int('Amount must be in integer paise')
+    .min(1, 'Amount must be greater than zero')
+    .max(100_000_000, 'Amount is too large'),
+  method: z.enum(SHOP_PAYMENT_METHODS),
+  paidOn: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD'),
+  note: z.string().trim().max(300).nullable().optional(),
+});
+export type CreateDeliveryCollectionInput = z.infer<typeof createDeliveryCollectionSchema>;
+
+export const settleDeliveryCollectionSchema = z.object({
+  action: z.enum(['settle', 'reject']),
+  note: z.string().trim().max(300).nullable().optional(),
+});
+export type SettleDeliveryCollectionInput = z.infer<typeof settleDeliveryCollectionSchema>;
+
+export interface DeliveryCollectionDTO {
+  id: string;
+  deliveryPersonId: string;
+  deliveryPersonName: string;
+  customerId: string;
+  customerName: string;
+  customerCode: string | null;
+  amountPaise: number;
+  method: ShopPaymentMethod;
+  paidOn: string;
+  month: string;
+  note: string | null;
+  status: DeliveryCollectionStatus;
+  settledAt: string | null;
+  settledByName: string | null;
+  customerPaymentId: string | null;
+  createdAt: string;
+}
+
+export interface DeliveryCollectionsResponse {
+  pendingCashPaise: number;
+  pendingUpiPaise: number;
+  pendingCount: number;
+  settledThisMonthPaise: number;
+  items: DeliveryCollectionDTO[];
+}
+
+// ============================================================================
+// 6-Month Profit Trend & Recurring Expense Templates
+// ============================================================================
+
+export interface ProfitTrendPoint {
+  month: string;
+  incomePaise: number;
+  outflowPaise: number;
+  profitPaise: number;
+}
+
+export interface ProfitTrendResponse {
+  endMonth: string;
+  points: ProfitTrendPoint[];
+}
+
+export const createExpenseTemplateSchema = z.object({
+  category: z.enum(EXPENSE_CATEGORIES),
+  title: z.string().trim().min(1, 'Title is required').max(120, 'Title is too long'),
+  amountPaise: z
+    .number(requiredError('Amount is required'))
+    .int('Amount must be in integer paise')
+    .min(1, 'Amount must be greater than zero')
+    .max(100_000_000, 'Amount is too large'),
+  paymentMethod: z.enum(EXPENSE_PAYMENT_METHODS),
+  description: z.string().trim().max(500).nullable().optional(),
+});
+export type CreateExpenseTemplateInput = z.infer<typeof createExpenseTemplateSchema>;
+
+export interface ExpenseTemplateDTO {
+  id: string;
+  category: ExpenseCategory;
+  title: string;
+  amountPaise: number;
+  paymentMethod: ExpensePaymentMethod;
+  description: string | null;
+  createdAt: string;
+}
+
+
+
 
