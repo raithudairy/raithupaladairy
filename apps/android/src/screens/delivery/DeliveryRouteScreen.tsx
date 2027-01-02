@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Pressable,
   RefreshControl,
@@ -78,6 +79,7 @@ export default function DeliveryRouteScreen() {
   const [routeFilter, setRouteFilter] = useState<DeliveryRouteFilter>(() =>
     getDefaultRouteFilter(),
   );
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [quantityMl, setQuantityMl] = useState<number>(0);
   const [saving, setSaving] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -468,13 +470,64 @@ export default function DeliveryRouteScreen() {
           </Card>
         ) : (
           <>
-            {overview!.customers.map((customer, index) => {
+            {(() => {
+              const allCusts = overview!.customers;
+              const isDone = (c: DeliveryCustomerOverviewDTO) =>
+                session === 'morning'
+                  ? c.todayMorningMl !== null && c.todayMorningMl > 0
+                  : c.todayEveningMl !== null && c.todayEveningMl > 0;
+              const doneCount = allCusts.filter(isDone).length;
+              const pendCount = allCusts.length - doneCount;
+              const pct = allCusts.length > 0 ? Math.round((doneCount / allCusts.length) * 100) : 0;
+              return (
+                <Card style={{ gap: 8 }}>
+                  <View style={styles.rowBetween}>
+                    <Text style={textStyle('label-md', lang, colors['on-success-container'])}>
+                      ✓ {doneCount} done · {pendCount} pending ({pct}%)
+                    </Text>
+                    <Pressable
+                      onPress={() => setPendingOnly((v) => !v)}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: pendingOnly ? colors['on-warning-container'] : colors['outline-variant'],
+                        backgroundColor: pendingOnly ? colors['warning-container'] : colors['surface-container-low'],
+                      }}
+                    >
+                      <Text
+                        style={textStyle(
+                          'label-sm',
+                          lang,
+                          pendingOnly ? colors['on-warning-container'] : colors['on-surface-variant'],
+                        )}
+                      >
+                        {pendingOnly ? 'Pending Only ✓' : 'Pending Only'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <View style={{ height: 8, borderRadius: 999, backgroundColor: colors['surface-container'], overflow: 'hidden' }}>
+                    <View style={{ height: '100%', width: `${pct}%`, backgroundColor: colors.primary, borderRadius: 999 }} />
+                  </View>
+                </Card>
+              );
+            })()}
+            {(pendingOnly
+              ? overview!.customers.filter((c) =>
+                  session === 'morning'
+                    ? !(c.todayMorningMl !== null && c.todayMorningMl > 0)
+                    : !(c.todayEveningMl !== null && c.todayEveningMl > 0),
+                )
+              : overview!.customers
+            ).map((customer, index, list) => {
             const hasM = customer.todayMorningMl !== null && customer.todayMorningMl > 0;
             const hasE = customer.todayEveningMl !== null && customer.todayEveningMl > 0;
+            const isActiveDone = session === 'morning' ? hasM : hasE;
             const groupKey = customer.deliverySchedule ?? 'unassigned';
             const prevGroupKey =
               index > 0
-                ? (overview!.customers[index - 1]!.deliverySchedule ?? 'unassigned')
+                ? (list[index - 1]!.deliverySchedule ?? 'unassigned')
                 : null;
             const schedLabel =
               groupKey === 'morning'
@@ -501,7 +554,7 @@ export default function DeliveryRouteScreen() {
                     {schedLabel.toUpperCase()}
                   </Text>
                 ) : null}
-                <Card>
+                <Card style={{ borderLeftWidth: 4, borderLeftColor: isActiveDone ? colors.primary : colors.warning }}>
                   <View style={styles.rowBetween}>
                     <View style={{ flex: 1, gap: 2 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -527,12 +580,28 @@ export default function DeliveryRouteScreen() {
                         {formatIndianPhone(customer.phone)} · {schedLabel}
                       </Text>
                     </View>
-                    <PrimaryButton
-                      label={t('recordMilk')}
-                      icon="add"
-                      onPress={() => handleOpenAdd(customer)}
-                      style={{ minHeight: 44, paddingHorizontal: 14 }}
-                    />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Pressable
+                        onPress={() => void Linking.openURL(`tel:${customer.phone.replace(/\s+/g, '')}`)}
+                        accessibilityLabel={`Call ${customer.name}`}
+                        style={{
+                          width: 42,
+                          height: 42,
+                          borderRadius: 21,
+                          backgroundColor: colors['success-container'],
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <MaterialIcons name="call" size={20} color={colors['on-success-container']} />
+                      </Pressable>
+                      <PrimaryButton
+                        label={t('recordMilk')}
+                        icon="add"
+                        onPress={() => handleOpenAdd(customer)}
+                        style={{ minHeight: 44, paddingHorizontal: 14 }}
+                      />
+                    </View>
                   </View>
 
                   <View style={styles.sessionChips}>

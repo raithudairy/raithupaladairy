@@ -762,14 +762,47 @@ export default function AdminFarmerDetailPage() {
 
               {!editingSupply && (
                 <div className="flex flex-col gap-gutter-xs pt-1">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-label text-label-md text-on-surface">
                       Pick days ({selectedDates.length} selected)
                     </span>
-                    <span className="font-body text-label-sm text-on-surface-variant">
-                      {supCalLoading ? t('commonLoading') : 'Taken & future days disabled'}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const avail = calendarDays.filter(
+                            (d) => !isFutureIstDate(d) && !takenEntriesByDate.has(d),
+                          );
+                          setSelectedDates(avail);
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm hover:opacity-90"
+                      >
+                        All Past Days
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const avail = calendarDays.filter(
+                            (d) => !isFutureIstDate(d) && !takenEntriesByDate.has(d),
+                          );
+                          setSelectedDates(avail.filter((_, idx) => idx % 2 === 0));
+                        }}
+                        className="px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm hover:opacity-90"
+                      >
+                        Alternate Days
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDates([])}
+                        className="px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-error font-label text-label-sm"
+                      >
+                        Clear
+                      </button>
+                    </div>
                   </div>
+                  <span className="font-body text-label-sm text-on-surface-variant">
+                    {supCalLoading ? t('commonLoading') : 'Taken & future days disabled'}
+                  </span>
                   <div className="grid grid-cols-7 gap-1 text-center">
                     {WEEKDAYS.map((w) => (
                       <span key={w} className="font-label text-label-sm text-on-surface-variant py-1">

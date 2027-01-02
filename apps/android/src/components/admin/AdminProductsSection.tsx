@@ -106,6 +106,31 @@ export default function AdminProductsSection({
   const [salesData, setSalesData] = useState<ProductSalesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [restockProduct, setRestockProduct] = useState<ProductDTO | null>(null);
+  const [restockQty, setRestockQty] = useState('5');
+  const [restocking, setRestocking] = useState(false);
+
+  const handleConfirmRestock = async (addAmount: number) => {
+    if (!restockProduct || !Number.isFinite(addAmount) || addAmount <= 0) {
+      showToast('Enter a valid quantity to add', 'error');
+      return;
+    }
+    setRestocking(true);
+    try {
+      const nextStock = Number(((restockProduct.stockQty ?? 0) + addAmount).toFixed(4));
+      await apiFetch(`/admin/products/${restockProduct.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ stockQty: nextStock }),
+      });
+      showToast(`Restocked ${restockProduct.name}: now ${nextStock} ${UNIT_LABELS[restockProduct.unit]}`);
+      setRestockProduct(null);
+      await loadAll();
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Could not restock', 'error');
+    } finally {
+      setRestocking(false);
+    }
+  };
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [dayItems, setDayItems] = useState<ProductSaleDTO[]>([]);
   const [dayLoading, setDayLoading] = useState(false);
@@ -582,18 +607,35 @@ export default function AdminProductsSection({
                   {formatInr(p.pricePaisePerUnit)} / {UNIT_LABELS[p.unit]}
                 </Text>
                 {p.trackStock ? (
-                  <Text
-                    style={textStyle(
-                      'label-sm',
-                      lang,
-                      (p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0)
-                        ? colors.error
-                        : colors['on-success-container'],
-                    )}
-                  >
-                    {(p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0) ? 'Low Stock: ' : 'Stock: '}
-                    {p.stockQty ?? 0} {UNIT_LABELS[p.unit]}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2, flexWrap: 'wrap' }}>
+                    <Text
+                      style={textStyle(
+                        'label-sm',
+                        lang,
+                        (p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0)
+                          ? colors.error
+                          : colors['on-success-container'],
+                      )}
+                    >
+                      {(p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0) ? '⚠ Low: ' : 'Stock: '}
+                      {p.stockQty ?? 0} {UNIT_LABELS[p.unit]}
+                    </Text>
+                    <Pressable
+                      onPress={() => {
+                        setRestockProduct(p);
+                        setRestockQty('5');
+                      }}
+                      style={{
+                        paddingHorizontal: 8,
+                        paddingVertical: 2,
+                        borderRadius: 999,
+                        borderWidth: 1,
+                        borderColor: colors.primary,
+                      }}
+                    >
+                      <Text style={textStyle('label-sm', lang, colors.primary)}>+ Restock</Text>
+                    </Pressable>
+                  </View>
                 ) : null}
               </View>
               <Pressable onPress={() => openEditProduct(p)} style={styles.iconBtn}>
@@ -745,6 +787,60 @@ export default function AdminProductsSection({
       />
         </>
       )}
+
+      {/* Quick Restock Modal */}
+      <Modal
+        visible={Boolean(restockProduct)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRestockProduct(null)}
+      >
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: colors['surface-container-lowest'], borderRadius: 16, padding: 20, gap: 12 }}>
+            <Text style={textStyle('title-lg', lang, colors['on-surface'])}>
+              Restock {restockProduct?.name}
+            </Text>
+            <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+              Current: {restockProduct?.stockQty ?? 0}{' '}
+              {restockProduct ? UNIT_LABELS[restockProduct.unit] : ''}
+            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {[1, 5, 10, 20].map((n) => (
+                <Pressable
+                  key={n}
+                  disabled={restocking}
+                  onPress={() => void handleConfirmRestock(n)}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    backgroundColor: colors['secondary-container'],
+                  }}
+                >
+                  <Text style={textStyle('label-sm', lang, colors['on-secondary-container'])}>
+                    +{n} {restockProduct ? UNIT_LABELS[restockProduct.unit] : ''}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <TextField
+              label="Or add custom qty"
+              value={restockQty}
+              onChangeText={setRestockQty}
+              keyboardType="decimal-pad"
+            />
+            <View style={styles.splitRow}>
+              <PrimaryButton label="Cancel" variant="outline" onPress={() => setRestockProduct(null)} style={{ flex: 1 }} />
+              <PrimaryButton
+                label="Add Stock"
+                loading={restocking}
+                onPress={() => void handleConfirmRestock(Number(restockQty))}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Add / Edit Product Modal */}
       <Modal visible={productModalOpen} transparent animationType="slide" onRequestClose={() => setProductModalOpen(false)}>

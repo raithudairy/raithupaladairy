@@ -16,7 +16,6 @@ import {
   type WorkerPaymentDTO,
 } from '@raithupaladairy/shared';
 import AdminLayout from '../components/AdminLayout';
-import DeliveryCollectionsCard from '../components/DeliveryCollectionsCard';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
 
@@ -322,10 +321,6 @@ export default function AdminDeliveryPersonDetailPage() {
             )}
           </section>
         </div>
-
-        {workerId && (
-          <DeliveryCollectionsCard mode="admin" month={month} deliveryPersonId={workerId} />
-        )}
       </main>
 
       {payModalOpen && (

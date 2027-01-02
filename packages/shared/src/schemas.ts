@@ -2013,59 +2013,6 @@ export interface DayBookResponse {
 }
 
 // ============================================================================
-// Delivery Person Cash Handover / Collections
-// ============================================================================
-
-export const DELIVERY_COLLECTION_STATUSES = ['pending', 'settled', 'rejected'] as const;
-export type DeliveryCollectionStatus = (typeof DELIVERY_COLLECTION_STATUSES)[number];
-
-export const createDeliveryCollectionSchema = z.object({
-  customerId: objectIdSchema,
-  amountPaise: z
-    .number(requiredError('Amount is required'))
-    .int('Amount must be in integer paise')
-    .min(1, 'Amount must be greater than zero')
-    .max(100_000_000, 'Amount is too large'),
-  method: z.enum(SHOP_PAYMENT_METHODS),
-  paidOn: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD'),
-  note: z.string().trim().max(300).nullable().optional(),
-});
-export type CreateDeliveryCollectionInput = z.infer<typeof createDeliveryCollectionSchema>;
-
-export const settleDeliveryCollectionSchema = z.object({
-  action: z.enum(['settle', 'reject']),
-  note: z.string().trim().max(300).nullable().optional(),
-});
-export type SettleDeliveryCollectionInput = z.infer<typeof settleDeliveryCollectionSchema>;
-
-export interface DeliveryCollectionDTO {
-  id: string;
-  deliveryPersonId: string;
-  deliveryPersonName: string;
-  customerId: string;
-  customerName: string;
-  customerCode: string | null;
-  amountPaise: number;
-  method: ShopPaymentMethod;
-  paidOn: string;
-  month: string;
-  note: string | null;
-  status: DeliveryCollectionStatus;
-  settledAt: string | null;
-  settledByName: string | null;
-  customerPaymentId: string | null;
-  createdAt: string;
-}
-
-export interface DeliveryCollectionsResponse {
-  pendingCashPaise: number;
-  pendingUpiPaise: number;
-  pendingCount: number;
-  settledThisMonthPaise: number;
-  items: DeliveryCollectionDTO[];
-}
-
-// ============================================================================
 // 6-Month Profit Trend & Recurring Expense Templates
 // ============================================================================
 

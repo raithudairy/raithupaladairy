@@ -206,6 +206,37 @@ export default function AddMilkCalendarModal({
                 </Pressable>
               </View>
 
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                <Pressable
+                  onPress={() => {
+                    const avail = cells
+                      .filter((c) => c.date && !c.isFuture && !takenMap.has(c.date))
+                      .map((c) => c.date!);
+                    setSelectedDates(avail);
+                  }}
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors['secondary-container'] }}
+                >
+                  <Text style={textStyle('label-sm', lang, colors['on-secondary-container'])}>All Past Days</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    const avail = cells
+                      .filter((c) => c.date && !c.isFuture && !takenMap.has(c.date))
+                      .map((c) => c.date!);
+                    setSelectedDates(avail.filter((_, idx) => idx % 2 === 0));
+                  }}
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors['secondary-container'] }}
+                >
+                  <Text style={textStyle('label-sm', lang, colors['on-secondary-container'])}>Alternate Days</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setSelectedDates([])}
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors['surface-container'], borderWidth: 1, borderColor: colors['outline-variant'] }}
+                >
+                  <Text style={textStyle('label-sm', lang, colors.error)}>Clear</Text>
+                </Pressable>
+              </View>
+
               <View style={styles.weekRow}>
                 {WEEKDAYS.map((w) => (
                   <Text

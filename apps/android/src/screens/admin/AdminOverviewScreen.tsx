@@ -16,6 +16,7 @@ import {
 import AppHeader from '../../components/AppHeader';
 import DayBookCard from '../../components/DayBookCard';
 import ProfitTrendCard from '../../components/ProfitTrendCard';
+import ReminderQueueModal from '../../components/ReminderQueueModal';
 import {
   Card,
   EmptyState,
@@ -39,6 +40,7 @@ export default function AdminOverviewScreen() {
   const [month, setMonth] = useState(getIstMonth());
   const [data, setData] = useState<AdminOverviewResponse | null>(null);
   const [milkExpanded, setMilkExpanded] = useState(false);
+  const [reminderQueueOpen, setReminderQueueOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +85,76 @@ export default function AdminOverviewScreen() {
       >
         <View style={{ alignSelf: 'flex-start' }}>
           <MonthSelector month={month} onChange={setMonth} />
+        </View>
+
+        {/* 4-Button Quick-Action Grid */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Pressable
+            onPress={() => (navigation as unknown as { navigate: (name: string) => void }).navigate('People')}
+            style={{
+              flexBasis: '48%',
+              flexGrow: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: colors['success-container'],
+            }}
+          >
+            <MaterialIcons name="water-drop" size={20} color={colors['on-success-container']} />
+            <Text style={textStyle('label-md', lang, colors['on-success-container'])}>+ Shop Milk</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => (navigation as unknown as { navigate: (name: string) => void }).navigate('People')}
+            style={{
+              flexBasis: '48%',
+              flexGrow: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: colors['secondary-container'],
+            }}
+          >
+            <MaterialIcons name="shopping-bag" size={20} color={colors['on-secondary-container']} />
+            <Text style={textStyle('label-md', lang, colors['on-secondary-container'])}>+ Products</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => (navigation as unknown as { navigate: (name: string) => void }).navigate('Expenses')}
+            style={{
+              flexBasis: '48%',
+              flexGrow: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: colors['warning-container'],
+            }}
+          >
+            <MaterialIcons name="account-balance-wallet" size={20} color={colors['on-warning-container']} />
+            <Text style={textStyle('label-md', lang, colors['on-warning-container'])}>+ Expense</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setReminderQueueOpen(true)}
+            style={{
+              flexBasis: '48%',
+              flexGrow: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              padding: 12,
+              borderRadius: 12,
+              backgroundColor: colors['error-container'],
+            }}
+          >
+            <MaterialIcons name="chat" size={20} color={colors['on-error-container']} />
+            <Text style={textStyle('label-md', lang, colors['on-error-container'])}>
+              Reminders ({data?.needsAttention.highBalanceCustomers.length ?? 0})
+            </Text>
+          </Pressable>
         </View>
 
         {error ? (
@@ -367,10 +439,27 @@ export default function AdminOverviewScreen() {
 
         {/* Needs Attention (high-balance customers; grazing deferred -> 0) */}
         <Card style={{ padding: 0, gap: 0, overflow: 'hidden' }}>
-          <View style={styles.sectionHeader}>
+          <View style={[styles.sectionHeader, styles.rowBetween]}>
             <Text style={textStyle('title-md', lang, colors['on-surface'])}>
               {t('needsAttentionTitle')}
             </Text>
+            {(data?.needsAttention.highBalanceCustomers.length ?? 0) > 0 ? (
+              <Pressable
+                onPress={() => setReminderQueueOpen(true)}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                  backgroundColor: colors.primary,
+                }}
+              >
+                <MaterialIcons name="chat" size={14} color={colors['on-primary']} />
+                <Text style={textStyle('label-sm', lang, colors['on-primary'])}>Queue</Text>
+              </Pressable>
+            ) : null}
           </View>
           {(data?.needsAttention.highBalanceCustomers.length ?? 0) === 0 ? (
             <EmptyState
@@ -484,6 +573,11 @@ export default function AdminOverviewScreen() {
         <DayBookCard />
         <ProfitTrendCard month={month} />
       </ScrollScreen>
+      <ReminderQueueModal
+        visible={reminderQueueOpen}
+        customers={data?.needsAttention.highBalanceCustomers ?? []}
+        onClose={() => setReminderQueueOpen(false)}
+      />
     </View>
   );
 }

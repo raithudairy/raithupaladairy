@@ -63,6 +63,7 @@ export default function AdminExpensesPage() {
     : null;
 
   const [month, setMonth] = useState(getIstMonth());
+  const [searchQuery, setSearchQuery] = useState('');
   const [data, setData] = useState<ExpensesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -275,6 +276,23 @@ export default function AdminExpensesPage() {
                         {bucket.monthCount} {t('expenseEntriesSuffix')} · {t('farmerSupplyTodayBtn')}:{' '}
                         {formatInr(bucket.todayAmountPaise)}
                       </span>
+                      {(() => {
+                        const totalM = data?.monthTotalPaise ?? 0;
+                        const pct = totalM > 0 ? Math.round((bucket.monthAmountPaise / totalM) * 100) : 0;
+                        return (
+                          <div className="mt-2 flex flex-col gap-1">
+                            <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-primary transition-all duration-300"
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="font-label text-[11px] text-on-surface-variant tabular-nums">
+                              {pct}% of month
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </button>
                 );
@@ -422,13 +440,22 @@ export default function AdminExpensesPage() {
 
             {/* Recent expenses list */}
             <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
-              <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
+              <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-headline text-title-md text-on-surface">
                   {t('expenseRecentTitle')}
                 </h2>
-                <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                  {data?.total ?? 0} {t('expenseEntriesSuffix')}
-                </span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search title or note..."
+                    className="min-h-[36px] w-48 sm:w-56 px-3 rounded-md border border-outline-variant bg-surface-container-low text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                  <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                    {data?.total ?? 0} {t('expenseEntriesSuffix')}
+                  </span>
+                </div>
               </header>
 
               {loading ? (
@@ -443,7 +470,16 @@ export default function AdminExpensesPage() {
                 </div>
               ) : (
                 <ul className="divide-y divide-outline-variant">
-                  {data.items.map((exp) => (
+                  {data.items
+                    .filter((exp) => {
+                      const q = searchQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        exp.title.toLowerCase().includes(q) ||
+                        (exp.description ?? '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((exp) => (
                     <li
                       key={exp.id}
                       className="px-gutter-md lg:px-gutter-lg py-gutter-md flex items-start justify-between gap-gutter-sm"

@@ -12,6 +12,7 @@ import {
 import AdminLayout from '../components/AdminLayout';
 import DayBookCard from '../components/DayBookCard';
 import ProfitTrendCard from '../components/ProfitTrendCard';
+import ReminderQueueModal from '../components/ReminderQueueModal';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, apiFetch, downloadAuthorizedFile } from '../lib/api';
@@ -24,6 +25,7 @@ export default function AdminOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [milkExpanded, setMilkExpanded] = useState(true);
+  const [reminderQueueOpen, setReminderQueueOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,6 +67,52 @@ export default function AdminOverviewPage() {
             </button>
           </div>
         )}
+
+        {/* 4-Button Quick-Action Grid */}
+        <section
+          className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-sm"
+          aria-label="Quick actions"
+        >
+          <Link
+            to="/admin/people?section=shop"
+            className="rounded-lg p-3.5 bg-success-container/70 border border-primary/20 shadow-sm hover:shadow-md hover:border-primary transition-all flex items-center gap-3"
+          >
+            <span className="w-10 h-10 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">water_drop</span>
+            </span>
+            <span className="font-label text-label-md text-on-surface">+ Shop Milk</span>
+          </Link>
+          <Link
+            to="/admin/people?section=shop&tab=products"
+            className="rounded-lg p-3.5 bg-secondary-container/70 border border-outline-variant shadow-sm hover:shadow-md hover:border-primary transition-all flex items-center gap-3"
+          >
+            <span className="w-10 h-10 rounded-md bg-on-secondary-container text-surface flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">shopping_bag</span>
+            </span>
+            <span className="font-label text-label-md text-on-surface">+ Product Sale</span>
+          </Link>
+          <Link
+            to="/admin/expenses"
+            className="rounded-lg p-3.5 bg-warning-container/60 border border-outline-variant shadow-sm hover:shadow-md hover:border-primary transition-all flex items-center gap-3"
+          >
+            <span className="w-10 h-10 rounded-md bg-on-warning-container text-surface flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">account_balance_wallet</span>
+            </span>
+            <span className="font-label text-label-md text-on-surface">+ Expense</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setReminderQueueOpen(true)}
+            className="rounded-lg p-3.5 bg-error-container/50 border border-outline-variant shadow-sm hover:shadow-md hover:border-primary transition-all flex items-center gap-3 text-left"
+          >
+            <span className="w-10 h-10 rounded-md bg-error text-on-error flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">chat</span>
+            </span>
+            <span className="font-label text-label-md text-on-surface">
+              Reminders ({overview?.needsAttention.highBalanceCustomers.length ?? 0})
+            </span>
+          </button>
+        </section>
 
         {/* Top Summary Row (matches docs/design/admin_overview/code.html) */}
         <section
@@ -619,11 +667,23 @@ export default function AdminOverviewPage() {
 
         {/* Needs Attention */}
         <article className="bg-surface-container-lowest rounded-lg p-gutter-lg border border-outline-variant shadow-sm flex flex-col gap-gutter-md">
-          <header className="flex items-center justify-between">
+          <header className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-headline text-title-lg text-on-surface">{t('needsAttentionTitle')}</h2>
-            <span className="px-3 py-1 rounded-full bg-error-container text-on-error-container font-label text-label-sm tabular-nums">
-              {overview?.needsAttention.highBalanceCustomers.length ?? 0} {t('itemsSuffix')}
-            </span>
+            <div className="flex items-center gap-2">
+              {(overview?.needsAttention.highBalanceCustomers.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setReminderQueueOpen(true)}
+                  className="inline-flex items-center gap-1 min-h-[34px] px-3 rounded-full bg-primary text-on-primary font-label text-label-sm hover:opacity-95"
+                >
+                  <span className="material-symbols-outlined text-body-lg" aria-hidden="true">chat</span>
+                  <span>Send Queue</span>
+                </button>
+              )}
+              <span className="px-3 py-1 rounded-full bg-error-container text-on-error-container font-label text-label-sm tabular-nums">
+                {overview?.needsAttention.highBalanceCustomers.length ?? 0} {t('itemsSuffix')}
+              </span>
+            </div>
           </header>
 
           {(overview?.needsAttention.highBalanceCustomers.length ?? 0) === 0 ? (
@@ -717,6 +777,13 @@ export default function AdminOverviewPage() {
         <DayBookCard />
         <ProfitTrendCard month={month} />
       </main>
+
+      {reminderQueueOpen && (
+        <ReminderQueueModal
+          customers={overview?.needsAttention.highBalanceCustomers ?? []}
+          onClose={() => setReminderQueueOpen(false)}
+        />
+      )}
     </AdminLayout>
   );
 }

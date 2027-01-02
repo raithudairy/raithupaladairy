@@ -63,6 +63,24 @@ export default function DayBookCard() {
   const [actualRupees, setActualRupees] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [history, setHistory] = useState<
+    Array<{ date: string; expectedCashPaise: number; actualCashPaise: number; variancePaise: number }>
+  >([]);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = await apiFetch<{
+        items: Array<{ date: string; expectedCashPaise: number; actualCashPaise: number; variancePaise: number }>;
+      }>('/admin/day-book/history');
+      setHistory(res.items);
+    } catch {
+      // silent
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -106,6 +124,7 @@ export default function DayBookCard() {
       setData(res);
       setShowForm(false);
       showToast('Day cash closing saved', 'success');
+      void loadHistory();
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'Could not save closing', 'error');
     } finally {
@@ -266,6 +285,46 @@ export default function DayBookCard() {
             </View>
           )}
         </>
+      ) : null}
+
+      {history.length > 0 ? (
+        <View style={{ paddingTop: 8, borderTopWidth: 1, borderTopColor: colors['outline-variant'], gap: 6 }}>
+          <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+            Last 7 Days Closing History
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {history.map((h) => {
+              const bg =
+                h.variancePaise === 0
+                  ? colors['success-container']
+                  : h.variancePaise > 0
+                    ? colors['secondary-container']
+                    : colors['error-container'];
+              const fg =
+                h.variancePaise === 0
+                  ? colors['on-success-container']
+                  : h.variancePaise > 0
+                    ? colors['on-secondary-container']
+                    : colors['on-error-container'];
+              return (
+                <Pressable
+                  key={h.date}
+                  onPress={() => setDate(h.date)}
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: bg }}
+                >
+                  <Text style={textStyle('label-sm', lang, fg)}>
+                    {formatBusinessDate(h.date)} ·{' '}
+                    {h.variancePaise === 0
+                      ? '✓ Exact'
+                      : h.variancePaise > 0
+                        ? `+${formatInr(h.variancePaise)}`
+                        : `-${formatInr(Math.abs(h.variancePaise))}`}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
       ) : null}
     </Card>
   );

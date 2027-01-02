@@ -812,6 +812,33 @@ adminOverviewRouter.put(
   },
 );
 
+// GET /admin/day-book/history — Last 7 saved cash closings
+adminOverviewRouter.get(
+  '/admin/day-book/history',
+  requireAuth,
+  requireRole('admin'),
+  async (_req, res, next) => {
+    try {
+      const docs = await DayClosingModel.find({})
+        .sort({ date: -1 })
+        .limit(7)
+        .lean<
+          {
+            date: string;
+            expectedCashPaise: number;
+            actualCashPaise: number;
+            variancePaise: number;
+            note: string | null;
+          }[]
+        >()
+        .exec();
+      res.status(200).json({ items: docs });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 // GET /admin/profit-trend?month=YYYY-MM — 6-month income vs outflow vs profit
 adminOverviewRouter.get(
   '/admin/profit-trend',

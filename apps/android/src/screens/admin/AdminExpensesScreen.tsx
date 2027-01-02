@@ -84,6 +84,7 @@ export default function AdminExpensesScreen() {
   const { showToast } = useToast();
 
   const [month, setMonth] = useState(getIstMonth());
+  const [searchQuery, setSearchQuery] = useState('');
   const [activePlace, setActivePlace] = useState<ExpenseCategory | null>(null);
   const [data, setData] = useState<ExpensesResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -307,6 +308,20 @@ export default function AdminExpensesScreen() {
                     <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
                       {bucket.monthCount} {t('expenseEntriesSuffix')}
                     </Text>
+                    {(() => {
+                      const totalM = data?.monthTotalPaise ?? 0;
+                      const pct = totalM > 0 ? Math.round((bucket.monthAmountPaise / totalM) * 100) : 0;
+                      return (
+                        <View style={{ gap: 2, marginTop: 4 }}>
+                          <View style={{ height: 5, borderRadius: 999, backgroundColor: colors['surface-container'], overflow: 'hidden' }}>
+                            <View style={{ height: '100%', width: `${pct}%`, backgroundColor: meta.fgColor, borderRadius: 999 }} />
+                          </View>
+                          <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                            {pct}% of month
+                          </Text>
+                        </View>
+                      );
+                    })()}
                   </Pressable>
                 );
               })}
@@ -427,6 +442,12 @@ export default function AdminExpensesScreen() {
             <Text style={textStyle('title-md', lang, colors['on-surface'])}>
               {t('expenseRecentTitle')} ({data?.total ?? 0})
             </Text>
+            <TextField
+              label="Search"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search title or note..."
+            />
 
             {loading ? (
               <Card>
@@ -439,7 +460,16 @@ export default function AdminExpensesScreen() {
                 <EmptyState icon="account-balance-wallet" title={t('expenseNoEntries')} />
               </Card>
             ) : (
-              data.items.map((exp) => (
+              data.items
+                .filter((exp) => {
+                  const q = searchQuery.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    exp.title.toLowerCase().includes(q) ||
+                    (exp.description ?? '').toLowerCase().includes(q)
+                  );
+                })
+                .map((exp) => (
                 <Card key={exp.id}>
                   <View style={styles.rowBetween}>
                     <View style={{ flex: 1, gap: 2 }}>

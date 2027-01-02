@@ -48,6 +48,24 @@ export default function DayBookCard() {
   const [actualCashRupees, setActualCashRupees] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [history, setHistory] = useState<
+    Array<{ date: string; expectedCashPaise: number; actualCashPaise: number; variancePaise: number }>
+  >([]);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = await apiFetch<{
+        items: Array<{ date: string; expectedCashPaise: number; actualCashPaise: number; variancePaise: number }>;
+      }>('/admin/day-book/history');
+      setHistory(res.items);
+    } catch {
+      // silent
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHistory();
+  }, [loadHistory]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,6 +111,7 @@ export default function DayBookCard() {
       setData(res);
       setShowCloseForm(false);
       showToast('Day cash closing saved', 'success');
+      void loadHistory();
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'Could not save day closing', 'error');
     } finally {
@@ -339,6 +358,39 @@ export default function DayBookCard() {
           )}
         </>
       ) : null}
+
+      {history.length > 0 && (
+        <div className="pt-2 border-t border-outline-variant/60 flex flex-col gap-2">
+          <h3 className="font-label text-label-sm text-on-surface-variant">
+            Last 7 Days Closing History
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            {history.map((h) => {
+              const badgeCls =
+                h.variancePaise === 0
+                  ? 'bg-success-container text-on-success-container'
+                  : h.variancePaise > 0
+                    ? 'bg-secondary-container text-on-secondary-container'
+                    : 'bg-error-container text-on-error-container';
+              return (
+                <button
+                  key={h.date}
+                  type="button"
+                  onClick={() => setDate(h.date)}
+                  className={`px-3 py-1.5 rounded-full font-label text-label-sm tabular-nums ${badgeCls} hover:opacity-90`}
+                >
+                  {formatBusinessDate(h.date)} ·{' '}
+                  {h.variancePaise === 0
+                    ? '✓ Exact'
+                    : h.variancePaise > 0
+                      ? `+${formatInr(h.variancePaise)}`
+                      : `-${formatInr(Math.abs(h.variancePaise))}`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </article>
   );
 }

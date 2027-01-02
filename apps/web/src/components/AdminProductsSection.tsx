@@ -108,6 +108,33 @@ export default function AdminProductsSection({ month }: { month: string }) {
   const [deleteTarget, setDeleteTarget] = useState<ProductSaleDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Quick restock modal
+  const [restockProduct, setRestockProduct] = useState<ProductDTO | null>(null);
+  const [restockQty, setRestockQty] = useState('5');
+  const [restocking, setRestocking] = useState(false);
+
+  const handleConfirmRestock = async (addAmount: number) => {
+    if (!restockProduct || !Number.isFinite(addAmount) || addAmount <= 0) {
+      showToast('Enter a valid quantity to add', 'error');
+      return;
+    }
+    setRestocking(true);
+    try {
+      const nextStock = Number(((restockProduct.stockQty ?? 0) + addAmount).toFixed(4));
+      await apiFetch(`/admin/products/${restockProduct.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ stockQty: nextStock }),
+      });
+      showToast(`Restocked ${restockProduct.name}: now ${nextStock} ${UNIT_LABELS[restockProduct.unit]}`, 'success');
+      setRestockProduct(null);
+      await loadAll();
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Could not restock', 'error');
+    } finally {
+      setRestocking(false);
+    }
+  };
+
   // Calendar day-detail view
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [dayItems, setDayItems] = useState<ProductSaleDTO[]>([]);
@@ -608,16 +635,28 @@ export default function AdminProductsSection({ month }: { month: string }) {
                     {formatInr(p.pricePaisePerUnit)} / {UNIT_LABELS[p.unit]}
                   </p>
                   {p.trackStock && (
-                    <span
-                      className={`inline-block mt-1 px-2 py-0.5 rounded-full font-label text-label-sm tabular-nums ${
-                        (p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0)
-                          ? 'bg-warning-container text-on-warning-container'
-                          : 'bg-success-container text-on-success-container'
-                      }`}
-                    >
-                      {(p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0) ? 'Low Stock: ' : 'Stock: '}
-                      {p.stockQty ?? 0} {UNIT_LABELS[p.unit]}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full font-label text-label-sm tabular-nums ${
+                          (p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0)
+                            ? 'bg-warning-container text-on-warning-container'
+                            : 'bg-success-container text-on-success-container'
+                        }`}
+                      >
+                        {(p.stockQty ?? 0) <= (p.lowStockThreshold ?? 0) ? '⚠ Low: ' : 'Stock: '}
+                        {p.stockQty ?? 0} {UNIT_LABELS[p.unit]}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRestockProduct(p);
+                          setRestockQty('5');
+                        }}
+                        className="px-2 py-0.5 rounded-full border border-primary text-primary font-label text-label-sm hover:bg-success-container"
+                      >
+                        + Restock
+                      </button>
+                    </div>
                   )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -809,6 +848,71 @@ export default function AdminProductsSection({ month }: { month: string }) {
         onSelectDate={(date) => setSelectedDate(date)}
       />
         </>
+      )}
+
+      {/* Quick Restock Modal */}
+      {restockProduct && (
+        <div
+          className="fixed inset-0 z-50 bg-scrim/50 flex items-center justify-center p-gutter-md"
+          onClick={() => setRestockProduct(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="w-full max-w-sm bg-surface-container-lowest rounded-xl border border-outline-variant shadow-lg p-gutter-lg flex flex-col gap-gutter-md"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 className="font-headline text-title-lg text-on-surface">
+                Restock {restockProduct.name}
+              </h3>
+              <p className="font-body text-label-sm text-on-surface-variant tabular-nums">
+                Current stock: {restockProduct.stockQty ?? 0} {UNIT_LABELS[restockProduct.unit]}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[1, 5, 10, 20].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  disabled={restocking}
+                  onClick={() => void handleConfirmRestock(n)}
+                  className="min-h-[38px] px-3 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-sm"
+                >
+                  +{n} {UNIT_LABELS[restockProduct.unit]}
+                </button>
+              ))}
+            </div>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-sm">Or add custom qty</span>
+              <input
+                type="number"
+                min="0.1"
+                step="0.1"
+                value={restockQty}
+                onChange={(e) => setRestockQty(e.target.value)}
+                className="min-h-[42px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest tabular-nums"
+              />
+            </label>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRestockProduct(null)}
+                className="min-h-[42px] px-4 rounded-md border border-outline-variant font-label text-label-md"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={restocking}
+                onClick={() => void handleConfirmRestock(Number(restockQty))}
+                className="min-h-[42px] px-4 rounded-md bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+              >
+                {restocking ? 'Saving...' : 'Add Stock'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Add / Edit Product Modal */}

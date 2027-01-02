@@ -24,7 +24,6 @@ import {
   type WorkerPaymentsResponse,
 } from '@raithupaladairy/shared';
 import NotificationBell from '../components/NotificationBell';
-import DeliveryCollectionsCard from '../components/DeliveryCollectionsCard';
 import { PaymentStatusChip } from '../components/PaymentStatusChip';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -103,6 +102,7 @@ export default function DeliveryDashboardPage() {
   const [routeFilter, setRouteFilter] = useState<DeliveryRouteFilter>(() =>
     getDefaultRouteFilter(),
   );
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [quantityMl, setQuantityMl] = useState<number>(0);
   const [selectedCustomer, setSelectedCustomer] = useState<DeliveryCustomerOverviewDTO | null>(
     null,
@@ -790,9 +790,25 @@ export default function DeliveryDashboardPage() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
-                  <h2 className="font-headline text-title-lg text-on-surface">
-                    {t('activeCustomers')} ({overview?.total ?? 0})
-                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-headline text-title-lg text-on-surface">
+                      {t('activeCustomers')} ({overview?.total ?? 0})
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setPendingOnly((v) => !v)}
+                      className={`inline-flex items-center gap-1 min-h-[34px] px-3 rounded-full border font-label text-label-sm transition-colors ${
+                        pendingOnly
+                          ? 'bg-warning-container border-warning text-on-warning-container'
+                          : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:border-primary'
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
+                        {pendingOnly ? 'filter_alt' : 'hourglass_empty'}
+                      </span>
+                      <span>{pendingOnly ? 'Showing Pending Only' : 'Pending Only'}</span>
+                    </button>
+                  </div>
                   <input
                     type="search"
                     value={search}
@@ -804,6 +820,32 @@ export default function DeliveryDashboardPage() {
                     className="w-full sm:w-72 min-h-[44px] px-gutter-md rounded-md bg-surface-container-low border border-outline-variant text-body-md text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
+
+                {overview && overview.customers.length > 0 && (() => {
+                  const totalLoaded = overview.customers.length;
+                  const doneCount = overview.customers.filter((c) =>
+                    session === 'morning' ? c.todayMorningMl !== null : c.todayEveningMl !== null,
+                  ).length;
+                  const pendCount = totalLoaded - doneCount;
+                  const pct = totalLoaded > 0 ? Math.round((doneCount / totalLoaded) * 100) : 0;
+                  return (
+                    <div className="flex flex-col gap-1.5 bg-surface-container-low rounded-md p-3 border border-outline-variant/60">
+                      <div className="flex items-center justify-between text-label-sm font-label tabular-nums">
+                        <span className="text-on-success-container">✓ {doneCount} done</span>
+                        <span className="text-on-surface-variant">{pct}%</span>
+                        <span className={pendCount > 0 ? 'text-on-warning-container' : 'text-primary'}>
+                          ⏳ {pendCount} pending
+                        </span>
+                      </div>
+                      <div className="w-full h-2.5 rounded-full bg-surface-container overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-primary transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {loading && !overview ? (
                   <p className="font-body text-body-md text-on-surface-variant">
@@ -831,12 +873,29 @@ export default function DeliveryDashboardPage() {
                   </div>
                 ) : (
                   (() => {
+                    const visibleCustomers = pendingOnly
+                      ? overview!.customers.filter((c) =>
+                          session === 'morning' ? c.todayMorningMl === null : c.todayEveningMl === null,
+                        )
+                      : overview!.customers;
+                    if (visibleCustomers.length === 0) {
+                      return (
+                        <div className="rounded-md bg-success-container/50 p-gutter-lg text-center flex flex-col items-center gap-1">
+                          <span className="material-symbols-outlined text-headline-sm text-primary" aria-hidden="true">
+                            task_alt
+                          </span>
+                          <p className="font-label text-label-lg text-on-success-container">
+                            All caught up — no pending deliveries!
+                          </p>
+                        </div>
+                      );
+                    }
                     const groups: Array<{
                       key: string;
                       label: string;
                       items: DeliveryCustomerOverviewDTO[];
                     }> = [];
-                    for (const c of overview!.customers) {
+                    for (const c of visibleCustomers) {
                       const key = c.deliverySchedule ?? 'unassigned';
                       const label =
                         key === 'morning'
@@ -868,46 +927,60 @@ export default function DeliveryDashboardPage() {
                                 const sessionMl =
                                   session === 'morning' ? c.todayMorningMl : c.todayEveningMl;
                                 const alreadyDelivered = sessionMl !== null;
+                                const telHref = `tel:${c.phone.replace(/\s+/g, '')}`;
                                 return (
-                                  <button
+                                  <div
                                     key={c.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedCustomer(c);
-                                      setQuantityMl(0);
-                                      if (routeFilter === 'morning' || routeFilter === 'evening') {
-                                        setSession(routeFilter);
-                                      }
-                                    }}
-                                    className={`min-h-[64px] p-gutter-md rounded-md border flex items-center justify-between gap-gutter-sm text-left transition-colors ${
+                                    className={`min-h-[68px] p-gutter-md rounded-md border border-l-4 flex items-center justify-between gap-gutter-sm transition-colors ${
                                       alreadyDelivered
-                                        ? 'bg-surface-container-low border-outline-variant'
-                                        : 'bg-surface-container-lowest border-outline-variant hover:bg-surface-container hover:border-primary'
+                                        ? 'bg-surface-container-low border-outline-variant border-l-primary'
+                                        : 'bg-surface-container-lowest border-outline-variant border-l-warning hover:bg-surface-container hover:border-primary'
                                     }`}
                                   >
-                                    <div className="min-w-0">
-                                      <p className="font-headline text-title-md text-on-surface truncate flex items-center gap-1.5">
-                                        {c.customerCode && (
-                                          <span className="px-2 py-0.5 rounded-md bg-secondary-container text-on-secondary-container font-label text-label-sm tabular-nums shrink-0">
-                                            {c.customerCode}
-                                          </span>
-                                        )}
-                                        <span className="truncate">{c.name}</span>
-                                      </p>
-                                      <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                                        {formatIndianPhone(c.phone)} · {group.label}
-                                      </p>
-                                    </div>
-                                    {alreadyDelivered ? (
-                                      <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0 tabular-nums">
-                                        {formatLitres(sessionMl)} {t('savedLabel')}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedCustomer(c);
+                                        setQuantityMl(0);
+                                        if (routeFilter === 'morning' || routeFilter === 'evening') {
+                                          setSession(routeFilter);
+                                        }
+                                      }}
+                                      className="flex-1 min-w-0 text-left flex items-center justify-between gap-gutter-sm"
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="font-headline text-title-md text-on-surface truncate flex items-center gap-1.5">
+                                          {c.customerCode && (
+                                            <span className="px-2 py-0.5 rounded-md bg-secondary-container text-on-secondary-container font-label text-label-sm tabular-nums shrink-0">
+                                              {c.customerCode}
+                                            </span>
+                                          )}
+                                          <span className="truncate">{c.name}</span>
+                                        </p>
+                                        <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                                          {formatIndianPhone(c.phone)} · {group.label}
+                                        </p>
+                                      </div>
+                                      {alreadyDelivered ? (
+                                        <span className="px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0 tabular-nums">
+                                          ✓ {formatLitres(sessionMl)}
+                                        </span>
+                                      ) : (
+                                        <span className="px-3 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm shrink-0">
+                                          ⏳ {t('pendingLabel')}
+                                        </span>
+                                      )}
+                                    </button>
+                                    <a
+                                      href={telHref}
+                                      aria-label={`Call ${c.name}`}
+                                      className="w-10 h-10 rounded-full bg-success-container text-on-success-container flex items-center justify-center shrink-0 hover:opacity-90"
+                                    >
+                                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                                        call
                                       </span>
-                                    ) : (
-                                      <span className="px-3 py-1 rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">
-                                        {t('pendingLabel')}
-                                      </span>
-                                    )}
-                                  </button>
+                                    </a>
+                                  </div>
                                 );
                               })}
                             </div>
@@ -1086,8 +1159,6 @@ export default function DeliveryDashboardPage() {
 
           {/* PAYMENTS TAB */}
           {tab === 'payments' && (
-            <div className="flex flex-col gap-gutter-lg">
-            <DeliveryCollectionsCard mode="delivery" month={month} />
             <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
               <header className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
                 <div>
@@ -1141,7 +1212,6 @@ export default function DeliveryDashboardPage() {
                 </div>
               )}
             </section>
-            </div>
           )}
         </main>
       </div>
