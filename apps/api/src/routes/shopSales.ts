@@ -11,6 +11,7 @@ import {
   type CreateShopSaleInput,
   type MilkSession,
   type ShopSaleDTO,
+  type ShopSalesDaySummary,
   type ShopSalesPeriodSummary,
   type ShopSalesQuery,
   type ShopSalesResponse,
@@ -120,8 +121,8 @@ shopSalesRouter.get(
           .lean<Array<{ quantityMl: number; amountPaise: number; paymentMethod: 'cash' | 'upi' }>>()
           .exec(),
         ShopSaleModel.find({ month })
-          .select('quantityMl amountPaise paymentMethod')
-          .lean<Array<{ quantityMl: number; amountPaise: number; paymentMethod: 'cash' | 'upi' }>>()
+          .select('date quantityMl amountPaise paymentMethod')
+          .lean<Array<{ date: string; quantityMl: number; amountPaise: number; paymentMethod: 'cash' | 'upi' }>>()
           .exec(),
         ShopSaleModel.find(filter)
           .sort({ date: -1, createdAt: -1 })
@@ -138,12 +139,32 @@ shopSalesRouter.get(
       }
       const actorMap = await fetchActorNameMap(actorIds);
 
+      const byDayMap = new Map<string, ShopSalesDaySummary>();
+      for (const row of monthRows) {
+        const cur = byDayMap.get(row.date) ?? {
+          date: row.date,
+          totalMl: 0,
+          totalAmountPaise: 0,
+          cashPaise: 0,
+          upiPaise: 0,
+          entryCount: 0,
+        };
+        cur.totalMl += row.quantityMl;
+        cur.totalAmountPaise += row.amountPaise;
+        cur.entryCount += 1;
+        if (row.paymentMethod === 'cash') cur.cashPaise += row.amountPaise;
+        else cur.upiPaise += row.amountPaise;
+        byDayMap.set(row.date, cur);
+      }
+      const byDay = Array.from(byDayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+
       const response: ShopSalesResponse = {
         todayIst,
         month,
         pricePaisePerLitre,
         todaySummary: aggregateSummary(todayRows),
         monthSummary: aggregateSummary(monthRows),
+        byDay,
         items: pageDocs.map((d) => toShopSaleDto(d, actorMap)),
         total,
         page: q.page,

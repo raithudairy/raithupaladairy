@@ -17,6 +17,7 @@ import {
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, apiFetch } from '../lib/api';
+import ShopMonthCalendar from './ShopMonthCalendar';
 
 const UNIT_LABELS: Record<ProductUnit, string> = {
   kg: 'kg',
@@ -106,6 +107,33 @@ export default function AdminProductsSection({ month }: { month: string }) {
   // Delete confirmation
   const [deleteTarget, setDeleteTarget] = useState<ProductSaleDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Calendar day-detail view
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [dayItems, setDayItems] = useState<ProductSaleDTO[]>([]);
+  const [dayLoading, setDayLoading] = useState(false);
+
+  const loadDay = useCallback(async (dateStr: string) => {
+    setDayLoading(true);
+    try {
+      const res = await apiFetch<ProductSalesResponse>(
+        `/admin/product-sales?month=${encodeURIComponent(dateStr.slice(0, 7))}&date=${encodeURIComponent(dateStr)}&limit=100`,
+      );
+      setDayItems(res.items);
+    } catch {
+      setDayItems([]);
+    } finally {
+      setDayLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setSelectedDate(null);
+  }, [month]);
+
+  useEffect(() => {
+    if (selectedDate) void loadDay(selectedDate);
+  }, [selectedDate, loadDay]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -224,10 +252,23 @@ export default function AdminProductsSection({ month }: { month: string }) {
     }
   };
 
-  const openAddSale = () => {
+  const handleDeleteProduct = async (p: ProductDTO) => {
+    if (!window.confirm(`Permanently delete "${p.name}" from the catalog? Past sales will stay intact.`)) {
+      return;
+    }
+    try {
+      await apiFetch(`/admin/products/${p.id}`, { method: 'DELETE' });
+      showToast('Product deleted', 'success');
+      await loadAll();
+    } catch (err) {
+      showToast(err instanceof ApiError ? err.message : 'Could not delete product.', 'error');
+    }
+  };
+
+  const openAddSale = (defaultDate?: string) => {
     const firstId = activeProducts[0]?.id ?? products[0]?.id ?? '';
     setEditingSale(null);
-    setSaleDate(salesData?.todayIst ?? getIstDate());
+    setSaleDate(defaultDate ?? selectedDate ?? salesData?.todayIst ?? getIstDate());
     setPaymentMethod('cash');
     setDraftRows([{ productId: firstId, mode: 'qty', value: '', overridePrice: '' }]);
     setSaleError(null);
@@ -349,6 +390,7 @@ export default function AdminProductsSection({ month }: { month: string }) {
       }
       setSaleModalOpen(false);
       await loadAll();
+      if (selectedDate) await loadDay(selectedDate);
     } catch (err) {
       setSaleError(err instanceof ApiError ? err.message : 'Could not save sale.');
     } finally {
@@ -364,6 +406,7 @@ export default function AdminProductsSection({ month }: { month: string }) {
       setDeleteTarget(null);
       showToast(t('productSaleDeletedMsg'));
       await loadAll();
+      if (selectedDate) await loadDay(selectedDate);
     } catch (err) {
       showToast(err instanceof ApiError ? err.message : 'Could not delete sale.', 'error');
       setDeleteTarget(null);
@@ -377,8 +420,135 @@ export default function AdminProductsSection({ month }: { month: string }) {
     0,
   );
 
+  const dayByDate = new Map((salesData?.byDay ?? []).map((d) => [d.date, d]));
+  const selectedDayCashPaise = dayItems.filter((s) => s.paymentMethod === 'cash').reduce((sum, s) => sum + s.totalAmountPaise, 0);
+  const selectedDayUpiPaise = dayItems.filter((s) => s.paymentMethod === 'upi').reduce((sum, s) => sum + s.totalAmountPaise, 0);
+  const selectedDayByProduct = (() => {
+    const map = new Map<string, { name: string; unit: ProductUnit; qty: number; amountPaise: number }>();
+    for (const sale of dayItems) {
+      for (const it of sale.items) {
+        const cur = map.get(it.productId) ?? { name: it.productName, unit: it.unit, qty: 0, amountPaise: 0 };
+        cur.qty = Number((cur.qty + it.quantity).toFixed(4));
+        cur.amountPaise += it.amountPaise;
+        map.set(it.productId, cur);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.amountPaise - a.amountPaise);
+  })();
+
   return (
     <div className="flex flex-col gap-gutter-md lg:gap-gutter-lg">
+      {selectedDate ? (
+        <div className="flex flex-col gap-gutter-md">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => setSelectedDate(null)}
+                className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface hover:border-primary"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+                <span>Back</span>
+              </button>
+              <div>
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  Product Sales · {formatBusinessDate(selectedDate)}
+                </h2>
+                <p className="font-body text-label-sm text-on-surface-variant">
+                  {dayItems.length} {dayItems.length === 1 ? 'bill' : 'bills'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={activeProducts.length === 0}
+              onClick={() => openAddSale(selectedDate)}
+              className="inline-flex items-center gap-1 min-h-[44px] px-4 rounded-md bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+              <span>{t('productSaleAddBtn')}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+            <div className="rounded-lg p-gutter-md bg-success-container/60 border border-outline-variant">
+              <p className="font-label text-label-sm text-on-surface-variant">Total</p>
+              <p className="font-headline text-headline-sm tabular-nums text-on-surface">
+                {formatInr(selectedDayCashPaise + selectedDayUpiPaise)}
+              </p>
+            </div>
+            <div className="rounded-lg p-gutter-md bg-surface-container-lowest border border-outline-variant">
+              <p className="font-label text-label-sm text-on-surface-variant">Cash</p>
+              <p className="font-headline text-headline-sm tabular-nums text-on-surface">
+                {formatInr(selectedDayCashPaise)}
+              </p>
+            </div>
+            <div className="rounded-lg p-gutter-md bg-surface-container-lowest border border-outline-variant">
+              <p className="font-label text-label-sm text-on-surface-variant">UPI</p>
+              <p className="font-headline text-headline-sm tabular-nums text-on-surface">
+                {formatInr(selectedDayUpiPaise)}
+              </p>
+            </div>
+          </div>
+
+          {selectedDayByProduct.length > 0 && (
+            <section className="bg-surface-container-lowest rounded-lg p-gutter-md border border-outline-variant">
+              <h3 className="font-label text-label-lg text-on-surface mb-2">By Product</h3>
+              <div className="flex flex-wrap gap-2">
+                {selectedDayByProduct.map((bp) => (
+                  <div key={bp.name} className="px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm tabular-nums">
+                    {bp.name}: {bp.qty} {UNIT_LABELS[bp.unit]} · {formatInr(bp.amountPaise)}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
+            {dayLoading ? (
+              <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">{t('commonLoading')}</p>
+            ) : dayItems.length === 0 ? (
+              <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
+                No product sales recorded on {formatBusinessDate(selectedDate)}.
+              </p>
+            ) : (
+              <ul className="divide-y divide-outline-variant">
+                {dayItems.map((sale) => (
+                  <li key={sale.id} className="p-gutter-md flex items-center justify-between gap-gutter-sm">
+                    <div className="min-w-0">
+                      <p className="font-label text-label-lg text-on-surface tabular-nums">
+                        {formatInr(sale.totalAmountPaise)} · {sale.paymentMethod.toUpperCase()}
+                      </p>
+                      <p className="font-body text-label-sm text-on-surface-variant">
+                        {sale.items.map((it) => `${it.productName} (${it.quantity} ${UNIT_LABELS[it.unit]})`).join(', ')} · {formatIstTime(sale.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditSale(sale)}
+                        aria-label={t('editBtn')}
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(sale)}
+                        aria-label={t('deleteBtn')}
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-error hover:bg-error-container/50"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      ) : (
+        <>
       {/* Top action bar */}
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <h2 className="font-headline text-title-lg text-on-surface">{t('shopTabProducts')}</h2>
@@ -396,7 +566,7 @@ export default function AdminProductsSection({ month }: { month: string }) {
           <button
             type="button"
             disabled={activeProducts.length === 0}
-            onClick={openAddSale}
+            onClick={() => openAddSale()}
             className="inline-flex items-center gap-1.5 min-h-[44px] px-5 rounded-md bg-primary text-on-primary font-label text-label-md shadow-sm disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
@@ -465,6 +635,14 @@ export default function AdminProductsSection({ month }: { month: string }) {
                     className="px-2 py-1 rounded-full text-label-sm font-label border border-outline-variant text-on-surface-variant hover:border-primary"
                   >
                     {p.isActive ? t('productHideBtn') : t('productShowBtn')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteProduct(p)}
+                    aria-label={t('deleteBtn')}
+                    className="w-8 h-8 rounded-full flex items-center justify-center text-error hover:bg-error-container/50"
+                  >
+                    <span className="material-symbols-outlined text-body-lg" aria-hidden="true">delete</span>
                   </button>
                 </div>
               </div>
@@ -614,6 +792,24 @@ export default function AdminProductsSection({ month }: { month: string }) {
           </ul>
         )}
       </section>
+
+      <ShopMonthCalendar
+        month={month}
+        todayIst={salesData?.todayIst ?? getIstDate()}
+        title="Monthly Product Sales Calendar"
+        getDayMeta={(date) => {
+          const d = dayByDate.get(date);
+          if (!d || d.billCount === 0) return { primary: '', hasData: false };
+          return {
+            primary: formatInr(d.totalAmountPaise),
+            secondary: `${d.billCount} ${d.billCount === 1 ? 'bill' : 'bills'}`,
+            hasData: true,
+          };
+        }}
+        onSelectDate={(date) => setSelectedDate(date)}
+      />
+        </>
+      )}
 
       {/* Add / Edit Product Modal */}
       {productModalOpen && (

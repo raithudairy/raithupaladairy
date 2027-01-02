@@ -16,6 +16,7 @@ import {
 } from '@raithupaladairy/shared';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiError, apiFetch } from '../lib/api';
+import ShopMonthCalendar from './ShopMonthCalendar';
 
 const QTY_CHIPS = [
   { label: '+ ¼ L', ml: 250 },
@@ -60,6 +61,33 @@ export default function AdminShopSalesSection({ month, onToast }: AdminShopSales
   const [deleteTarget, setDeleteTarget] = useState<ShopSaleDTO | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Calendar day-detail view
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [dayItems, setDayItems] = useState<ShopSaleDTO[]>([]);
+  const [dayLoading, setDayLoading] = useState(false);
+
+  const loadDay = useCallback(async (dateStr: string) => {
+    setDayLoading(true);
+    try {
+      const res = await apiFetch<ShopSalesResponse>(
+        `/admin/shop-sales?month=${encodeURIComponent(dateStr.slice(0, 7))}&date=${encodeURIComponent(dateStr)}&limit=100`,
+      );
+      setDayItems(res.items);
+    } catch {
+      setDayItems([]);
+    } finally {
+      setDayLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setSelectedDate(null);
+  }, [month]);
+
+  useEffect(() => {
+    if (selectedDate) void loadDay(selectedDate);
+  }, [selectedDate, loadDay]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
@@ -79,11 +107,11 @@ export default function AdminShopSalesSection({ month, onToast }: AdminShopSales
     void load();
   }, [load]);
 
-  const openAdd = () => {
+  const openAdd = (defaultDate?: string) => {
     setEditing(null);
     setQuantityMl(0);
     setPaymentMethod('cash');
-    setSaleDate(data?.todayIst ?? getIstDate());
+    setSaleDate(defaultDate ?? selectedDate ?? data?.todayIst ?? getIstDate());
     setSaleSession(getDefaultSession());
     setFormError(null);
     setModalOpen(true);
@@ -134,6 +162,7 @@ export default function AdminShopSalesSection({ month, onToast }: AdminShopSales
       }
       setModalOpen(false);
       await load();
+      if (selectedDate) await loadDay(selectedDate);
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : 'Could not save shop sale.');
     } finally {
@@ -149,6 +178,7 @@ export default function AdminShopSalesSection({ month, onToast }: AdminShopSales
       setDeleteTarget(null);
       onToast(t('shopSaleDeletedMsg'));
       await load();
+      if (selectedDate) await loadDay(selectedDate);
     } catch (err) {
       setLoadError(err instanceof ApiError ? err.message : 'Could not delete shop sale.');
       setDeleteTarget(null);
@@ -163,8 +193,114 @@ export default function AdminShopSalesSection({ month, onToast }: AdminShopSales
       ? computeMilkAmountPaise(quantityMl, activePrice)
       : 0;
 
+  const dayByDate = new Map((data?.byDay ?? []).map((d) => [d.date, d]));
+  const selectedDayMeta = selectedDate ? dayByDate.get(selectedDate) : null;
+  const selectedDayTotalMl = dayItems.reduce((s, x) => s + x.quantityMl, 0);
+  const selectedDayCashPaise = dayItems.filter((x) => x.paymentMethod === 'cash').reduce((s, x) => s + x.amountPaise, 0);
+  const selectedDayUpiPaise = dayItems.filter((x) => x.paymentMethod === 'upi').reduce((s, x) => s + x.amountPaise, 0);
+
   return (
     <div className="flex flex-col gap-gutter-md lg:gap-gutter-lg">
+      {selectedDate ? (
+        <div className="flex flex-col gap-gutter-md">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div className="flex items-center gap-gutter-sm">
+              <button
+                type="button"
+                onClick={() => setSelectedDate(null)}
+                className="inline-flex items-center gap-1 min-h-[40px] px-3 rounded-md border border-outline-variant bg-surface-container-lowest font-label text-label-md text-on-surface hover:border-primary"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+                <span>Back</span>
+              </button>
+              <div>
+                <h2 className="font-headline text-title-lg text-on-surface">
+                  Milk Sales · {formatBusinessDate(selectedDate)}
+                </h2>
+                <p className="font-body text-label-sm text-on-surface-variant">
+                  {dayItems.length} {dayItems.length === 1 ? 'entry' : 'entries'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openAdd(selectedDate)}
+              disabled={data?.pricePaisePerLitre === null}
+              className="inline-flex items-center gap-1 min-h-[44px] px-4 rounded-md bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+              <span>{t('shopAddMilkBtn')}</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+            <div className="rounded-lg p-gutter-md bg-success-container/60 border border-outline-variant">
+              <p className="font-label text-label-sm text-on-surface-variant">Total</p>
+              <p className="font-headline text-headline-sm tabular-nums text-on-surface">
+                {formatLitres(selectedDayMeta?.totalMl ?? selectedDayTotalMl)} ·{' '}
+                {formatInr(selectedDayCashPaise + selectedDayUpiPaise)}
+              </p>
+            </div>
+            <div className="rounded-lg p-gutter-md bg-surface-container-lowest border border-outline-variant">
+              <p className="font-label text-label-sm text-on-surface-variant">Cash</p>
+              <p className="font-headline text-headline-sm tabular-nums text-on-surface">
+                {formatInr(selectedDayCashPaise)}
+              </p>
+            </div>
+            <div className="rounded-lg p-gutter-md bg-surface-container-lowest border border-outline-variant">
+              <p className="font-label text-label-sm text-on-surface-variant">UPI</p>
+              <p className="font-headline text-headline-sm tabular-nums text-on-surface">
+                {formatInr(selectedDayUpiPaise)}
+              </p>
+            </div>
+          </div>
+
+          <section className="bg-surface-container-lowest rounded-lg border border-outline-variant shadow-sm overflow-hidden">
+            {dayLoading ? (
+              <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">{t('commonLoading')}</p>
+            ) : dayItems.length === 0 ? (
+              <p className="p-gutter-lg font-body text-body-md text-on-surface-variant">
+                No milk sales recorded on {formatBusinessDate(selectedDate)}.
+              </p>
+            ) : (
+              <ul className="divide-y divide-outline-variant">
+                {dayItems.map((sale) => (
+                  <li key={sale.id} className="p-gutter-md flex items-center justify-between gap-gutter-sm">
+                    <div className="min-w-0">
+                      <p className="font-label text-label-lg text-on-surface tabular-nums">
+                        {formatLitres(sale.quantityMl)} · {formatInr(sale.amountPaise)}
+                      </p>
+                      <p className="font-body text-label-sm text-on-surface-variant tabular-nums">
+                        {sale.session === 'morning' ? t('morning') : t('evening')} ·{' '}
+                        {sale.paymentMethod.toUpperCase()} · {formatIstTime(sale.createdAt)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(sale)}
+                        aria-label={t('editBtn')}
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(sale)}
+                        aria-label={t('deleteBtn')}
+                        className="w-10 h-10 rounded-full flex items-center justify-center text-error hover:bg-error-container/50"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">delete</span>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      ) : (
+        <>
       {/* Header + Add Milk button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-sm">
         <div className="flex flex-col gap-0.5">
@@ -176,7 +312,7 @@ export default function AdminShopSalesSection({ month, onToast }: AdminShopSales
         </div>
         <button
           type="button"
-          onClick={openAdd}
+          onClick={() => openAdd()}
           disabled={data?.pricePaisePerLitre === null}
           className="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg py-3 rounded-md bg-primary text-on-primary font-label text-label-lg shadow-sm hover:opacity-95 disabled:opacity-50"
         >
@@ -368,6 +504,24 @@ export default function AdminShopSalesSection({ month, onToast }: AdminShopSales
           </ul>
         )}
       </section>
+
+      <ShopMonthCalendar
+        month={month}
+        todayIst={data?.todayIst ?? getIstDate()}
+        title="Monthly Milk Sales Calendar"
+        getDayMeta={(date) => {
+          const d = dayByDate.get(date);
+          if (!d || d.entryCount === 0) return { primary: '', hasData: false };
+          return {
+            primary: formatLitres(d.totalMl),
+            secondary: formatInr(d.totalAmountPaise),
+            hasData: true,
+          };
+        }}
+        onSelectDate={(date) => setSelectedDate(date)}
+      />
+        </>
+      )}
 
       {/* Add / Edit Shop Sale Modal */}
       {modalOpen && (

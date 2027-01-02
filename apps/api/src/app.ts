@@ -1,10 +1,11 @@
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler, HttpError, notFoundHandler } from './middleware/errorHandler.js';
-import type { RateLimitConfig } from './middleware/rateLimit.js';
+import { createGlobalApiRateLimiter, type RateLimitConfig } from './middleware/rateLimit.js';
 import { adminOverviewRouter } from './routes/adminOverview.js';
 import { adminPeopleRouter } from './routes/adminPeople.js';
 import { createAuthRouter } from './routes/auth.js';
@@ -42,6 +43,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
     app.set('trust proxy', 1);
   }
   app.use(helmet());
+  app.use(compression());
 
   app.use(
     cors({
@@ -85,6 +87,7 @@ export function createApp(options: CreateAppOptions = {}): express.Express {
   };
 
   app.use(healthRouter);
+  app.use(createGlobalApiRateLimiter(env.NODE_ENV));
   app.use('/auth', createAuthRouter(rateLimitConfig));
   app.use(createMeRouter(rateLimitConfig));
   app.use(notificationsRouter);

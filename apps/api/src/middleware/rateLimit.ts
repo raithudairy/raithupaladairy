@@ -92,3 +92,36 @@ export function createAuthRateLimiters(config: RateLimitConfig) {
     }),
   };
 }
+
+/**
+ * Generous global per-IP rate limiter for general API routes.
+ * - Skips /health so uptime monitors are never blocked.
+ * - Skips /auth because auth routes enforce their own stricter limiters.
+ * - 300 req/min/IP in production (1000 in dev/test) easily accommodates
+ *   Admin bulk 30-day milk entry workflows and normal mobile app usage.
+ */
+export function createGlobalApiRateLimiter(nodeEnv: string) {
+  const windowMs = 60 * 1000;
+  const max = nodeEnv === 'production' ? 300 : 1000;
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: (req) => req.path === '/health' || req.path.startsWith('/auth'),
+    handler: (req: Request, res: Response, next: NextFunction) => {
+      const retryAfterSeconds = computeRetryAfterSeconds(
+        req as RateLimitedRequest,
+        windowMs,
+      );
+      res.setHeader('Retry-After', String(retryAfterSeconds));
+      next(
+        new HttpError(
+          429,
+          `Too many requests. Please wait ${retryAfterSeconds} second${retryAfterSeconds === 1 ? '' : 's'} and try again.`,
+          { code: 'RATE_LIMITED', retryAfterSeconds },
+        ),
+      );
+    },
+  });
+}

@@ -37,6 +37,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { formatRupeeInputToPaise } from '../../lib/calendar';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
+import ShopMonthCalendar from './ShopMonthCalendar';
 
 const UNIT_LABELS: Record<ProductUnit, string> = {
   kg: 'kg',
@@ -105,6 +106,31 @@ export default function AdminProductsSection({
   const [salesData, setSalesData] = useState<ProductSalesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [dayItems, setDayItems] = useState<ProductSaleDTO[]>([]);
+  const [dayLoading, setDayLoading] = useState(false);
+
+  const loadDay = useCallback(async (dateStr: string) => {
+    setDayLoading(true);
+    try {
+      const res = await apiFetch<ProductSalesResponse>(
+        `/admin/product-sales?month=${encodeURIComponent(dateStr.slice(0, 7))}&date=${encodeURIComponent(dateStr)}&limit=100`,
+      );
+      setDayItems(res.items);
+    } catch {
+      setDayItems([]);
+    } finally {
+      setDayLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setSelectedDate(null);
+  }, [month]);
+
+  useEffect(() => {
+    if (selectedDate) void loadDay(selectedDate);
+  }, [selectedDate, loadDay]);
 
   // Add / Edit Product modal
   const [productModalOpen, setProductModalOpen] = useState(false);
@@ -242,10 +268,38 @@ export default function AdminProductsSection({
     }
   };
 
-  const openAddSale = () => {
+  const confirmDeleteProduct = (p: ProductDTO) => {
+    Alert.alert(
+      'Delete Product',
+      `Permanently delete "${p.name}" from the catalog? Past sales will stay intact.`,
+      [
+        { text: t('commonCancel'), style: 'cancel' },
+        {
+          text: t('deleteBtn'),
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              try {
+                await apiFetch(`/admin/products/${p.id}`, { method: 'DELETE' });
+                showToast('Product deleted');
+                await loadAll();
+              } catch (err) {
+                showToast(
+                  err instanceof ApiError ? err.message : 'Could not delete product.',
+                  'error',
+                );
+              }
+            })();
+          },
+        },
+      ],
+    );
+  };
+
+  const openAddSale = (defaultDate?: string) => {
     const firstId = activeProducts[0]?.id ?? products[0]?.id ?? '';
     setEditingSale(null);
-    setSaleDate(todayIst);
+    setSaleDate(defaultDate ?? selectedDate ?? todayIst);
     setPaymentMethod('cash');
     setDraftRows([{ productId: firstId, mode: 'qty', value: '', overridePrice: '' }]);
     setSaleError(null);
@@ -355,6 +409,7 @@ export default function AdminProductsSection({
       }
       setSaleModalOpen(false);
       await loadAll();
+      if (selectedDate) await loadDay(selectedDate);
     } catch (err) {
       setSaleError(err instanceof ApiError ? err.message : 'Could not save sale.');
     } finally {
@@ -377,6 +432,7 @@ export default function AdminProductsSection({
                 await apiFetch(`/admin/product-sales/${sale.id}`, { method: 'DELETE' });
                 showToast(t('productSaleDeletedMsg'));
                 await loadAll();
+                if (selectedDate) await loadDay(selectedDate);
               } catch (err) {
                 showToast(
                   err instanceof ApiError ? err.message : 'Could not delete sale.',
@@ -395,8 +451,93 @@ export default function AdminProductsSection({
     0,
   );
 
+  const dayByDate = new Map((salesData?.byDay ?? []).map((d) => [d.date, d]));
+  const selectedDayCashPaise = dayItems.filter((s) => s.paymentMethod === 'cash').reduce((sum, s) => sum + s.totalAmountPaise, 0);
+  const selectedDayUpiPaise = dayItems.filter((s) => s.paymentMethod === 'upi').reduce((sum, s) => sum + s.totalAmountPaise, 0);
+  const selectedDayByProduct = (() => {
+    const map = new Map<string, { name: string; unit: ProductUnit; qty: number; amountPaise: number }>();
+    for (const sale of dayItems) {
+      for (const it of sale.items) {
+        const cur = map.get(it.productId) ?? { name: it.productName, unit: it.unit, qty: 0, amountPaise: 0 };
+        cur.qty = Number((cur.qty + it.quantity).toFixed(4));
+        cur.amountPaise += it.amountPaise;
+        map.set(it.productId, cur);
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.amountPaise - a.amountPaise);
+  })();
+
   return (
     <View style={styles.container}>
+      {selectedDate ? (
+        <View style={{ gap: spacing['gutter-sm'] }}>
+          <View style={styles.splitRow}>
+            <Pressable
+              onPress={() => setSelectedDate(null)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, flex: 1 }}
+            >
+              <MaterialIcons name="arrow-back" size={20} color={colors.primary} />
+              <Text style={textStyle('label-lg', lang, colors.primary)}>Back</Text>
+            </Pressable>
+            <PrimaryButton
+              label={t('productSaleAddBtn')}
+              icon="add"
+              disabled={activeProducts.length === 0}
+              onPress={() => openAddSale(selectedDate)}
+            />
+          </View>
+          <Card>
+            <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+              {formatBusinessDate(selectedDate)}
+            </Text>
+            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+              Total: {formatInr(selectedDayCashPaise + selectedDayUpiPaise)} ({dayItems.length} {dayItems.length === 1 ? 'bill' : 'bills'})
+            </Text>
+            <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+              Cash {formatInr(selectedDayCashPaise)} · UPI {formatInr(selectedDayUpiPaise)}
+            </Text>
+          </Card>
+          {selectedDayByProduct.length > 0 ? (
+            <Card>
+              <Text style={textStyle('label-lg', lang, colors['on-surface'])}>By Product</Text>
+              {selectedDayByProduct.map((bp) => (
+                <Text key={bp.name} style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+                  {bp.name}: {bp.qty} {UNIT_LABELS[bp.unit]} · {formatInr(bp.amountPaise)}
+                </Text>
+              ))}
+            </Card>
+          ) : null}
+          {dayLoading ? (
+            <Card><Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>{t('commonLoading')}</Text></Card>
+          ) : dayItems.length === 0 ? (
+            <Card><EmptyState icon="shopping-bag" title={`No product sales on ${formatBusinessDate(selectedDate)}`} /></Card>
+          ) : (
+            dayItems.map((sale) => (
+              <Card key={sale.id}>
+                <View style={styles.rowBetween}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={textStyle('label-lg', lang, colors['on-surface'])}>
+                      {formatInr(sale.totalAmountPaise)} · {sale.paymentMethod.toUpperCase()}
+                    </Text>
+                    <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                      {sale.items.map((it) => `${it.productName} (${it.quantity} ${UNIT_LABELS[it.unit]})`).join(', ')}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Pressable onPress={() => openEditSale(sale)} style={styles.iconBtn}>
+                      <MaterialIcons name="edit" size={18} color={colors['on-surface-variant']} />
+                    </Pressable>
+                    <Pressable onPress={() => confirmDeleteSale(sale)} style={styles.iconBtn}>
+                      <MaterialIcons name="delete-outline" size={18} color={colors.error} />
+                    </Pressable>
+                  </View>
+                </View>
+              </Card>
+            ))
+          )}
+        </View>
+      ) : (
+        <>
       <View style={styles.splitRow}>
         <PrimaryButton
           label={t('productAddBtn')}
@@ -409,7 +550,7 @@ export default function AdminProductsSection({
           label={t('productSaleAddBtn')}
           icon="add"
           disabled={activeProducts.length === 0}
-          onPress={openAddSale}
+          onPress={() => openAddSale()}
           style={{ flex: 1 }}
         />
       </View>
@@ -462,6 +603,9 @@ export default function AdminProductsSection({
                 <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
                   {p.isActive ? t('productHideBtn') : t('productShowBtn')}
                 </Text>
+              </Pressable>
+              <Pressable onPress={() => confirmDeleteProduct(p)} style={styles.iconBtn}>
+                <MaterialIcons name="delete-outline" size={18} color={colors.error} />
               </Pressable>
             </View>
           ))
@@ -582,6 +726,24 @@ export default function AdminProductsSection({
             </View>
           </Card>
         ))
+      )}
+
+      <ShopMonthCalendar
+        month={month}
+        todayIst={todayIst}
+        title="Product Sales Calendar"
+        getDayMeta={(date) => {
+          const d = dayByDate.get(date);
+          if (!d || d.billCount === 0) return { primary: '', hasData: false };
+          return {
+            primary: formatInr(d.totalAmountPaise),
+            secondary: `${d.billCount} ${d.billCount === 1 ? 'bill' : 'bills'}`,
+            hasData: true,
+          };
+        }}
+        onSelectDate={(date) => setSelectedDate(date)}
+      />
+        </>
       )}
 
       {/* Add / Edit Product Modal */}

@@ -184,6 +184,7 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
   // Edit milk modal
   const [editingMilk, setEditingMilk] = useState<MilkEntryDTO | null>(null);
   const [editQtyMl, setEditQtyMl] = useState(1000);
+  const [editBulkLitresText, setEditBulkLitresText] = useState('1');
 
   // Add / Edit payment modal
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -786,6 +787,7 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
                   onPress={() => {
                     setEditingMilk(entry);
                     setEditQtyMl(entry.quantityMl);
+                    setEditBulkLitresText(String(entry.quantityMl / 1000));
                   }}
                   style={styles.smallIconBtn}
                 >
@@ -869,21 +871,74 @@ export default function AdminCustomerDetailScreen({ route, navigation }: Props) 
             <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
               {editingMilk ? `${formatBusinessDate(editingMilk.date)} · ${editingMilk.session}` : ''}
             </Text>
-            <Text style={textStyle('headline-sm', lang, colors['on-surface'])}>
-              {formatLitres(editQtyMl)}
-            </Text>
-            <View style={styles.qtyRow}>
-              {ADDITIVE_MILK_BUTTONS_ML.map((ml) => (
-                <Pressable key={ml} onPress={() => setEditQtyMl(ml)} style={styles.qtyBtn}>
-                  <Text style={textStyle('label-md', lang, colors['on-surface'])}>
-                    {formatLitres(ml)}
-                  </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={textStyle('headline-sm', lang, colors['on-surface'])}>
+                {formatLitres(editQtyMl)}
+              </Text>
+              {isBulkCustomer ? (
+                <Pressable
+                  onPress={() => {
+                    setEditQtyMl(0);
+                    setEditBulkLitresText('');
+                  }}
+                >
+                  <Text style={textStyle('label-md', lang, colors.error)}>Clear</Text>
                 </Pressable>
-              ))}
+              ) : null}
             </View>
+            {isBulkCustomer ? (
+              <View style={{ gap: 10 }}>
+                <View style={styles.qtyRow}>
+                  {[1000, 2000, 5000, 10000].map((ml) => (
+                    <Pressable
+                      key={ml}
+                      onPress={() => {
+                        setEditQtyMl((prev) => {
+                          const next = prev + ml;
+                          setEditBulkLitresText(String(next / 1000));
+                          return next;
+                        });
+                      }}
+                      style={styles.qtyBtn}
+                    >
+                      <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                        + {ml / 1000} L
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <TextField
+                  label="Or enter litres directly"
+                  value={editBulkLitresText}
+                  onChangeText={(txt) => {
+                    setEditBulkLitresText(txt);
+                    const n = Number(txt);
+                    setEditQtyMl(Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : 0);
+                  }}
+                  keyboardType="decimal-pad"
+                  placeholder="e.g. 7.5"
+                />
+              </View>
+            ) : (
+              <View style={styles.qtyRow}>
+                {ADDITIVE_MILK_BUTTONS_ML.map((ml) => (
+                  <Pressable key={ml} onPress={() => setEditQtyMl(ml)} style={styles.qtyBtn}>
+                    <Text style={textStyle('label-md', lang, colors['on-surface'])}>
+                      {formatLitres(ml)}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
             <View style={styles.modalActions}>
               <PrimaryButton label="Cancel" variant="outline" onPress={() => setEditingMilk(null)} style={{ flex: 1 }} />
-              <PrimaryButton label="Save" onPress={() => void handleSaveMilkEdit()} loading={actionBusy} style={{ flex: 1 }} />
+              <PrimaryButton
+                label="Save"
+                disabled={editQtyMl <= 0}
+                onPress={() => void handleSaveMilkEdit()}
+                loading={actionBusy}
+                style={{ flex: 1 }}
+              />
             </View>
           </View>
         </View>

@@ -1404,20 +1404,67 @@ export default function AdminCustomerDetailPage() {
                   </button>
                 ))}
               </div>
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">
-                  Quantity (ml) — {formatLitres(editQtyMl)}
-                </span>
-                <input
-                  type="number"
-                  step="50"
-                  min="50"
-                  autoComplete="off"
-                  value={editQtyMl}
-                  onChange={(e) => setEditQtyMl(Number(e.target.value))}
-                  className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface tabular-nums"
-                />
-              </label>
+              {isBulkCustomer ? (
+                <div className="flex flex-col gap-gutter-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-label text-label-md text-on-surface">
+                      Quantity: <strong className="tabular-nums">{formatLitres(editQtyMl)}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditQtyMl(0)}
+                      className="font-label text-label-sm text-error hover:underline"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-gutter-xs">
+                    {[1000, 2000, 5000, 10000].map((ml) => (
+                      <button
+                        key={ml}
+                        type="button"
+                        onClick={() => setEditQtyMl((prev) => prev + ml)}
+                        className="min-h-[40px] px-3 rounded-full bg-surface-container border border-outline-variant font-label text-label-md text-on-surface hover:border-primary"
+                      >
+                        + {ml / 1000} L
+                      </button>
+                    ))}
+                  </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      Or enter litres directly
+                    </span>
+                    <input
+                      type="number"
+                      step="0.25"
+                      min="0"
+                      autoComplete="off"
+                      value={editQtyMl > 0 ? editQtyMl / 1000 : ''}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setEditQtyMl(Number.isFinite(val) && val > 0 ? Math.round(val * 1000) : 0);
+                      }}
+                      placeholder="e.g. 7.5"
+                      className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface tabular-nums"
+                    />
+                  </label>
+                </div>
+              ) : (
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Quantity (ml) — {formatLitres(editQtyMl)}
+                  </span>
+                  <input
+                    type="number"
+                    step="50"
+                    min="50"
+                    autoComplete="off"
+                    value={editQtyMl}
+                    onChange={(e) => setEditQtyMl(Number(e.target.value))}
+                    className="w-full min-h-[48px] px-gutter-md py-3 rounded-md bg-surface-container-lowest border border-outline-variant text-body-lg text-on-surface tabular-nums"
+                  />
+                </label>
+              )}
               <div className="flex items-center justify-end gap-gutter-sm">
                 <button
                   type="button"
@@ -1428,7 +1475,8 @@ export default function AdminCustomerDetailPage() {
                 </button>
                 <button
                   type="submit"
-                  className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md"
+                  disabled={editQtyMl <= 0}
+                  className="min-h-[44px] px-gutter-lg rounded-md bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
                 >
                   Save
                 </button>

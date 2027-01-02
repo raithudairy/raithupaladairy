@@ -35,6 +35,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { useToast } from '../../context/ToastContext';
 import { ApiError, apiFetch } from '../../lib/api';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../../theme/tokens';
+import ShopMonthCalendar from './ShopMonthCalendar';
 
 const QTY_CHIPS = [
   { label: '+¼ L', ml: 250 },
@@ -74,6 +75,31 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
   const [saleSession, setSaleSession] = useState<MilkSession>(getDefaultSession());
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [dayItems, setDayItems] = useState<ShopSaleDTO[]>([]);
+  const [dayLoading, setDayLoading] = useState(false);
+
+  const loadDay = useCallback(async (dateStr: string) => {
+    setDayLoading(true);
+    try {
+      const res = await apiFetch<ShopSalesResponse>(
+        `/admin/shop-sales?month=${encodeURIComponent(dateStr.slice(0, 7))}&date=${encodeURIComponent(dateStr)}&limit=100`,
+      );
+      setDayItems(res.items);
+    } catch {
+      setDayItems([]);
+    } finally {
+      setDayLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setSelectedDate(null);
+  }, [month]);
+
+  useEffect(() => {
+    if (selectedDate) void loadDay(selectedDate);
+  }, [selectedDate, loadDay]);
 
   const load = useCallback(async () => {
     setError(null);
@@ -94,11 +120,11 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
     void load();
   }, [load, refreshKey]);
 
-  const openAdd = () => {
+  const openAdd = (defaultDate?: string) => {
     setEditing(null);
     setQuantityMl(0);
     setPaymentMethod('cash');
-    setSaleDate(data?.todayIst ?? getIstDate());
+    setSaleDate(defaultDate ?? selectedDate ?? data?.todayIst ?? getIstDate());
     setSaleSession(getDefaultSession());
     setFormError(null);
     setModalOpen(true);
@@ -148,6 +174,7 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
       }
       setModalOpen(false);
       await load();
+      if (selectedDate) await loadDay(selectedDate);
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : 'Could not save shop sale.');
     } finally {
@@ -171,6 +198,7 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
                 await apiFetch(`/admin/shop-sales/${sale.id}`, { method: 'DELETE' });
                 showToast(t('shopSaleDeletedMsg'));
                 await load();
+                if (selectedDate) await loadDay(selectedDate);
               } catch (err) {
                 const msg = err instanceof ApiError ? err.message : 'Could not delete shop sale.';
                 setError(msg);
@@ -190,8 +218,71 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
       ? computeMilkAmountPaise(quantityMl, activePrice)
       : 0;
 
+  const dayByDate = new Map((data?.byDay ?? []).map((d) => [d.date, d]));
+  const selectedDayTotalMl = dayItems.reduce((s, x) => s + x.quantityMl, 0);
+  const selectedDayCashPaise = dayItems.filter((x) => x.paymentMethod === 'cash').reduce((s, x) => s + x.amountPaise, 0);
+  const selectedDayUpiPaise = dayItems.filter((x) => x.paymentMethod === 'upi').reduce((s, x) => s + x.amountPaise, 0);
+
   return (
     <View style={styles.container}>
+      {selectedDate ? (
+        <View style={{ gap: spacing['gutter-sm'] }}>
+          <View style={styles.rowBetween}>
+            <Pressable
+              onPress={() => setSelectedDate(null)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6 }}
+            >
+              <MaterialIcons name="arrow-back" size={20} color={colors.primary} />
+              <Text style={textStyle('label-lg', lang, colors.primary)}>Back</Text>
+            </Pressable>
+            <PrimaryButton
+              label={t('shopAddMilkBtn')}
+              disabled={data?.pricePaisePerLitre === null}
+              onPress={() => openAdd(selectedDate)}
+            />
+          </View>
+          <Card>
+            <Text style={textStyle('title-md', lang, colors['on-surface'])}>
+              {formatBusinessDate(selectedDate)}
+            </Text>
+            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
+              Total: {formatLitres(selectedDayTotalMl)} · {formatInr(selectedDayCashPaise + selectedDayUpiPaise)}
+            </Text>
+            <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+              Cash {formatInr(selectedDayCashPaise)} · UPI {formatInr(selectedDayUpiPaise)}
+            </Text>
+          </Card>
+          {dayLoading ? (
+            <Card><Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>{t('commonLoading')}</Text></Card>
+          ) : dayItems.length === 0 ? (
+            <Card><EmptyState icon="water-drop" title={`No milk sales on ${formatBusinessDate(selectedDate)}`} /></Card>
+          ) : (
+            dayItems.map((sale) => (
+              <Card key={sale.id}>
+                <View style={styles.rowBetween}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={textStyle('label-lg', lang, colors['on-surface'])}>
+                      {formatLitres(sale.quantityMl)} · {formatInr(sale.amountPaise)}
+                    </Text>
+                    <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
+                      {sale.session === 'morning' ? t('morning') : t('evening')} · {sale.paymentMethod.toUpperCase()} · {formatIstTime(sale.createdAt)}
+                    </Text>
+                  </View>
+                  <View style={styles.iconActions}>
+                    <Pressable onPress={() => openEdit(sale)} style={styles.iconBtn}>
+                      <MaterialIcons name="edit" size={20} color={colors['on-surface-variant']} />
+                    </Pressable>
+                    <Pressable onPress={() => confirmDelete(sale)} style={styles.iconBtn}>
+                      <MaterialIcons name="delete-outline" size={20} color={colors.error} />
+                    </Pressable>
+                  </View>
+                </View>
+              </Card>
+            ))
+          )}
+        </View>
+      ) : (
+        <>
       {/* Top action & global price */}
       <View style={styles.rowBetween}>
         <View style={{ flex: 1 }}>
@@ -206,7 +297,7 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
         <PrimaryButton
           label={t('shopAddMilkBtn')}
           disabled={data?.pricePaisePerLitre === null}
-          onPress={openAdd}
+          onPress={() => openAdd()}
         />
       </View>
 
@@ -358,6 +449,24 @@ export default function AdminShopSalesSection({ month, refreshKey = 0 }: AdminSh
             </View>
           </Card>
         ))
+      )}
+
+      <ShopMonthCalendar
+        month={month}
+        todayIst={todayIst}
+        title="Milk Sales Calendar"
+        getDayMeta={(date) => {
+          const d = dayByDate.get(date);
+          if (!d || d.entryCount === 0) return { primary: '', hasData: false };
+          return {
+            primary: formatLitres(d.totalMl),
+            secondary: formatInr(d.totalAmountPaise),
+            hasData: true,
+          };
+        }}
+        onSelectDate={(date) => setSelectedDate(date)}
+      />
+        </>
       )}
 
       {/* Add / Edit modal */}

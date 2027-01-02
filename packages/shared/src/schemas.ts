@@ -1673,12 +1673,22 @@ export interface ShopSalesPeriodSummary {
   entryCount: number;
 }
 
+export interface ShopSalesDaySummary {
+  date: string;
+  totalMl: number;
+  totalAmountPaise: number;
+  cashPaise: number;
+  upiPaise: number;
+  entryCount: number;
+}
+
 export interface ShopSalesResponse {
   todayIst: string;
   month: string;
   pricePaisePerLitre: number | null;
   todaySummary: ShopSalesPeriodSummary;
   monthSummary: ShopSalesPeriodSummary;
+  byDay?: ShopSalesDaySummary[];
   items: ShopSaleDTO[];
   total: number;
   page: number;
@@ -1867,6 +1877,7 @@ export type UpdateProductSaleInput = z.infer<typeof updateProductSaleSchema>;
 
 export const productSalesQuerySchema = z.object({
   month: z.string().regex(MONTH_REGEX, 'Month must be YYYY-MM').optional(),
+  date: z.string().regex(DATE_REGEX, 'Date must be YYYY-MM-DD').optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -1923,11 +1934,20 @@ export interface ProductSalesPeriodSummary {
   billCount: number;
 }
 
+export interface ProductSalesDaySummary {
+  date: string;
+  totalAmountPaise: number;
+  cashPaise: number;
+  upiPaise: number;
+  billCount: number;
+}
+
 export interface ProductSalesResponse {
   todayIst: string;
   month: string;
   todaySummary: ProductSalesPeriodSummary;
   monthSummary: ProductSalesPeriodSummary;
+  byDay?: ProductSalesDaySummary[];
   byProduct: ProductBreakdownItem[];
   items: ProductSaleDTO[];
   total: number;

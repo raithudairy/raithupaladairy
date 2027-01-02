@@ -15,6 +15,7 @@ import {
   type ProductDTO,
   type ProductSaleDTO,
   type ProductSaleItemInput,
+  type ProductSalesDaySummary,
   type ProductSalesPeriodSummary,
   type ProductSalesQuery,
   type ProductSalesResponse,
@@ -231,6 +232,23 @@ productsRouter.patch(
   },
 );
 
+// DELETE /admin/products/:id — Permanently remove product from catalog (past sales retain snapshots)
+productsRouter.delete('/admin/products/:id', async (req, res, next) => {
+  try {
+    const id = String(req.params.id ?? '');
+    if (!mongoose.isValidObjectId(id)) {
+      throw new HttpError(400, 'Invalid product ID');
+    }
+    const deleted = await ProductModel.findByIdAndDelete(id).exec();
+    if (!deleted) {
+      throw new HttpError(404, 'Product not found');
+    }
+    res.status(200).json({ deleted: true, id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // GET /admin/product-sales?month=YYYY-MM&page=1&limit=50
 productsRouter.get(
   '/admin/product-sales',
@@ -241,6 +259,8 @@ productsRouter.get(
       const q = req.query as unknown as ProductSalesQuery;
       const month = q.month ?? getIstMonth();
       const skip = (q.page - 1) * q.limit;
+      const listFilter: Record<string, unknown> = { month };
+      if (q.date) listFilter.date = q.date;
 
       const [todayRows, monthRows, pageDocs, total] = await Promise.all([
         ProductSaleModel.find({ date: todayIst })
@@ -248,22 +268,23 @@ productsRouter.get(
           .lean<Array<{ totalAmountPaise: number; paymentMethod: 'cash' | 'upi' }>>()
           .exec(),
         ProductSaleModel.find({ month })
-          .select('totalAmountPaise paymentMethod items')
+          .select('date totalAmountPaise paymentMethod items')
           .lean<
             Array<{
+              date: string;
               totalAmountPaise: number;
               paymentMethod: 'cash' | 'upi';
               items: IProductSaleItem[];
             }>
           >()
           .exec(),
-        ProductSaleModel.find({ month })
+        ProductSaleModel.find(listFilter)
           .sort({ date: -1, createdAt: -1 })
           .skip(skip)
           .limit(q.limit)
           .lean<Array<IProductSale & { _id: Types.ObjectId }>>()
           .exec(),
-        ProductSaleModel.countDocuments({ month }).exec(),
+        ProductSaleModel.countDocuments(listFilter).exec(),
       ]);
 
       const todaySummary = emptyPeriodSummary();
@@ -276,11 +297,25 @@ productsRouter.get(
 
       const monthSummary = emptyPeriodSummary();
       const byProductMap = new Map<string, ProductBreakdownItem>();
+      const byDayMap = new Map<string, ProductSalesDaySummary>();
       for (const r of monthRows) {
         monthSummary.totalAmountPaise += r.totalAmountPaise;
         monthSummary.billCount += 1;
         if (r.paymentMethod === 'cash') monthSummary.cashPaise += r.totalAmountPaise;
         else monthSummary.upiPaise += r.totalAmountPaise;
+
+        const dCur = byDayMap.get(r.date) ?? {
+          date: r.date,
+          totalAmountPaise: 0,
+          cashPaise: 0,
+          upiPaise: 0,
+          billCount: 0,
+        };
+        dCur.totalAmountPaise += r.totalAmountPaise;
+        dCur.billCount += 1;
+        if (r.paymentMethod === 'cash') dCur.cashPaise += r.totalAmountPaise;
+        else dCur.upiPaise += r.totalAmountPaise;
+        byDayMap.set(r.date, dCur);
 
         for (const it of r.items) {
           const key = it.productId.toString();
@@ -299,6 +334,7 @@ productsRouter.get(
         }
       }
 
+      const byDay = Array.from(byDayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
       const byProduct = Array.from(byProductMap.values()).sort(
         (a, b) => b.totalAmountPaise - a.totalAmountPaise,
       );
@@ -312,6 +348,7 @@ productsRouter.get(
         month,
         todaySummary,
         monthSummary,
+        byDay,
         byProduct,
         items: pageDocs.map((d) => toSaleDto(d, actorMap)),
         total,
