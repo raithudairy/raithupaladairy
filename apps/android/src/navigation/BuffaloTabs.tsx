@@ -1,12 +1,11 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AnimatedTabIcon, getSharedTabBarOptions } from '../components/MotionPrimitives';
 import { useLanguage } from '../i18n/LanguageContext';
 import BuffaloMilkingScreen from '../screens/buffalo/BuffaloMilkingScreen';
 import BuffaloLogScreen from '../screens/buffalo/BuffaloLogScreen';
 import BuffaloSalaryScreen from '../screens/buffalo/BuffaloSalaryScreen';
 import WorkerProfileScreen from '../screens/shared/WorkerProfileScreen';
-import { colors, resolveFontFamily } from '../theme/tokens';
 
 export type BuffaloTabParamList = {
   Milking: undefined;
@@ -23,32 +22,14 @@ export default function BuffaloTabs() {
   const bottomPad = Math.max(insets.bottom, 8);
 
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors['on-surface-variant'],
-        tabBarStyle: {
-          backgroundColor: colors['surface-container-lowest'],
-          borderTopColor: colors['outline-variant'],
-          borderTopWidth: 1,
-          height: 56 + bottomPad,
-          paddingBottom: bottomPad,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontFamily: resolveFontFamily('label-sm', lang),
-          fontSize: 12,
-        },
-      }}
-    >
+    <Tab.Navigator screenOptions={getSharedTabBarOptions(lang, bottomPad, 12)}>
       <Tab.Screen
         name="Milking"
         component={BuffaloMilkingScreen}
         options={{
           title: t('tabMilking'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="agriculture" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="agriculture" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -57,8 +38,8 @@ export default function BuffaloTabs() {
         component={BuffaloLogScreen}
         options={{
           title: t('tabLog'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="history" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="history" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -67,8 +48,8 @@ export default function BuffaloTabs() {
         component={BuffaloSalaryScreen}
         options={{
           title: t('tabSalary'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="payments" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="payments" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -77,8 +58,8 @@ export default function BuffaloTabs() {
         component={WorkerProfileScreen}
         options={{
           title: t('tabProfile'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="person" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="person" size={size} color={color} focused={focused} />
           ),
         }}
       />

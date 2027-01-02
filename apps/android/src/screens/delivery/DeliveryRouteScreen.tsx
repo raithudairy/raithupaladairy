@@ -27,6 +27,7 @@ import {
   type MilkSession,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
+import { AnimatedProgressBar, SkeletonCard } from '../../components/MotionPrimitives';
 import {
   Banner,
   Card,
@@ -443,11 +444,11 @@ export default function DeliveryRouteScreen() {
 
         {/* Customers list */}
         {loading ? (
-          <Card>
-            <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-              {t('commonLoading')}
-            </Text>
-          </Card>
+          <View style={{ gap: spacing['gutter-sm'] }}>
+            <SkeletonCard lines={2} />
+            <SkeletonCard lines={2} />
+            <SkeletonCard lines={2} />
+          </View>
         ) : (overview?.customers.length ?? 0) === 0 ? (
           <Card>
             <EmptyState
@@ -507,9 +508,7 @@ export default function DeliveryRouteScreen() {
                       </Text>
                     </Pressable>
                   </View>
-                  <View style={{ height: 8, borderRadius: 999, backgroundColor: colors['surface-container'], overflow: 'hidden' }}>
-                    <View style={{ height: '100%', width: `${pct}%`, backgroundColor: colors.primary, borderRadius: 999 }} />
-                  </View>
+                  <AnimatedProgressBar percent={pct} height={8} />
                 </Card>
               );
             })()}

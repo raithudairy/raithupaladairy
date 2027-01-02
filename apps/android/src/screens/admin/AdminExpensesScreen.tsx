@@ -25,6 +25,7 @@ import {
   type ExpensesResponse,
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
+import { AnimatedProgressBar, SkeletonCard } from '../../components/MotionPrimitives';
 import ExpenseTemplatesCard from '../../components/ExpenseTemplatesCard';
 import KeyboardModalContainer from '../../components/KeyboardModalContainer';
 import {
@@ -313,9 +314,7 @@ export default function AdminExpensesScreen() {
                       const pct = totalM > 0 ? Math.round((bucket.monthAmountPaise / totalM) * 100) : 0;
                       return (
                         <View style={{ gap: 2, marginTop: 4 }}>
-                          <View style={{ height: 5, borderRadius: 999, backgroundColor: colors['surface-container'], overflow: 'hidden' }}>
-                            <View style={{ height: '100%', width: `${pct}%`, backgroundColor: meta.fgColor, borderRadius: 999 }} />
-                          </View>
+                          <AnimatedProgressBar percent={pct} color={meta.fgColor} height={5} />
                           <Text style={textStyle('label-sm', lang, colors['on-surface-variant'])}>
                             {pct}% of month
                           </Text>
@@ -450,11 +449,10 @@ export default function AdminExpensesScreen() {
             />
 
             {loading ? (
-              <Card>
-                <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>
-                  {t('commonLoading')}
-                </Text>
-              </Card>
+              <View style={{ gap: spacing['gutter-sm'] }}>
+                <SkeletonCard lines={2} />
+                <SkeletonCard lines={2} />
+              </View>
             ) : !data || data.items.length === 0 ? (
               <Card>
                 <EmptyState icon="account-balance-wallet" title={t('expenseNoEntries')} />

@@ -15,7 +15,8 @@ import AdminBuffaloDetailScreen from '../screens/admin/AdminBuffaloDetailScreen'
 import AdminExpensesScreen from '../screens/admin/AdminExpensesScreen';
 import AdminGlobalScreen from '../screens/admin/AdminGlobalScreen';
 import AdminProfileScreen from '../screens/admin/AdminProfileScreen';
-import { colors, resolveFontFamily, textStyle } from '../theme/tokens';
+import { AnimatedTabIcon, getSharedTabBarOptions } from '../components/MotionPrimitives';
+import { colors, textStyle } from '../theme/tokens';
 
 export type AdminTabParamList = {
   Overview: undefined;
@@ -84,32 +85,14 @@ function AdminTabsNavigator() {
   const bottomPad = Math.max(insets.bottom, 8);
 
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors['on-surface-variant'],
-        tabBarStyle: {
-          backgroundColor: colors['surface-container-lowest'],
-          borderTopColor: colors['outline-variant'],
-          borderTopWidth: 1,
-          height: 56 + bottomPad,
-          paddingBottom: bottomPad,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontFamily: resolveFontFamily('label-sm', lang),
-          fontSize: 11,
-        },
-      }}
-    >
+    <Tab.Navigator screenOptions={getSharedTabBarOptions(lang, bottomPad, 11)}>
       <Tab.Screen
         name="Overview"
         component={AdminOverviewScreen}
         options={{
           title: t('tabOverview'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="dashboard" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="dashboard" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -118,8 +101,8 @@ function AdminTabsNavigator() {
         component={AdminPeopleScreen}
         options={{
           title: t('tabPeople'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="groups" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="groups" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -128,8 +111,8 @@ function AdminTabsNavigator() {
         component={AdminBuffaloScreen}
         options={{
           title: t('tabBuffalo'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="agriculture" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="agriculture" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -138,8 +121,8 @@ function AdminTabsNavigator() {
         component={AdminExpensesScreen}
         options={{
           title: t('tabExpenses'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="account-balance-wallet" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="account-balance-wallet" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -148,8 +131,8 @@ function AdminTabsNavigator() {
         component={AdminGlobalScreen}
         options={{
           title: t('tabGlobal'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="tune" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="tune" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -159,9 +142,18 @@ function AdminTabsNavigator() {
 
 export default function AdminNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator
+      screenOptions={{
+        headerShown: false,
+        animation: 'slide_from_right',
+      }}
+    >
       <Stack.Screen name="AdminTabs" component={AdminTabsNavigator} />
-      <Stack.Screen name="AdminProfile" component={AdminProfileScreen} />
+      <Stack.Screen
+        name="AdminProfile"
+        component={AdminProfileScreen}
+        options={{ animation: 'fade' }}
+      />
       <Stack.Screen name="AdminCustomerDetail" component={AdminCustomerDetailScreen} />
       <Stack.Screen name="AdminFarmerDetail" component={AdminFarmerDetailScreen} />
       <Stack.Screen name="AdminDeliveryDetail" component={AdminDeliveryDetailScreen} />

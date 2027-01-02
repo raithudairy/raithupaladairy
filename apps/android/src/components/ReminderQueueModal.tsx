@@ -14,6 +14,7 @@ import { useLanguage } from '../i18n/LanguageContext';
 import { downloadAndSharePdf } from '../lib/pdf';
 import { borderRadius, colors, spacing, textStyle } from '../theme/tokens';
 import { PrimaryButton } from './UIPrimitives';
+import { AnimatedProgressBar } from './MotionPrimitives';
 
 type UnpaidCustomer = AdminOverviewResponse['needsAttention']['highBalanceCustomers'][number];
 
@@ -117,9 +118,7 @@ export default function ReminderQueueModal({
             </Pressable>
           </View>
 
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${pct}%` }]} />
-          </View>
+          <AnimatedProgressBar percent={pct} height={8} />
 
           {customers.length === 0 ? (
             <Text style={textStyle('body-md', lang, colors['on-surface-variant'])}>

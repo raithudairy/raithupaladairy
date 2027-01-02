@@ -10,6 +10,7 @@ import {
 import { useLanguage } from '../i18n/LanguageContext';
 import { buildMonthCalendarCells } from '../lib/calendar';
 import { borderRadius, colors, spacing, textStyle, touchTargetMin } from '../theme/tokens';
+import { triggerSmoothLayout } from './MotionPrimitives';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 
@@ -38,6 +39,7 @@ export default function DatePickerField({
     if (!open && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       setCalMonth(value.slice(0, 7));
     }
+    triggerSmoothLayout();
     setOpen((prev) => !prev);
   };
 

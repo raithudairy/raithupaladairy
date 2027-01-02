@@ -1,12 +1,11 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AnimatedTabIcon, getSharedTabBarOptions } from '../components/MotionPrimitives';
 import { useLanguage } from '../i18n/LanguageContext';
 import DeliveryRouteScreen from '../screens/delivery/DeliveryRouteScreen';
 import DeliveryBillsScreen from '../screens/delivery/DeliveryBillsScreen';
 import DeliveryPaymentsScreen from '../screens/delivery/DeliveryPaymentsScreen';
 import WorkerProfileScreen from '../screens/shared/WorkerProfileScreen';
-import { colors, resolveFontFamily } from '../theme/tokens';
 
 export type DeliveryTabParamList = {
   Route: undefined;
@@ -23,32 +22,14 @@ export default function DeliveryTabs() {
   const bottomPad = Math.max(insets.bottom, 8);
 
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors['on-surface-variant'],
-        tabBarStyle: {
-          backgroundColor: colors['surface-container-lowest'],
-          borderTopColor: colors['outline-variant'],
-          borderTopWidth: 1,
-          height: 56 + bottomPad,
-          paddingBottom: bottomPad,
-          paddingTop: 6,
-        },
-        tabBarLabelStyle: {
-          fontFamily: resolveFontFamily('label-sm', lang),
-          fontSize: 12,
-        },
-      }}
-    >
+    <Tab.Navigator screenOptions={getSharedTabBarOptions(lang, bottomPad, 12)}>
       <Tab.Screen
         name="Route"
         component={DeliveryRouteScreen}
         options={{
           title: t('tabRoute'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="local-shipping" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="local-shipping" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -57,8 +38,8 @@ export default function DeliveryTabs() {
         component={DeliveryBillsScreen}
         options={{
           title: t('tabBills'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="receipt-long" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="receipt-long" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -67,8 +48,8 @@ export default function DeliveryTabs() {
         component={DeliveryPaymentsScreen}
         options={{
           title: t('tabPayments'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="payments" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="payments" size={size} color={color} focused={focused} />
           ),
         }}
       />
@@ -77,8 +58,8 @@ export default function DeliveryTabs() {
         component={WorkerProfileScreen}
         options={{
           title: t('tabProfile'),
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="person" size={size} color={color} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <AnimatedTabIcon name="person" size={size} color={color} focused={focused} />
           ),
         }}
       />

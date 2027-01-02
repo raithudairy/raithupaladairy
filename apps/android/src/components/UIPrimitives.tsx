@@ -91,7 +91,11 @@ export function PrimaryButton({
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
-      style={({ pressed }) => [containerStyle, pressed && !isDisabled && { opacity: 0.88 }]}
+      android_ripple={isDisabled ? undefined : { color: 'rgba(255,255,255,0.22)' }}
+      style={({ pressed }) => [
+        containerStyle,
+        pressed && !isDisabled && { opacity: 0.9, transform: [{ scale: 0.97 }] },
+      ]}
     >
       {loading ? (
         <ActivityIndicator size="small" color={fg} />

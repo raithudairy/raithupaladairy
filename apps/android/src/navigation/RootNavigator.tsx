@@ -1,5 +1,5 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import { PulsingLogo } from '../components/MotionPrimitives';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../i18n/LanguageContext';
 import { resolveRouteGroup } from '../lib/roleRouting';
@@ -22,11 +22,9 @@ export default function RootNavigator() {
   if (isLoading) {
     return (
       <View style={styles.loadingWrap}>
-        <View style={styles.logoCircle}>
-          <MaterialIcons name="water-drop" size={32} color={colors['on-primary']} />
-        </View>
+        <PulsingLogo />
         <Text style={textStyle('title-lg', lang, colors['on-surface'])}>{t('brand')}</Text>
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 12 }} />
+        <ActivityIndicator size="small" color={colors.primary} style={{ marginTop: 8 }} />
         <Text style={[textStyle('body-md', lang, colors['on-surface-variant']), styles.center]}>
           {isWakingUp ? t('connectingServer') : t('commonLoading')}
         </Text>

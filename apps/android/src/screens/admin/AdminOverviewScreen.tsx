@@ -15,6 +15,7 @@ import {
 } from '@raithupaladairy/shared';
 import AppHeader from '../../components/AppHeader';
 import DayBookCard from '../../components/DayBookCard';
+import { SkeletonCard, triggerSmoothLayout } from '../../components/MotionPrimitives';
 import ProfitTrendCard from '../../components/ProfitTrendCard';
 import ReminderQueueModal from '../../components/ReminderQueueModal';
 import {
@@ -164,7 +165,13 @@ export default function AdminOverviewScreen() {
         ) : null}
 
         {/* Today's Milk Entries (Expandable by size & session) */}
-        <Pressable onPress={() => setMilkExpanded((prev) => !prev)}>
+        {loading && !data ? (
+          <View style={{ gap: spacing['gutter-sm'] }}>
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={2} />
+          </View>
+        ) : (
+        <Pressable onPress={() => { triggerSmoothLayout(); setMilkExpanded((prev) => !prev); }}>
           <Card>
             <View style={styles.rowBetween}>
               <Text style={textStyle('label-md', lang, colors['on-surface-variant'])}>
@@ -232,6 +239,7 @@ export default function AdminOverviewScreen() {
             ) : null}
           </Card>
         </Pressable>
+        )}
 
         {/* Payments & Revenue */}
         <View style={styles.twoCol}>
